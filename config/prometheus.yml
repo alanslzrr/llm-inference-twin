@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 3s
+scrape_configs:
+  - job_name: twin-backend
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: ../.local/runtime/metrics-token
+    static_configs:
+      - targets: ['127.0.0.1:8001']
+# El target del motor se añadirá en CP-03 tras verificar su /metrics real.
