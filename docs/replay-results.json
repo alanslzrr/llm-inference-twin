@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "checkpoint": "CP-05",
+  "validated_on": "2026-11-11",
+  "scope": "Replay and measurement fidelity; no predictive calibration or sustained capacity claim",
+  "selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "prepared_manifest_sha256": "f5fca0b42f2f134a1bd715399583f21356dab2c77e248960146031221eb87cb8",
+  "load": {
+    "name": "calibration-smoke",
+    "original": 132,
+    "eligible": 82,
+    "excluded": 50,
+    "excluded_fraction": 0.3787878787878788,
+    "input_tokens": 63860,
+    "output_tokens": 3478,
+    "accepted_exclusions_sha256": "6c595771bf7e4f9ff864f93608c3345ae12daaba3e64428ab8637109d825ff6b",
+    "seed": 17,
+    "max_model_len": 2048
+  },
+  "protocol": {
+    "protocol": "cp05-v1",
+    "max_client_in_flight": 32,
+    "request_timeout_seconds": 180,
+    "drain_timeout_seconds": 60,
+    "p95_emission_delay_limit_ms": 20,
+    "max_emission_delay_limit_ms": 100,
+    "minimum_window_samples": 100,
+    "window_seconds": 300,
+    "max_swap_growth_mib": 1536,
+    "minimum_free_memory_percent": 10,
+    "allowed_token_id_min": 1000,
+    "allowed_token_id_max_exclusive": 10000,
+    "max_speed_multiplier": 16,
+    "validation_scope": "Replay fidelity only; predictive calibration and sustained capacity are not validated"
+  },
+  "validation": {
+    "pytest_passed": 95,
+    "ruff": "passed",
+    "format": "passed (backend and scripts)",
+    "lock": "passed",
+    "openapi": "unchanged and verified",
+    "audit": "Independent timestamps, lengths, prompt identity, cohort/completion assignment and raw server counters checked; all CP-04 manifests and artifact hashes unchanged"
+  },
+  "runs": [
+    {
+      "run": "serial-low-01",
+      "state": "validated",
+      "profile": "serial",
+      "speed_multiplier": 1,
+      "startup_s": 35.84259775001556,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "summary": {
+        "requests": 82,
+        "emitted": 82,
+        "completed": 82,
+        "states": {
+          "completed": 82
+        },
+        "p95_emission_delay_ms": 2.407792,
+        "max_emission_delay_ms": 3.665625,
+        "observed_p95_ttft_ms": 10461.384125,
+        "valid_replay": true,
+        "invalid_reasons": [],
+        "elapsed_seconds": 500.000884,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "final",
+            "sample_count": 52,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 8684.272875,
+            "p95_ttft_ms": 8684.272875,
+            "first_output_within_800ms_fraction": 0.038461538461538464,
+            "completion_count": 52,
+            "completed_requests_per_second": 0.17333333333333334,
+            "output_tokens_per_second": 5.92,
+            "observed_seconds": 300.0,
+            "partial_completion_rate": 0.17333333333333334,
+            "evaluable": false,
+            "reasons": [
+              "insufficient_sample"
+            ]
+          },
+          {
+            "index": 1,
+            "start_offset_s": 300,
+            "end_offset_s": 600,
+            "status": "provisional",
+            "sample_count": 30,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 25546.855792,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.0,
+            "completion_count": 30,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 200.000884,
+            "partial_completion_rate": 0.14999933700293044,
+            "evaluable": false,
+            "reasons": [
+              "window_open_or_pending",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "ttft_contrast": {
+        "client_mean_ms": 4629.431316048781,
+        "server_mean_ms": 4622.698225626132,
+        "server_count": 82.0,
+        "client_count": 82,
+        "same_definition": false
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 82,
+          "observed": 82.0,
+          "matches": true
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 63860,
+          "observed": 63860.0,
+          "matches": true
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3478,
+          "observed": 3478.0,
+          "matches": true
+        }
+      },
+      "max_client_in_flight": 5,
+      "peak_swap_growth_mib": 916.5,
+      "minimum_free_percent": 28,
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 4.0
+      },
+      "hashes": {
+        "run.json": "e8d2fadc05b08f1e897d3ac616671866ce7c34b48ea9638f611ae9298c894d3e",
+        "events.jsonl": "dd7d4b8f21e17896737534e6c427665e7e2415635b9ba6c46c1a7b14f379b29c",
+        "resources.json": "114addb12e559fed2cb3b2b94bdf868ae002b785bc6d009a9566ea9a2ce6f093",
+        "prompts.jsonl": "b0cf502d921de0ee32cbc36b4c77a65863e29333e6a490fc5893a083fd71bbd4",
+        "metrics-before.txt": "f3b7c583a9da8f762d0b0c81a218d651c68e1c897514370332846a1532a321f3",
+        "metrics-after.txt": "8e4883828d1d5160309f1a50b82c7b044030ce7e0a937d47e4e4e3711fe15ace"
+      },
+      "effective_time_scale": 0.01,
+      "planned_duration_s": 500.0,
+      "server_drained": true,
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "prometheus_health": "up",
+      "implementation_sha256": {
+        "backend/twin/replay.py": "7df70da022e4bae9492deb5229979208d583393cc155dbf3fb6f6272d78a3f8e",
+        "backend/twin/replay_stream.py": "2d381d1ce8b5fd94c116bdc91d5df12cde4853ef284c55d464e5d4a6ac177e20",
+        "backend/twin/replay_metrics.py": "58e716dd9fc1e78c222f2eb69cf174a05b089a5fd0502fa55c9fa5567c55ba59",
+        "scripts/replay_experiment.py": "bf9a6ee56827322237cfdce16f0da74239ebc086d2b6fe14a42e42b2ffb1c3ef",
+        "config/replay-protocol.json": "35534d33a963389da9d34990a6e8672663b4db33711a8ee902ec0c1ce4346035"
+      }
+    },
+    {
+      "run": "serial-medium-01",
+      "state": "validated",
+      "profile": "serial",
+      "speed_multiplier": 2.0,
+      "startup_s": 27.200928209000267,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "summary": {
+        "requests": 82,
+        "emitted": 82,
+        "completed": 82,
+        "states": {
+          "completed": 82
+        },
+        "p95_emission_delay_ms": 4.62875,
+        "max_emission_delay_ms": 10.165125,
+        "observed_p95_ttft_ms": 20927.81525,
+        "valid_replay": true,
+        "invalid_reasons": [],
+        "elapsed_seconds": 259.918815625,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "provisional",
+            "sample_count": 82,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 20927.81525,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.012195121951219513,
+            "completion_count": 82,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 259.918815625,
+            "partial_completion_rate": 0.3154831242317839,
+            "evaluable": false,
+            "reasons": [
+              "window_open_or_pending",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "ttft_contrast": {
+        "client_mean_ms": 8246.382146390244,
+        "server_mean_ms": 8239.789715627345,
+        "server_count": 82.0,
+        "client_count": 82,
+        "same_definition": false
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 82,
+          "observed": 82.0,
+          "matches": true
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 63860,
+          "observed": 63860.0,
+          "matches": true
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3478,
+          "observed": 3478.0,
+          "matches": true
+        }
+      },
+      "max_client_in_flight": 10,
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 30,
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 9.0
+      },
+      "hashes": {
+        "run.json": "5584019d99cc450909c4a9725dd0e450026d56bf359b658301af47bca0814d80",
+        "events.jsonl": "edad1e542d2edda06f85d2ef8877490561553b610773159bb8255e8d76f4f22d",
+        "resources.json": "573163653b1ddbace44d5252a84576b88c6e11df31de154730f6eb2ecd3d9805",
+        "prompts.jsonl": "b0cf502d921de0ee32cbc36b4c77a65863e29333e6a490fc5893a083fd71bbd4",
+        "metrics-before.txt": "8ef8d6b7563a2e3ce75342e6041d1407b0017b7a4e8ec52f84204617912af32b",
+        "metrics-after.txt": "2e2f089fccae87177838a54b2a247153413d374fa141953f2d32785c52b0bd65"
+      },
+      "effective_time_scale": 0.02,
+      "planned_duration_s": 250.0,
+      "server_drained": true,
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "prometheus_health": "up",
+      "implementation_sha256": {
+        "backend/twin/replay.py": "d220cc977c04421524aae60744d9466a1e11952087c652765e67f5bbc580d82f",
+        "backend/twin/replay_stream.py": "2d381d1ce8b5fd94c116bdc91d5df12cde4853ef284c55d464e5d4a6ac177e20",
+        "backend/twin/replay_metrics.py": "cafba0f248c6505fbbea8c9336d3838d8d4f0e74fcae48bb6bbf923086027ab5",
+        "scripts/replay_experiment.py": "be4c8cbd87e99de04a07c464946882ae86194faaefe94c77c7cc34a87edf9b21",
+        "config/replay-protocol.json": "35534d33a963389da9d34990a6e8672663b4db33711a8ee902ec0c1ce4346035"
+      }
+    },
+    {
+      "run": "serial-pressure-01",
+      "state": "invalid",
+      "profile": "serial",
+      "speed_multiplier": 4.0,
+      "startup_s": 30.675743540981784,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "summary": {
+        "requests": 82,
+        "emitted": 77,
+        "completed": 77,
+        "states": {
+          "completed": 77,
+          "not_sent": 5
+        },
+        "p95_emission_delay_ms": 2.180958,
+        "max_emission_delay_ms": 2.331375,
+        "observed_p95_ttft_ms": 82514.613417,
+        "valid_replay": false,
+        "invalid_reasons": [
+          "requests_not_emitted",
+          "unsuccessful_requests",
+          "in_flight_limit",
+          "engine_verification_failed"
+        ],
+        "elapsed_seconds": 198.012050208,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "provisional",
+            "sample_count": 77,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 82514.613417,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.0,
+            "completion_count": 77,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 198.012050208,
+            "partial_completion_rate": 0.38886522269284135,
+            "evaluable": false,
+            "reasons": [
+              "invalid_replay",
+              "window_open_or_pending",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "ttft_contrast": {
+        "client_mean_ms": 36374.0213187013,
+        "server_mean_ms": 36370.569944381714,
+        "server_count": 77.0,
+        "client_count": 77,
+        "same_definition": false
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 82,
+          "observed": 77.0,
+          "matches": false
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 63860,
+          "observed": 60301.0,
+          "matches": false
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3478,
+          "observed": 3129.0,
+          "matches": false
+        }
+      },
+      "max_client_in_flight": 32,
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 44,
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 30.0
+      },
+      "hashes": {
+        "run.json": "68e380e56d1fb99a36511c4884e92c92420f1ccae6a613adda3b7b381536c6df",
+        "events.jsonl": "17f3ad2929c976e02e7014c0adc8931afdbb8b178aa2a07665abd7c0420b839f",
+        "resources.json": "ff07667ef073addc0215c2a497e0dfa75fc1cdd28b3911797868cd756d880aa5",
+        "prompts.jsonl": "b0cf502d921de0ee32cbc36b4c77a65863e29333e6a490fc5893a083fd71bbd4",
+        "metrics-before.txt": "0331451403bb66d96db0ec44cd463b548cd57f689333c7a51e7623fe40e93cc8",
+        "metrics-after.txt": "9fe5e61cdbaa2a06fb855763891f5c0607e3b7ea957fd4560b28a0a04dafb2a2"
+      },
+      "effective_time_scale": 0.04,
+      "planned_duration_s": 125.0,
+      "server_drained": true,
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "prometheus_health": "up",
+      "implementation_sha256": {
+        "backend/twin/replay.py": "d220cc977c04421524aae60744d9466a1e11952087c652765e67f5bbc580d82f",
+        "backend/twin/replay_stream.py": "2d381d1ce8b5fd94c116bdc91d5df12cde4853ef284c55d464e5d4a6ac177e20",
+        "backend/twin/replay_metrics.py": "cafba0f248c6505fbbea8c9336d3838d8d4f0e74fcae48bb6bbf923086027ab5",
+        "scripts/replay_experiment.py": "be4c8cbd87e99de04a07c464946882ae86194faaefe94c77c7cc34a87edf9b21",
+        "config/replay-protocol.json": "35534d33a963389da9d34990a6e8672663b4db33711a8ee902ec0c1ce4346035"
+      }
+    }
+  ],
+  "limitations": [
+    "Synthetic token IDs reproduce lengths, not Azure prompt semantics.",
+    "Only one selected profile tested for replay fidelity; no comparative profile recommendation.",
+    "No evaluable 300-second window with at least 100 sends.",
+    "Observed TTFT exceeds 800ms; do not claim SLO compliance.",
+    "Pressure trial invalid at 32 active client requests; preserved, never used for calibration.",
+    "Tuning and test partitions untouched.",
+    "Low trial snapshot captured locally before cancellation/parameter validation refinements; medium and pressure trials carry automatic implementation snapshots.",
+    "Local CLI artifacts; coordinator and web experiment operations await CP-06."
+  ]
+}
