@@ -1,6 +1,6 @@
 # Piloto de inferencia
 
-**Estado: CP-03 en curso.** La preparación y el banco de pruebas están implementados; la instalación nativa está verificada y las descargas están en curso. Qwen3 8B y Qwen3.5 9B ya tienen dos perfiles probados; falta GPT-OSS para elegir el modelo.
+**Estado: comparación de candidatos realizada; comprobación final de selección en curso.** Los tres snapshots están descargados y verificados. Qwen3 8B y Qwen3.5 9B completaron ambos perfiles; GPT-OSS no superó la admisión por memoria con la aplicación levantada.
 
 ## Preparación reproducible
 
@@ -29,7 +29,7 @@ Se fijó Transformers **5.14.0**, compatible con los mínimos de MLX-VLM/Audio. 
 
 ## Protocolo inicial
 
-`config/inference-pilot.json` fija el protocolo antes de medir. La revisión actual es `cp03-v3`; cada ensayo conserva una copia completa de su protocolo. La aplicación debe estar levantada con `python3 scripts/stack.py`. El piloto verifica web, Python y Prometheus antes y después del ensayo, arranca un único motor en `127.0.0.1:8000` y detiene exclusivamente su grupo de procesos al terminar.
+`config/inference-pilot.json` fija el protocolo antes de medir. La revisión actual es `cp03-v4`; cada ensayo conserva una copia completa de su protocolo. La aplicación debe estar levantada con `python3 scripts/stack.py`. El piloto verifica web, Python y Prometheus antes y después del ensayo, arranca un único motor en `127.0.0.1:8000` y detiene exclusivamente su grupo de procesos al terminar.
 
 ```sh
 uv run --locked python scripts/pilot_inference.py qwen3-8b \
@@ -41,7 +41,7 @@ uv run --locked python scripts/pilot_inference.py qwen3-8b \
 Cada directorio de salida debe ser nuevo: se conservan los intentos fallidos. `engine.log` contiene el arranque y configuración; `result.json`, las peticiones, uso, latencias y errores; `resources.json`, muestras de memoria, procesos y cola; `metrics-before.txt` y `metrics-after.txt`, las señales realmente expuestas.
 
 - Contexto 2048, lote de prefill de hasta 512 tokens y perfiles iniciales con `max_num_seqs` 1 y 4. Prefix caching desactivado, backend paged explícito y generación base de vLLM.
-- Presupuesto de memoria actual por candidato: 0,32 para Qwen3, 0,4 para Qwen3.5 y 0,8 para GPT-OSS. Permanece fijo entre sus dos perfiles. Las arquitecturas y presupuestos difieren entre modelos; esta comparación exploratoria no aísla el efecto causal de la arquitectura.
+- Presupuesto de memoria actual por candidato: 0,32 para Qwen3, 0,4 para Qwen3.5 y 0,72 para GPT-OSS (intento anterior a 0,8 conservado). Permanece fijo entre sus dos perfiles. Las arquitecturas y presupuestos difieren entre modelos; esta comparación exploratoria no aísla el efecto causal de la arquitectura.
 - Dos calentamientos; seis peticiones secuenciales por longitud de entrada (128 y 512 tokens), con 32 tokens de salida. Una ráfaga de ocho peticiones de 128/64 tokens comprueba admisión y espera bajo concurrencia.
 - `/v1/completions` recibe IDs sintéticos variados con semilla17 e índice de petición reproducibles (rango1000–9999), `add_special_tokens=false`, `temperature=0`, `n=1`, `ignore_eos=true`. Se exige streaming completo y uso final exactamente igual a las longitudes solicitadas.
 - TTFT se mide desde el envío HTTP hasta el primer fragmento generado no vacío. Los metadatos SSE no cuentan. Las tareas de chat registran por separado razonamiento y primer contenido; desactivan thinking cuando la plantilla lo admite y permiten EOS.
@@ -51,7 +51,7 @@ Cada directorio de salida debe ser nuevo: se conservan los intentos fallidos. `e
 
 El P95 usa rango más próximo. Las tasas dividen completadas y tokens generados por la duración completa del lote. Estas muestras son pequeñas y no validan ventanas de cinco minutos, capacidad sostenida ni el SLO de 800 ms. CP-08 calibrará el dominio experimental y fijará los perfiles definitivos.
 
-## Resultados parciales · 11 de noviembre de 2026
+## Resultados · 11 de noviembre de 2026
 
 MacBook Pro M4 Pro (`Mac16,7`), 24 GiB de memoria unificada y CPU de 14 núcleos (10 de rendimiento y 4 de eficiencia), macOS 27.2.1. Web, Python y Prometheus permanecen activos durante cada ensayo. Las descargas de pesos se separan de las mediciones.
 
@@ -80,7 +80,7 @@ En el ensayo serial se revisaron cuatro respuestas sin thinking: extracción JSO
 
 Se verificaron streaming y uso final, contexto excesivo rechazado con HTTP400, `min_tokens` rechazado explícitamente con HTTP400, backend paged y liberación del puerto tras la parada. En el ensayo `serial-02`, los contadores coincidieron con los registros: 26 peticiones completadas, 5384 tokens de entrada y 1771 de salida. No hubo preempciones ni aciertos de prefix cache. Prometheus informa el target `twin-inference` como `up` mientras el motor está activo; queda `down` cuando se detiene entre ensayos.
 
-Las evidencias locales están en `.local/evidence/cp03/`: un directorio por intento, sin sobrescribir los fallidos. El modelo elegido y los resultados de GPT-OSS siguen pendientes.
+Las evidencias locales están en `.local/evidence/cp03/`: un directorio por intento, sin sobrescribir los fallidos. La selección utiliza los resultados y las limitaciones de los tres candidatos. Los rechazos de admisión no se convierten en latencias ni en puntuaciones de calidad.
 
 ### Qwen3.5 9B
 
@@ -102,6 +102,20 @@ El snapshot completo pasó sus hashes. Se comprobó el backend híbrido con 8 ca
 Ambos perfiles completaron el ensayo y liberaron el puerto. El crecimiento de swap quedó muy cerca del límite de 1536 MiB: son perfiles operables en esta carga, con poco margen de memoria en el estado observado del Mac. La comparación mantiene las limitaciones de tamaño de muestra y actividad del host indicadas para Qwen3.
 
 Calidad exploratoria: **3/4 criterios principales satisfechos**. JSON correcto; comprensión con 100 completadas y tasa 5/105; función que ordena una copia y calcula el percentil correctamente. Aritmética incorrecta: respondió 240 tokens/s en lugar de 120. Comprensión y Python alcanzaron el límite de 512 tokens: sus elementos principales estaban presentes, pero las explicaciones terminaron truncadas. Se conserva ese dato junto a la puntuación.
+
+### GPT-OSS 20B
+
+El snapshot MXFP4-Q8 quedó completo: 11 archivos, 12 104 216 673 bytes y tres shards de pesos con SHA-256 verificado. Metal reconoció `GptOssForCausalLM` y seleccionó MLX GPU. La aplicación estaba disponible antes de cada intento.
+
+| Intento | Secuencias / fracción | Máximo incremento de swap muestreado | Mínimo libre | Resultado |
+|---|---|---:|---:|---|
+| `serial-01` | 1 / 0,80 | 1626,87 MiB | 21 % | Guard por swap antes de readiness |
+| `serial-02` | 1 / 0,72 | 747,68 MiB | 5 % | Guard por memoria libre antes de readiness |
+| `concurrent-01` | 4 / 0,72 | 1175,13 MiB | 9 % | Guard por memoria libre antes de readiness |
+
+La revisión v4 redujo la reserva de caché conservando contexto, carga y límites de protección. Los dos últimos intentos tampoco llegaron a aceptar peticiones. El guard terminó exclusivamente el grupo del motor y el puerto 8000 quedó libre en los tres casos. Los máximos son muestras periódicas; la memoria puede seguir cambiando durante la parada.
+
+**Descartado para este banco compartido en las condiciones observadas.** TTFT, rendimiento, contratos de generación y calidad son **no evaluables** para GPT-OSS: no hubo peticiones servidas. Este resultado no demuestra una incompatibilidad general con todos los Mac de 24 GB; incluye la carga de otras aplicaciones y los límites operativos fijados. Reducir caché no evitó el pico durante la carga del modelo. No se elevaron los límites para forzar su admisión.
 
 ### Comprobación de fidelidad
 
