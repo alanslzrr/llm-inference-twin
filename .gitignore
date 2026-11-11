@@ -1,3 +1,6 @@
+# Seguimiento local de implementación
+/.local/
+
 # Memoria académica y publicación local
 /_build/
 /assets/
