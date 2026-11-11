@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "purpose": "CP-04 preparation; these small smoke loads are not the final calibration/test campaign",
+  "source_start": "2024-05-12T00:00:00Z",
+  "source_end": "2024-05-19T00:00:00Z",
+  "max_model_len": 2048,
+  "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "seed": 17,
+  "limits": {
+    "max_requests_per_load": 1000,
+    "max_duration_seconds": 1800
+  },
+  "partitions": [
+    {
+      "name": "calibration",
+      "start": "2024-05-12T00:00:00Z",
+      "end": "2024-05-16T00:00:00Z"
+    },
+    {
+      "name": "tuning",
+      "start": "2024-05-16T00:00:00Z",
+      "end": "2024-05-17T00:00:00Z"
+    },
+    {
+      "name": "test",
+      "start": "2024-05-17T00:00:00Z",
+      "end": "2024-05-19T00:00:00Z"
+    }
+  ],
+  "loads": [
+    {
+      "name": "calibration-smoke",
+      "partition": "calibration",
+      "start": "2024-05-12T00:00:00Z",
+      "end": "2024-05-12T00:00:05Z",
+      "time_scale": 0.01
+    },
+    {
+      "name": "tuning-smoke",
+      "partition": "tuning",
+      "start": "2024-05-16T00:00:00Z",
+      "end": "2024-05-16T00:00:05Z",
+      "time_scale": 0.01
+    },
+    {
+      "name": "test-smoke",
+      "partition": "test",
+      "start": "2024-05-17T00:00:00Z",
+      "end": "2024-05-17T00:00:05Z",
+      "time_scale": 0.01
+    }
+  ]
+}
