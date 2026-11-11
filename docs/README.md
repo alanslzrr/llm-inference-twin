@@ -8,3 +8,4 @@
 6. [Entorno y contratos](entorno-y-contratos.md): base de implementación, versiones, preparación, API y persistencia por fase.
 7. [Diseño y acceso](diseno-y-acceso.md): sistema visual, navegación, Better Auth, SQLite y administración de operadores.
 8. [Piloto de inferencia](piloto-inferencia.md): selección de Qwen3, comparación de candidatos, admisión por memoria y límites de CP-03.
+9. [Preparación de Azure](trazas-azure.md): fuente fijada, inspección completa, población compatible, particiones y cargas reproducibles de CP-04.

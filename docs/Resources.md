@@ -4,7 +4,7 @@
 
 [Repositorio oficial: AzurePublicDataset](https://github.com/Azure/AzurePublicDataset) · [Descripción y descarga de las trazas de inferencia 2024](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2024.md)
 
-Elegí estas trazas porque aportan patrones de peticiones de servicios reales con los que preparar experimentos reproducibles. Utilizaré `TIMESTAMP` para las llegadas, `ContextTokens` para el tamaño de entrada y `GeneratedTokens` para la longitud objetivo de salida. Planteo comenzar con **Conversation** y utilizar **Code** como posible contraste.
+Elegí estas trazas porque aportan patrones de peticiones de servicios reales con los que preparar experimentos reproducibles. En CP-04 descargué y verifiqué **Conversation**, con `TIMESTAMP` para las llegadas, `ContextTokens` para el tamaño de entrada y `GeneratedTokens` para la longitud objetivo de salida. La [preparación validada](trazas-azure.md) documenta fuente/hash, licencia, particiones y el sesgo de excluir filas incompatibles con contexto 2048. **Code** queda como posible contraste.
 
 Con esos datos generaré peticiones sintéticas y adaptaré la escala temporal a la capacidad del Mac, conservando la relación entre tiempos y longitudes. Las mediciones de latencia y rendimiento procederán de mi servicio local: las trazas describen la carga, mientras que el gemelo representará el servicio que ejecuto y controlo.
 
