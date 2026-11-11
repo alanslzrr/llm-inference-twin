@@ -1,0 +1,161 @@
+# Key decisions: LLM Inference Twin
+
+**Actualizado: 11 de noviembre de 2026**
+
+Aquí recojo las decisiones del proyecto y su fundamento. Los apartados técnicos pendientes de ensayo están identificados como propuestas.
+
+La revisión técnica y los contratos de medición están en [alcance y viabilidad](alcance-y-viabilidad.md). La definición funcional de la interfaz está en [requisitos y pantallas](requisitos-y-pantallas.md).
+
+## KD-01. Un gemelo conectado al servicio de inferencia
+
+**Decisión tomada.**
+
+Quiero construir un gemelo conectado a un servicio de inferencia que pueda observar, predecir y actuar con mi autorización. La interfaz, la seguridad, la validación y el diseño del sistema forman parte del proyecto desde el principio.
+
+La demostración conectará las observaciones del servicio con una predicción, una decisión desde la interfaz y un cambio aplicado. Después comprobaré cómo responde el servicio y cómo se actualiza el gemelo.
+
+## KD-02. Ejecución en mi Mac
+
+**Decisión tomada.**
+
+Comparé mi VPS Hostinger KVM 1 con mi Mac y me decidí por el MacBook Pro con M4 Pro y 24 GB de memoria unificada. Descarté el VPS porque sus 1 vCPU y 4 GB de RAM resultan insuficientes para las necesidades de inferencia del proyecto. [Especificaciones del plan comparado](https://www.hostinger.com/es/servidor-vps).
+
+La memoria del Mac se comparte entre el sistema, el modelo, la caché de inferencia y las demás aplicaciones. Dimensionaré el modelo con el backend, la interfaz y la observabilidad en ejecución.
+
+## KD-03. Next.js y sistema de diseño
+
+**Next.js y sistema de diseño: decididos. Detalles de implementación: por concretar.**
+
+Decidí construir la interfaz con **Next.js**. Quiero una aplicación en la que pueda consultar el servicio, revisar los experimentos, comparar escenarios y controlar los cambios con claridad.
+
+Definiré un sistema de diseño con tipografía, colores, espaciado, componentes, patrones de interacción y estados consistentes. Las pantallas deben distinguir datos actuales de predicciones, una configuración solicitada de la que está aplicada y una métrica válida de otra obsoleta o ausente. También cuidaré accesibilidad, navegación por teclado, mensajes de error y confirmaciones de acciones.
+
+TypeScript y App Router son la propuesta técnica para organizar el frontend.
+
+La interfaz incluirá:
+
+- Vista del estado y estructura del servicio: host, motor, modelo y configuración efectiva.
+- Métricas e históricos, con comparación entre valores observados y previstos.
+- Gestión y consulta de experimentos, carga reproducida y resultados.
+- Comparación de configuraciones y explicación de las recomendaciones.
+- Aplicación autorizada de cambios, seguimiento de su progreso y registro del resultado.
+
+## KD-04. Better Auth para el acceso
+
+**Decisión tomada: Better Auth y sesiones en SQLite.**
+
+Me decidí por Better Auth porque integra el inicio de sesión y la gestión de sesiones en la aplicación Next.js. Usaré SQLite para guardar usuarios, cuentas y sesiones en un archivo local. [Integración con Next.js](https://www.better-auth.com/docs/integrations/next), [configuración de SQLite](https://better-auth.com/docs/installation).
+
+Next.js validará la sesión con `auth.api.getSession` y comprobará que el usuario pertenece a la lista de operadores autorizados antes de dar acceso al panel o ejecutar una operación. La interfaz tendrá inicio y cierre de sesión.
+
+Las llamadas a Python pasarán por el servidor Next.js. Python escuchará en una interfaz interna y comprobará un secreto compartido entre ambos servicios. Next.js obtendrá la identidad del actor de la sesión validada y la adjuntará a cada acción; Python validará los parámetros y registrará el resultado.
+
+Registraré quién solicitó un cambio, qué configuración pidió, cuándo se aplicó y cuál fue el resultado. Los secretos permanecerán en el servidor y fuera del repositorio. La integración deberá cubrir expiración de sesión, acceso denegado y llamadas directas a operaciones protegidas.
+
+## KD-05. Backend Python e inferencia
+
+**Python: decidido. Organización de interfaces: propuesta técnica.**
+
+Decidí utilizar **Python** para el backend de experimentación, reproducción de trazas, observación, modelos del gemelo y control del servicio. vLLM es el motor de inferencia del proyecto; en Apple Silicon, la vía de ejecución estudiada es vLLM-Metal con MLX.
+
+La distribución de responsabilidades propuesta es:
+
+| Componente | Responsabilidad |
+|---|---|
+| Next.js + Better Auth | Interfaz, autenticación, sesión y operaciones web autorizadas. |
+| Backend Python | Experimentos, contratos de datos, predicción, recomendaciones y control. |
+| vLLM con backend Metal | Inferencia sobre Apple Silicon y telemetría del motor. |
+| Prometheus | Recogida y consulta de métricas. |
+| SQLite de Better Auth | Usuarios, cuentas y sesiones. |
+| Persistencia experimental | Configuraciones, resultados, acciones y trazabilidad. |
+
+Next.js y Python se comunicarán mediante una API con contratos explícitos. Los trabajos largos continuarán fuera del ciclo de renderizado y de una petición web corta. El backend mediará el acceso al servicio de inferencia y a sus operaciones de control.
+
+## KD-06. Selección del modelo
+
+**Selección abierta.**
+
+Busco el modelo que ofrezca la mejor calidad de respuesta y pueda funcionar de forma estable junto con la aplicación en mi Mac. La consulta de [Can I Run](https://www.canirun.ai/) para este portátil aporta tres referencias de chat, código y razonamiento: GPT-OSS 20B, Qwen 3.5 9B y Qwen 3 8B. Las cifras de esa consulta están recogidas en el informe de viabilidad.
+
+Can I Run calcula estimaciones de memoria y velocidad a partir del hardware y la cuantización. Las usaré para orientar la comparación. La selección dependerá del soporte del checkpoint en vLLM-Metal, la calidad de respuesta, el consumo total de memoria, el contexto, la concurrencia, el TTFT y el rendimiento medidos. [Método de estimación](https://www.canirun.ai/why).
+
+La matriz de vLLM-Metal 0.29.0 recoge soporte para Qwen3 y Qwen3.5, y soporte experimental para GPT-OSS. Cada candidato requiere comprobar su formato y configuración de ejecución. [Modelos soportados](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/docs/supported_models.md).
+
+Evaluaré la calidad con tareas de uso representativas y el rendimiento del servicio con la carga sintética de Azure. Haré las pruebas con Next.js, Python y la telemetría levantados.
+
+La pareja core/plugin 0.29.0 y Python 3.12 arm64 son las referencias de instalación revisadas. Registraré las versiones y el checkpoint utilizados en los ensayos. [Instalación](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/docs/installation.md).
+
+## KD-07. Configuración y cierre del bucle
+
+**Bucle aplicado: decidido. Experimento A/B: propuesto.**
+
+Para estudiar cómo cambia el comportamiento del servicio, propongo comparar dos configuraciones de concurrencia en una instancia del Mac. Mediré ambas bajo la misma carga antes de utilizar sus resultados para recomendar cambios. Un perfil apto para ensayos habrá superado arranque, memoria y control; su uso predictivo requerirá además calibración.
+
+`max_num_seqs` es un candidato para ese control. Elegiré sus valores a partir del modelo, del contexto y de los ensayos. Mantendré el resto de parámetros controlado al comparar para poder explicar qué causó cada diferencia.
+
+El flujo será: observo la configuración actual, comparo escenarios, reviso la recomendación, autorizo el cambio y compruebo cómo responde el servicio y cómo se actualiza el gemelo.
+
+Si el ajuste requiere reiniciar, cerraré nuevas admisiones del experimento, drenaré las solicitudes y verificaré disponibilidad y configuración tras el calentamiento. El drenaje tendrá un límite configurado; si no termina, cancelaré el cambio sin abortar solicitudes automáticamente. Registraré la transición y su coste.
+
+Compararé A/B bajo la misma carga y un estado inicial validado. Cuando B requiera reinicio, contrastaré su predicción durante la primera ventana estable posterior al calentamiento. Registraré por separado las pausas del replay, el vaciado de la cola y el coste de transición.
+
+## KD-08. Carga de Azure y mediciones locales
+
+**Contrato de datos verificado; selección de intervalos pendiente.**
+
+Las trazas Azure 2024 aportan `TIMESTAMP`, `ContextTokens` y `GeneratedTokens`. Reproduciré tiempos y tamaños con entradas sintéticas, conservando sus relaciones. Las latencias de referencia procederán de mi servidor. [Fuente oficial](https://github.com/Azure/AzurePublicDataset/blob/207bed67dd10090b28ad4f745b2cfd41a11aace4/AzureLLMInferenceDataset2024.md).
+
+Propongo caracterizar Conversation como primera familia de carga y utilizar Code como posible contraste. Documentaré el factor temporal, el contexto admisible, las exclusiones y los segmentos de calibración/prueba.
+
+El reproductor conoce la longitud objetivo para generar la carga. El predictor causal recibirá únicamente información disponible en el momento de predecir. Separaré predicción, escenario impuesto y evaluación con información oracular.
+
+## KD-09. Medición del servicio
+
+**Contrato de medición propuesto; comprobación en ejecución pendiente.**
+
+Mediré en el cliente el tiempo desde el envío efectivo hasta el primer fragmento no vacío de generación. Conservaré por separado el TTFT del servidor para distinguir ambos recorridos.
+
+Calcularé los percentiles con registros por petición y utilizaré Prometheus para observar el estado y contrastar cantidades. Los buckets upstream próximos a 800 ms son 0,75 y 1 s; los registros individuales permiten evaluar ese umbral directamente. [Implementación](https://github.com/vllm-project/vllm/blob/v0.29.0/vllm/v1/metrics/loggers.py#L796-L826).
+
+Verificaré las longitudes reales mediante los contadores de uso. Para el replay con Metal, revisaré `/v1/completions`, IDs de tokens, `add_special_tokens=false`, `max_tokens`, `ignore_eos=true` y las condiciones de parada. Metal 0.29.0 rechaza `min_tokens>0`. [Restricción del backend](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/vllm_metal/platform.py#L244-L270).
+
+Mantendré errores, solicitudes pendientes, rechazos y retraso del generador en los resultados. Cada señal tendrá tiempo, unidad y estado de calidad; diferenciaré un dato ausente de un cero válido.
+
+## KD-10. Modelo y validación del gemelo
+
+**Método inicial propuesto; precisión pendiente de validación.**
+
+La fórmula `α·input + β·output + γ` es una referencia de coste individual. Para estimar TTFT y rendimiento con batching continuo, relacionaré carga, longitudes, configuración y estado inicial con resultados observados.
+
+Propongo comenzar con una referencia empírica interpretable y comparar alternativas por su precisión y la utilidad de sus recomendaciones.
+
+Para forecast, propongo la persistencia como baseline. La evaluación inicial mantiene ventanas de cinco minutos; el pronóstico continuo de la configuración actual y un escenario posterior a una reconfiguración conservarán tiempos de referencia distintos.
+
+Los objetivos de la propuesta son 800 ms de SLO y errores máximos del 15 % en P95 TTFT y 10 % en rendimiento. Reservaré datos distintos para calibrar, seleccionar y validar. El test final se ejecutará con modelo y umbrales congelados. Publicaré cobertura, fallos, máximos y decisiones incorrectas, evaluando por separado la precisión del gemelo y el cumplimiento del servicio.
+
+## KD-11. Pruebas y despliegue
+
+**Plan de verificación propuesto.**
+
+Prepararé pruebas de contratos, permisos, errores y cambios de configuración, además de la validación experimental del gemelo. La demostración debe cubrir el acceso autorizado, una recomendación, su aplicación y el retorno de nuevas observaciones.
+
+Versionaré código, dependencias, checkpoints, configuración y resultados. Documentaré arranque, parada, copia/restauración y condiciones de revalidación. En Apple Silicon, el motor Metal y el backend Python de control serán nativos, con acceso al proceso de inferencia; los componentes portables podrán ejecutarse en contenedores coordinados. Comprobaré la reproducción del despliegue en otra máquina compatible.
+
+Quiero relacionar las decisiones con los requisitos, las interfaces y las pruebas de la aplicación para poder comprobar cada funcionalidad.
+
+## KD-12. Organización del trabajo
+
+**Decisión tomada.**
+
+Organizaré el trabajo según los requisitos de la aplicación, el valor de cada funcionalidad y el tiempo disponible. El diseño de la interfaz y los contratos de la API pueden avanzar en paralelo con los ensayos de inferencia. La calibración del gemelo utilizará las mediciones obtenidas en esos ensayos.
+
+## Cómo voy a continuar
+
+1. Concretar la biblioteca de componentes y la fecha de entrega; configurar Better Auth y el acceso de los operadores.
+2. Comparar modelos capaces en el Mac y fijar checkpoint, cuantización, contexto y versiones con medidas de calidad y rendimiento.
+3. Definir el sistema de diseño, la estructura Next.js y los contratos con Python. Puedo avanzar esta parte en paralelo con el piloto de inferencia.
+4. Integrar autenticación, observación, reproducción de carga y experimentos reproducibles.
+5. Calibrar el gemelo, comparar configuraciones y cerrar el bucle desde la interfaz con autorización y trazabilidad.
+6. Ampliar capacidades sobre resultados medidos y completar las pruebas y la documentación de despliegue.
+
+Daré el proyecto por demostrado cuando pueda entrar con una identidad autorizada, consultar el estado y sus predicciones, aplicar una configuración al servicio y comprobar que el gemelo recibe y evalúa el resultado. La calidad de esa aplicación y la validez de sus conclusiones forman parte del mismo objetivo.
