@@ -5,3 +5,6 @@
 3. [Decisiones](key-decisions.md): alcance, stack y motivos de elección.
 4. [Alcance y viabilidad](alcance-y-viabilidad.md): contratos técnicos, medición y ensayos pendientes.
 5. [Recursos](Resources.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
+6. [Entorno y contratos](entorno-y-contratos.md): base de implementación, versiones, preparación, API y persistencia por fase.
+7. [Diseño y acceso](diseno-y-acceso.md): sistema visual, navegación, Better Auth, SQLite y administración de operadores.
+8. [Piloto de inferencia](piloto-inferencia.md): candidatos, entorno nativo y protocolo de ensayos de CP-03.

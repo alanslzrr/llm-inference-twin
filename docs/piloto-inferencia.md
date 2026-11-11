@@ -1,0 +1,91 @@
+# Piloto de inferencia
+
+**Estado: CP-03 en curso.** La preparación y el banco de pruebas están implementados; la instalación nativa está verificada y las descargas están en curso. Qwen3 8B ya tiene dos perfiles probados; faltan Qwen3.5 y GPT-OSS para elegir el modelo.
+
+## Preparación reproducible
+
+El motor usa Python 3.12.5 nativo de Apple Silicon en `.local/venvs/inference`. `config/inference.in` identifica las ruedas de vLLM 0.29.0+cpu y vLLM-Metal 0.29.0 mediante URL y SHA-256; `config/inference.lock` fija sus dependencias transitivas. MLX-LM procede de una revisión Git exigida por el plugin, registrada en el lock.
+
+```sh
+python3 scripts/setup_inference.py
+python3 scripts/download_models.py
+```
+
+El instalador comprueba macOS/arquitectura, dependencias, disponibilidad de Metal y selección del plugin. `--refresh-lock` vuelve a resolver dependencias y requiere revisar el resultado. El entorno del backend permanece separado.
+
+`config/model-candidates.json` registra repositorio público, revisión, cuantización, tamaño y SHA-256 publicado de cada archivo de pesos. Los archivos pequeños también reciben un SHA-256 local en `models/<candidato>/download-manifest.json`. Las descargas grandes admiten reanudación por fragmentos y se verifican completas antes de usar el modelo. Los pesos, temporales y manifiestos locales quedan fuera de Git.
+
+| Candidato | Repositorio MLX | Revisión | Descarga |
+|---|---|---|---:|
+| Qwen3 8B | `mlx-community/Qwen3-8B-4bit` | `545dc4251c05440727734bcd94334791f6ab0192` | 4,62 GB |
+| Qwen3.5 9B | `mlx-community/Qwen3.5-9B-4bit` | `8b2b98c00a6b4d291155e4890773ca8f769aee53` | 5,98 GB |
+| GPT-OSS 20B | `mlx-community/gpt-oss-20b-MXFP4-Q8` | `773a7da77e569019bb0fd17a554b263738d669a3` | 12,10 GB |
+
+## Compatibilidad comprobada
+
+La primera resolución instaló Transformers 5.22.2 y Hugging Face Hub 2.4.0. Durante el registro de Metal, una sonda de `gemma4_assistant` lanzó `StrictDataclassClassValidationError` (`hidden_size_per_layer_input must be 0, got 256`); vLLM continuó seleccionando CPU. Por eso no basta con comprobar que el plugin está instalado o que el comando arranca.
+
+Se fijó Transformers **5.14.0**, compatible con los mínimos de MLX-VLM/Audio. El lock resultante utiliza Hugging Face Hub **1.33.0** y tokenizers **0.22.2**. `uv pip check` pasa y el registro activa `vllm_metal.platform.MetalPlatform` en el Apple M4 Pro. `scripts/native_engine.py` rechaza el arranque si falta Metal o se selecciona otra plataforma. No se modificaron paquetes instalados ni se omitieron comprobaciones del motor.
+
+## Protocolo inicial
+
+`config/inference-pilot.json` fija el protocolo antes de medir. La revisión actual es `cp03-v2`; cada ensayo conserva una copia completa de su protocolo. La aplicación debe estar levantada con `python3 scripts/stack.py`. El piloto verifica web, Python y Prometheus antes y después del ensayo, arranca un único motor en `127.0.0.1:8000` y detiene exclusivamente su grupo de procesos al terminar.
+
+```sh
+uv run --locked python scripts/pilot_inference.py qwen3-8b \
+  --profile serial --output .local/evidence/cp03/qwen3-8b-serial-01
+uv run --locked python scripts/pilot_inference.py qwen3-8b \
+  --profile concurrent --output .local/evidence/cp03/qwen3-8b-concurrent-01
+```
+
+Cada directorio de salida debe ser nuevo: se conservan los intentos fallidos. `engine.log` contiene el arranque y configuración; `result.json`, las peticiones, uso, latencias y errores; `resources.json`, muestras de memoria, procesos y cola; `metrics-before.txt` y `metrics-after.txt`, las señales realmente expuestas.
+
+- Contexto 2048, lote de prefill de hasta 512 tokens y perfiles iniciales con `max_num_seqs` 1 y 4. Prefix caching desactivado, backend paged explícito y generación base de vLLM.
+- Presupuesto de memoria actual por candidato: 0,32 para Qwen3, 0,5 para Qwen3.5 y 0,8 para GPT-OSS. Permanece fijo entre sus dos perfiles. Las arquitecturas y presupuestos difieren entre modelos; esta comparación exploratoria no aísla el efecto causal de la arquitectura.
+- Dos calentamientos; seis peticiones secuenciales por longitud de entrada (128 y 512 tokens), con 32 tokens de salida. Una ráfaga de ocho peticiones de 128/64 tokens comprueba admisión y espera bajo concurrencia.
+- `/v1/completions` recibe IDs sintéticos variados con semilla17 e índice de petición reproducibles (rango1000–9999), `add_special_tokens=false`, `temperature=0`, `n=1`, `ignore_eos=true`. Se exige streaming completo y uso final exactamente igual a las longitudes solicitadas.
+- TTFT se mide desde el envío HTTP hasta el primer fragmento generado no vacío. Los metadatos SSE no cuentan. Las tareas de chat registran por separado razonamiento y primer contenido; desactivan thinking cuando la plantilla lo admite y permiten EOS.
+- Cuatro tareas breves revisan extracción JSON, cálculo, comprensión y Python. Se guardan respuestas completas y criterios esperados para revisión; no representan una evaluación general de calidad.
+- Sondeos de contexto excesivo y `min_tokens` comprueban rechazo explícito. Los contadores de ejecución/espera deben demostrar el efecto del límite de secuencias.
+- Se registra swap previo: el Mac ya utiliza swap antes del motor. El ensayo se detiene si crece más de 1536 MiB desde su base o la memoria libre indicada por `memory_pressure -Q` cae por debajo del 10 %. Son límites operativos del piloto, no un diagnóstico del sistema.
+
+El P95 usa rango más próximo. Las tasas dividen completadas y tokens generados por la duración completa del lote. Estas muestras son pequeñas y no validan ventanas de cinco minutos, capacidad sostenida ni el SLO de 800 ms. CP-08 calibrará el dominio experimental y fijará los perfiles definitivos.
+
+## Resultados parciales · 11 de noviembre de 2026
+
+MacBook Pro M4 Pro (`Mac16,7`), 24 GiB de memoria unificada y CPU de 14 núcleos (10 de rendimiento y 4 de eficiencia), macOS 27.2.1. Web, Python y Prometheus permanecen activos durante cada ensayo. Las descargas de pesos se separan de las mediciones.
+
+### Qwen3 8B
+
+El primer intento, con fracción de memoria 0,4, se detuvo durante el calentamiento: el swap pasó de 1765,25 a 4118,88 MiB. Todavía no había servido peticiones. El motor había reservado 4,61 GB para pesos y 2,38 GB para caché. Se conserva el fallo y se redujo la fracción a 0,32, sin elevar el umbral del guard. La revisión v2 también comprueba memoria cada segundo sin depender de un endpoint que aún no está listo.
+
+La comparación siguiente usa `qwen3-8b-serial-03` y `qwen3-8b-concurrent-01`, ambos con scrape de inferencia activo, contexto 2048 y el mismo protocolo. Cada fila de baja carga contiene seis peticiones; la ráfaga contiene ocho.
+
+| Medida | Una secuencia | Cuatro secuencias |
+|---|---:|---:|
+| Arranque hasta `/health` | 48,33 s | 45,96 s |
+| P95 TTFT, entrada 128 / salida 32 | 704 ms | 1002 ms |
+| P95 TTFT, entrada 512 / salida 32 | 2210 ms | 2633 ms |
+| P95 TTFT, ráfaga 128 / 64 | 18 787 ms | 8952 ms |
+| Salida agregada en ráfaga | 24,84 tokens/s | 39,75 tokens/s |
+| Completadas en ráfaga | 0,388/s | 0,621/s |
+| Máximo de peticiones ejecutándose / esperando | 1 / 7 | 4 / 4 |
+| Errores en las 20 peticiones de rendimiento | 0 | 0 |
+| Incremento de swap durante el ensayo | 0 MiB | 0 MiB |
+| Mínimo de memoria libre indicado por el sistema | 27 % | 26 % |
+
+La concurrencia tiene un efecto observable: reduce la espera de la ráfaga y aumenta su rendimiento. Este piloto también registra peores latencias a baja carga con cuatro secuencias. Hay pocas muestras, un orden fijo de ensayos y actividad de otras aplicaciones del Mac; estos valores no estiman un beneficio estable ni validan el SLO. El objetivo de 800 ms no se cumple en todas las longitudes estudiadas.
+
+En el ensayo serial se revisaron cuatro respuestas sin thinking: extracción JSON y comprensión correctas; aritmética incorrecta (160 tokens/s en lugar de 120); función de percentil incompleta porque no ordena la entrada. Resultado exploratorio: **2/4**. Los dos ensayos seriales completados dieron las mismas respuestas. Esta muestra no mide la calidad general del modelo ni su modo con razonamiento.
+
+Se verificaron streaming y uso final, contexto excesivo rechazado con HTTP400, `min_tokens` rechazado explícitamente con HTTP400, backend paged y liberación del puerto tras la parada. En el ensayo `serial-02`, los contadores coincidieron con los registros: 26 peticiones completadas, 5384 tokens de entrada y 1771 de salida. No hubo preempciones ni aciertos de prefix cache. Prometheus informa el target `twin-inference` como `up` mientras el motor está activo; queda `down` cuando se detiene entre ensayos.
+
+Las evidencias locales están en `.local/evidence/cp03/`: un directorio por intento, sin sobrescribir los fallidos. El modelo elegido y los resultados de los otros candidatos siguen pendientes.
+
+## Integración pendiente
+
+Este ejecutor es una herramienta local de ensayo. El panel conserva el estado del motor pendiente de integración; todavía no existe control de inferencia desde la interfaz ni se usan estos resultados para recomendar cambios. Observación y control se incorporan en sus checkpoints.
+
+## Fuentes de compatibilidad
+
+La configuración se contrastó con la documentación de [instalación de vLLM-Metal 0.29.0](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/docs/installation.md), [modelos soportados](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/docs/supported_models.md) y [presupuesto de caché](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/vllm_metal/v1/cache_policy.py). La compatibilidad declarada no sustituye los ensayos locales; GPT-OSS figura con soporte experimental de atención paginada.
