@@ -23,9 +23,12 @@ Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**
 - [Decisiones](docs/key-decisions.md): elecciones técnicas y su fundamento.
 - [Alcance y viabilidad](docs/alcance-y-viabilidad.md): contratos de datos, medición, control y validación.
 - [Recursos](docs/Resources.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
+- [Entorno y contratos](docs/entorno-y-contratos.md): versiones fijadas, preparación local, API y comprobaciones de CP-01.
 
 ## Estado y próximos pasos
 
-Hasta ahora tengo definido el alcance, la organización funcional y los diagramas. La implementación y los ensayos son la siguiente etapa: validar motor y modelo en el Mac, integrar interfaz y backend, calibrar los perfiles y demostrar el ciclo completo con un cambio real.
+Tengo definido el alcance, la organización funcional y los diagramas. La primera base de implementación incorpora Next.js, una API Python interna y Prometheus, con dependencias fijadas y contratos de datos. El procedimiento de preparación y comprobación está en [entorno y contratos](docs/entorno-y-contratos.md).
+
+La base de CP-02 añade acceso con Better Auth/SQLite, operadores autorizados y navegación por las cinco secciones. Su preparación está en [diseño y acceso](docs/diseno-y-acceso.md). Las funciones experimentales, el motor, el replay, los perfiles y el ciclo de cambio real siguen pendientes. La salud de los servicios básicos no acredita que la inferencia o el gemelo estén disponibles.
 
 Los datos de ejecución, modelos descargados, credenciales y archivos de trabajo local quedan excluidos mediante `.gitignore`.
