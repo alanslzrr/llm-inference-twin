@@ -195,10 +195,21 @@ El [manifiesto de selección](../config/inference-selection.json) fija pesos, to
 
 ## KD-16. Población compatible y particiones temporales de Conversation
 
-**Decisión de preparación validada en CP-04; replay pendiente de CP-05.**
+**Decisión de preparación validada en CP-04; replay inicial validado en CP-05.**
 
 Fijé Conversation mediante el SHA-256 del asset y conservé descripción, licencia CC BY 4.0 y atribución. La inspección completa encontró 27 303 999 filas del 12 al 18 de mayo de 2024, ordenadas en UTC. Con contexto 2048 quedan 17 917 793 compatibles: excluir el 34,3767 % reduce la entrada media de 1631,58 a 729,47 tokens y la salida de 105,51 a 46,55. Por ello delimito el estudio inicial a ese subconjunto y mantengo visible el sesgo; no ampliaré el contexto sin validar otra vez el motor.
 
 Separé calibración del 12 al 15, ajuste el 16 y test los días 17 y 18, con finales exclusivos a medianoche UTC. Preparé los primeros cinco segundos de cada bloque con escala 0,01 y semilla 17 para comprobar después el replay. Son segmentos iniciales, no la campaña final de evaluación. CP-05 utilizará calibración; ajuste y test permanecen reservados.
 
 El origen temporal es el inicio del intervalo, de modo que excluir una fila conserva el hueco correspondiente. Los manifiestos registran fuentes, parámetros, contexto, filas, motivos, resúmenes y hashes; permanecen preparados y sin confirmación de exclusiones. La ejecución requerirá revisar esa selección. La implementación, evidencia y límites están en [preparación de Azure](trazas-azure.md).
+
+
+## KD-17. Fidelidad del replay y validez de las ventanas
+
+**Implementación y ensayos de CP-05; calibración pendiente de CP-08.**
+
+Implementé el envío abierto con reloj monotónico y prompts de IDs reproducibles, comprobados con el tokenizer seleccionado. El calendario no espera respuestas ni reintenta peticiones. Fijé antes del ensayo tolerancias de 20 ms para P95 de retraso y 100 ms para el máximo, un límite de 32 peticiones cliente activas y un plazo absoluto de 180 segundos por petición. Alcanzar un límite deja evidencia de las peticiones no enviadas e invalida la ejecución. La aceptación de las 50 exclusiones iniciales queda vinculada a su hash en cada ensayo local; el manifiesto padre permanece preparado e intacto.
+
+Separé el TTFT de las cohortes de envío del rendimiento por ventana de finalización, ambos con intervalos de 300 segundos. Un timeout, una respuesta incompleta o una petición sin primera salida permanecen visibles. Las ventanas parciales o con menos de 100 envíos no sirven para evaluar el gemelo. Además, el ejecutor exige concordancia de tokens y solicitudes con los contadores del motor, drenaje real y respeto a los límites de memoria. El TTFT servidor se conserva aparte del cliente.
+
+La carga inicial permitió verificar fidelidad y provocar un límite de admisión, pero sus 82 peticiones no ofrecen ventanas suficientes para calibración. El P95 de TTFT observado supera 800 ms. Mantengo ese incumplimiento y la necesidad de una campaña mayor, sin convertir la validez del reproductor en una afirmación sobre precisión del gemelo o capacidad sostenida. El protocolo, los resultados y sus límites están en [replay y medición](replay-y-medicion.md).
