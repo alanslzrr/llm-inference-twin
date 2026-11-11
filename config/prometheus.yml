@@ -9,4 +9,7 @@ scrape_configs:
       credentials_file: ../.local/runtime/metrics-token
     static_configs:
       - targets: ['127.0.0.1:8001']
-# El target del motor se añadirá en CP-03 tras verificar su /metrics real.
+  - job_name: twin-inference
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['127.0.0.1:8000']
