@@ -13,7 +13,7 @@ python3 scripts/download_models.py
 
 El instalador comprueba macOS/arquitectura, dependencias, disponibilidad de Metal y selección del plugin. `--refresh-lock` vuelve a resolver dependencias y requiere revisar el resultado. El entorno del backend permanece separado.
 
-`config/model-candidates.json` registra repositorio público, revisión, cuantización, tamaño y SHA-256 publicado de cada archivo de pesos. Los archivos pequeños también reciben un SHA-256 local en `models/<candidato>/download-manifest.json`. Las descargas grandes admiten reanudación por fragmentos y se verifican completas antes de usar el modelo. Los pesos, temporales y manifiestos locales quedan fuera de Git.
+`config/model-candidates.json` registra repositorio público, revisión, cuantización, tamaño y SHA-256 publicado de cada archivo de pesos. Los archivos pequeños también reciben un SHA-256 local en `models/<candidato>/download-manifest.json`. Las descargas grandes admiten reanudación por fragmentos y se verifican completas antes de usar el modelo. Los archivos se procesan de uno en uno, con hasta ocho conexiones por archivo. Cada conexión tiene 15 segundos para establecerse; una transferencia por debajo de 1 KiB/s durante 60 segundos se cancela y reintenta hasta tres veces. Un fallo definitivo cancela los fragmentos aún pendientes. Los fragmentos completos se conservan para reanudar. Los pesos, temporales y manifiestos locales quedan fuera de Git.
 
 | Candidato | Repositorio MLX | Revisión | Descarga |
 |---|---|---|---:|

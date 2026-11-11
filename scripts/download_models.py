@@ -15,9 +15,8 @@ from common import ROOT
 CHUNK = 32 * 1024 * 1024
 
 
-def transfer(url, target, size):
-    partial = target.with_suffix(target.suffix + ".partial")
-    if size <= CHUNK:
+def curl(*arguments):
+    try:
         subprocess.run(
             [
                 "curl",
@@ -28,12 +27,26 @@ def transfer(url, target, size):
                 "--retry",
                 "3",
                 "--retry-all-errors",
-                "--output",
-                str(partial),
-                url,
+                "--connect-timeout",
+                "15",
+                "--speed-limit",
+                "1024",
+                "--speed-time",
+                "60",
+                *arguments,
             ],
             check=True,
+            capture_output=True,
+            text=True,
         )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Transfer failed for {arguments[-1]}: {exc.stderr.strip()}") from exc
+
+
+def transfer(url, target, size):
+    partial = target.with_suffix(target.suffix + ".partial")
+    if size <= CHUNK:
+        curl("--output", str(partial), url)
     else:
         # A partial sequential transfer can become the verified snapshot prefix.
         # Only completed 32 MiB chunks are reused; final SHA-256 covers everything.
@@ -47,25 +60,14 @@ def transfer(url, target, size):
             part = parts / str(start)
             if not part.exists() or part.stat().st_size != end - start + 1:
                 temporary = part.with_suffix(".partial")
-                subprocess.run(
-                    [
-                        "curl",
-                        "--fail",
-                        "--location",
-                        "--silent",
-                        "--show-error",
-                        "--retry",
-                        "3",
-                        "--retry-all-errors",
-                        "--range",
-                        f"{start}-{end}",
-                        "--max-filesize",
-                        str(end - start + 1),
-                        "--output",
-                        str(temporary),
-                        url,
-                    ],
-                    check=True,
+                curl(
+                    "--range",
+                    f"{start}-{end}",
+                    "--max-filesize",
+                    str(end - start + 1),
+                    "--output",
+                    str(temporary),
+                    url,
                 )
                 if temporary.stat().st_size != end - start + 1:
                     raise ValueError(f"Server did not honor byte range: {start}-{end}")
@@ -73,7 +75,11 @@ def transfer(url, target, size):
             return part
 
         with ThreadPoolExecutor(max_workers=8) as pool:
-            pieces = list(pool.map(chunk, range(prefix, size, CHUNK)))
+            try:
+                pieces = list(pool.map(chunk, range(prefix, size, CHUNK)))
+            except Exception:
+                pool.shutdown(wait=True, cancel_futures=True)
+                raise
         with partial.open("r+b" if partial.exists() else "wb") as output:
             output.truncate(prefix)
             output.seek(prefix)
@@ -113,8 +119,8 @@ def download(candidate):
         )
         return {"path": entry["path"], "bytes": target.stat().st_size, "sha256": digest}
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        files = list(pool.map(fetch, candidate["files"]))
+    # One file at a time keeps the global connection count at eight for sharded models.
+    files = [fetch(entry) for entry in candidate["files"]]
     manifest = {
         "repo": candidate["repo"],
         "revision": candidate["revision"],
