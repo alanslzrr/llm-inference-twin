@@ -207,3 +207,19 @@ def test_scheduler_stall_invalidates_instead_of_sending_catchup_burst():
     assert result["events"][1]["state"] == "not_sent"
     assert "scheduler_late" in result["summary"]["invalid_reasons"]
     assert not result["summary"]["valid_replay"]
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {"speed_multiplier": float("nan")},
+        {"timeout_s": float("inf")},
+        {"max_in_flight": 1.5},
+        {"window_seconds": 0},
+        {"minimum_samples": 0},
+        {"p95_limit_ms": -1},
+    ],
+)
+def test_invalid_replay_limits_rejected_before_http(limits):
+    with pytest.raises(ValueError, match="limits"):
+        asyncio.run(replay(records(), [[1, 2], [3, 4]], 50_000_000, "http://test", "m", **limits))

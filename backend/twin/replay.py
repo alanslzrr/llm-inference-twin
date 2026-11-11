@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import math
 import random
 import time
 from datetime import UTC, datetime, timedelta
@@ -112,7 +113,22 @@ async def replay(
     client=None,
 ):
     speed = Decimal(str(speed_multiplier))
-    if not speed.is_finite() or speed <= 0 or max_in_flight < 1 or timeout_s <= 0:
+    if (
+        not speed.is_finite()
+        or speed <= 0
+        or type(max_in_flight) is not int
+        or max_in_flight < 1
+        or not math.isfinite(timeout_s)
+        or timeout_s <= 0
+        or not math.isfinite(p95_limit_ms)
+        or p95_limit_ms <= 0
+        or not math.isfinite(max_limit_ms)
+        or max_limit_ms < p95_limit_ms
+        or type(window_seconds) is not int
+        or window_seconds <= 0
+        or type(minimum_samples) is not int
+        or minimum_samples <= 0
+    ):
         raise ValueError("Invalid replay limits")
     if len(records) != len(prompts) or not records:
         raise ValueError("Prompt count mismatch or empty replay")
