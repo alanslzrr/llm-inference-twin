@@ -1,0 +1,1602 @@
+{
+  "schema_version": 1,
+  "source": {
+    "schema_version": 1,
+    "trace_id": "azure-conversation-2024",
+    "variant": "Conversation",
+    "repository": "https://github.com/Azure/AzurePublicDataset",
+    "description_revision": "829aa9b8d1eb47554f215c7702b3c53e95ff857b",
+    "release_tag": "dataset-llm-2024",
+    "asset_id": 436401563,
+    "asset_updated_at": "2026-06-02T16:39:29Z",
+    "license": "CC-BY-4.0",
+    "attribution": "Jovan Stojkovic, Chaojie Zhang, Íñigo Goiri, Josep Torrellas, Esha Choukse. DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency. HPCA 2025.",
+    "paper_url": "https://arxiv.org/abs/2408.00741",
+    "files": [
+      {
+        "name": "AzureLLMInferenceTrace_conv_1week.csv",
+        "url": "https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024/AzureLLMInferenceTrace_conv_1week.csv",
+        "bytes": 1135195393,
+        "sha256": "a0cc9b969a9bbf0fd811802cbf4323edd3a209ace791e3799ad4f9207f213941"
+      },
+      {
+        "name": "AzureLLMInferenceDataset2024.md",
+        "url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/829aa9b8d1eb47554f215c7702b3c53e95ff857b/AzureLLMInferenceDataset2024.md",
+        "bytes": 2499,
+        "sha256": "b4018009abc757d3ec77300253c4dc93dfe85709bc3455998e3d6d4c12004c8e"
+      },
+      {
+        "name": "LICENSE",
+        "url": "https://raw.githubusercontent.com/Azure/AzurePublicDataset/829aa9b8d1eb47554f215c7702b3c53e95ff857b/LICENSE",
+        "bytes": 18653,
+        "sha256": "9bbc1ea9fe5c96df01b311a2ac864d5b18fc87b9948bfd14770e4b44db755ee9"
+      }
+    ]
+  },
+  "plan": {
+    "schema_version": 1,
+    "purpose": "CP-04 preparation; these small smoke loads are not the final calibration/test campaign",
+    "source_start": "2024-05-12T00:00:00Z",
+    "source_end": "2024-05-19T00:00:00Z",
+    "max_model_len": 2048,
+    "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+    "seed": 17,
+    "limits": {
+      "max_requests_per_load": 1000,
+      "max_duration_seconds": 1800
+    },
+    "partitions": [
+      {
+        "name": "calibration",
+        "start": "2024-05-12T00:00:00Z",
+        "end": "2024-05-16T00:00:00Z"
+      },
+      {
+        "name": "tuning",
+        "start": "2024-05-16T00:00:00Z",
+        "end": "2024-05-17T00:00:00Z"
+      },
+      {
+        "name": "test",
+        "start": "2024-05-17T00:00:00Z",
+        "end": "2024-05-19T00:00:00Z"
+      }
+    ],
+    "loads": [
+      {
+        "name": "calibration-smoke",
+        "partition": "calibration",
+        "start": "2024-05-12T00:00:00Z",
+        "end": "2024-05-12T00:00:05Z",
+        "time_scale": 0.01
+      },
+      {
+        "name": "tuning-smoke",
+        "partition": "tuning",
+        "start": "2024-05-16T00:00:00Z",
+        "end": "2024-05-16T00:00:05Z",
+        "time_scale": 0.01
+      },
+      {
+        "name": "test-smoke",
+        "partition": "test",
+        "start": "2024-05-17T00:00:00Z",
+        "end": "2024-05-17T00:00:05Z",
+        "time_scale": 0.01
+      }
+    ]
+  },
+  "source_row_convention": "1-based data row; header excluded; ties retain file order",
+  "histogram_upper_bounds_inclusive": [
+    0,
+    128,
+    256,
+    512,
+    1024,
+    2048,
+    4096,
+    8192,
+    16384,
+    32768,
+    null
+  ],
+  "rates": "Buckets anchored at interval start, including zeros; last may be partial",
+  "population": {
+    "original": {
+      "requests": 27303999,
+      "duration_seconds": 604800.0,
+      "requests_per_second": 45.14550099206349,
+      "input_tokens": 44548646118,
+      "output_tokens": 2880822750,
+      "mean_input_tokens": 1631.579539612494,
+      "mean_output_tokens": 105.5091875003365,
+      "max_input_tokens": 7999,
+      "max_output_tokens": 1500,
+      "input_histogram": [
+        0,
+        477385,
+        1539258,
+        4292607,
+        7676169,
+        4623274,
+        6302128,
+        2393178,
+        0,
+        0,
+        0
+      ],
+      "output_histogram": [
+        0,
+        20990680,
+        2196383,
+        3204004,
+        896979,
+        15953,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "first_timestamp_us": 1715472000001163,
+      "last_timestamp_us": 1716076799995460,
+      "equal_timestamp_pairs": 555,
+      "arrival_buckets": [
+        {
+          "width_seconds": 1.0,
+          "buckets": 604800,
+          "peak_requests": 176,
+          "p95_requests": 71,
+          "includes_empty_buckets": true
+        },
+        {
+          "width_seconds": 300.0,
+          "buckets": 2016,
+          "peak_requests": 24255,
+          "p95_requests": 19989,
+          "includes_empty_buckets": true
+        }
+      ]
+    },
+    "eligible": {
+      "requests": 17917793,
+      "duration_seconds": 604800.0,
+      "requests_per_second": 29.62598048941799,
+      "input_tokens": 13070535024,
+      "output_tokens": 834000853,
+      "mean_input_tokens": 729.4723755319642,
+      "mean_output_tokens": 46.54595870149856,
+      "max_input_tokens": 2046,
+      "max_output_tokens": 1200,
+      "input_histogram": [
+        0,
+        477385,
+        1539258,
+        4292607,
+        7676169,
+        3932374,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "output_histogram": [
+        0,
+        16696638,
+        939950,
+        257533,
+        23669,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "first_timestamp_us": 1715472000001163,
+      "last_timestamp_us": 1716076799909045,
+      "equal_timestamp_pairs": 238,
+      "arrival_buckets": [
+        {
+          "width_seconds": 1.0,
+          "buckets": 604800,
+          "peak_requests": 118,
+          "p95_requests": 48,
+          "includes_empty_buckets": true
+        },
+        {
+          "width_seconds": 300.0,
+          "buckets": 2016,
+          "peak_requests": 16198,
+          "p95_requests": 13384,
+          "includes_empty_buckets": true
+        }
+      ]
+    },
+    "excluded": {
+      "requests": 9386206,
+      "duration_seconds": 604800.0,
+      "requests_per_second": 15.519520502645502,
+      "input_tokens": 31478111094,
+      "output_tokens": 2046821897,
+      "mean_input_tokens": 3353.6565353455912,
+      "mean_output_tokens": 218.06701206003788,
+      "max_input_tokens": 7999,
+      "max_output_tokens": 1500,
+      "input_histogram": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        690900,
+        6302128,
+        2393178,
+        0,
+        0,
+        0
+      ],
+      "output_histogram": [
+        0,
+        4294042,
+        1256433,
+        2946471,
+        873310,
+        15950,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "first_timestamp_us": 1715472000412760,
+      "last_timestamp_us": 1716076799995460,
+      "equal_timestamp_pairs": 84,
+      "arrival_buckets": [
+        {
+          "width_seconds": 1.0,
+          "buckets": 604800,
+          "peak_requests": 92,
+          "p95_requests": 26,
+          "includes_empty_buckets": true
+        },
+        {
+          "width_seconds": 300.0,
+          "buckets": 2016,
+          "peak_requests": 8057,
+          "p95_requests": 6720,
+          "includes_empty_buckets": true
+        }
+      ]
+    },
+    "excluded_fraction": 0.3437667134400349,
+    "exclusion_reasons": {
+      "over_context": 9386206
+    }
+  },
+  "partitions": {
+    "calibration": {
+      "original": {
+        "requests": 16274273,
+        "duration_seconds": 345600.0,
+        "requests_per_second": 47.08991030092593,
+        "input_tokens": 26733918243,
+        "output_tokens": 1706930389,
+        "mean_input_tokens": 1642.710445068729,
+        "mean_output_tokens": 104.88520064767256,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1500,
+        "input_histogram": [
+          0,
+          288749,
+          859304,
+          2438125,
+          4660620,
+          2802292,
+          3797557,
+          1427626,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          12654895,
+          1127394,
+          1924690,
+          558714,
+          8580,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715472000001163,
+        "last_timestamp_us": 1715817599916734,
+        "equal_timestamp_pairs": 391,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 345600,
+            "peak_requests": 176,
+            "p95_requests": 74,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 1152,
+            "peak_requests": 24255,
+            "p95_requests": 20905,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "eligible": {
+        "requests": 10617053,
+        "duration_seconds": 345600.0,
+        "requests_per_second": 30.720639467592594,
+        "input_tokens": 7834450547,
+        "output_tokens": 463622884,
+        "mean_input_tokens": 737.9119749143194,
+        "mean_output_tokens": 43.66775639153351,
+        "max_input_tokens": 2046,
+        "max_output_tokens": 1024,
+        "input_histogram": [
+          0,
+          288749,
+          859304,
+          2438125,
+          4660620,
+          2370255,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          10071385,
+          386132,
+          144661,
+          14875,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715472000001163,
+        "last_timestamp_us": 1715817599916734,
+        "equal_timestamp_pairs": 180,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 345600,
+            "peak_requests": 118,
+            "p95_requests": 50,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 1152,
+            "peak_requests": 16198,
+            "p95_requests": 13883,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded": {
+        "requests": 5657220,
+        "duration_seconds": 345600.0,
+        "requests_per_second": 16.369270833333335,
+        "input_tokens": 18899467696,
+        "output_tokens": 1243307505,
+        "mean_input_tokens": 3340.7694408207567,
+        "mean_output_tokens": 219.77358225418138,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1500,
+        "input_histogram": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          432037,
+          3797557,
+          1427626,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          2583510,
+          741262,
+          1780029,
+          543839,
+          8580,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715472000412760,
+        "last_timestamp_us": 1715817599898916,
+        "equal_timestamp_pairs": 52,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 345600,
+            "peak_requests": 92,
+            "p95_requests": 27,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 1152,
+            "peak_requests": 8057,
+            "p95_requests": 7005,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded_fraction": 0.34761737129517245,
+      "exclusion_reasons": {
+        "over_context": 5657220
+      }
+    },
+    "tuning": {
+      "original": {
+        "requests": 4449089,
+        "duration_seconds": 86400.0,
+        "requests_per_second": 51.49408564814815,
+        "input_tokens": 7092762962,
+        "output_tokens": 469547669,
+        "mean_input_tokens": 1594.205681657526,
+        "mean_output_tokens": 105.53793574369944,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1200,
+        "input_histogram": [
+          0,
+          72063,
+          272824,
+          731067,
+          1241095,
+          764296,
+          995032,
+          372712,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          3382867,
+          414037,
+          512048,
+          137517,
+          2620,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715817600001566,
+        "last_timestamp_us": 1715903999998499,
+        "equal_timestamp_pairs": 76,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 86400,
+            "peak_requests": 147,
+            "p95_requests": 73,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 288,
+            "peak_requests": 21986,
+            "p95_requests": 20070,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "eligible": {
+        "requests": 2967571,
+        "duration_seconds": 86400.0,
+        "requests_per_second": 34.34688657407408,
+        "input_tokens": 2153517602,
+        "output_tokens": 146957750,
+        "mean_input_tokens": 725.683598471612,
+        "mean_output_tokens": 49.52122459749067,
+        "max_input_tokens": 2045,
+        "max_output_tokens": 1024,
+        "input_histogram": [
+          0,
+          72063,
+          272824,
+          731067,
+          1241095,
+          650522,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          2714207,
+          204739,
+          45108,
+          3517,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715817600001566,
+        "last_timestamp_us": 1715903999953114,
+        "equal_timestamp_pairs": 26,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 86400,
+            "peak_requests": 93,
+            "p95_requests": 50,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 288,
+            "peak_requests": 14905,
+            "p95_requests": 13600,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded": {
+        "requests": 1481518,
+        "duration_seconds": 86400.0,
+        "requests_per_second": 17.147199074074074,
+        "input_tokens": 4939245360,
+        "output_tokens": 322589919,
+        "mean_input_tokens": 3333.908437157024,
+        "mean_output_tokens": 217.74282796429068,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1200,
+        "input_histogram": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          113774,
+          995032,
+          372712,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          668660,
+          209298,
+          466940,
+          134000,
+          2620,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715817600006553,
+        "last_timestamp_us": 1715903999998499,
+        "equal_timestamp_pairs": 12,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 86400,
+            "peak_requests": 54,
+            "p95_requests": 27,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 288,
+            "peak_requests": 7081,
+            "p95_requests": 6659,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded_fraction": 0.33299356340140646,
+      "exclusion_reasons": {
+        "over_context": 1481518
+      }
+    },
+    "test": {
+      "original": {
+        "requests": 6580637,
+        "duration_seconds": 172800.0,
+        "requests_per_second": 38.0823900462963,
+        "input_tokens": 10721964913,
+        "output_tokens": 704344692,
+        "mean_input_tokens": 1629.3202182402706,
+        "mean_output_tokens": 107.03290456531792,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1500,
+        "input_histogram": [
+          0,
+          116573,
+          407130,
+          1123415,
+          1774454,
+          1056686,
+          1509539,
+          592840,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          4952918,
+          654952,
+          767266,
+          200748,
+          4753,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715904000005316,
+        "last_timestamp_us": 1716076799995460,
+        "equal_timestamp_pairs": 88,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 172800,
+            "peak_requests": 92,
+            "p95_requests": 61,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 576,
+            "peak_requests": 18911,
+            "p95_requests": 16879,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "eligible": {
+        "requests": 4333169,
+        "duration_seconds": 172800.0,
+        "requests_per_second": 25.07620949074074,
+        "input_tokens": 3082566875,
+        "output_tokens": 223420219,
+        "mean_input_tokens": 711.3885645817184,
+        "mean_output_tokens": 51.5604674084948,
+        "max_input_tokens": 2046,
+        "max_output_tokens": 1200,
+        "input_histogram": [
+          0,
+          116573,
+          407130,
+          1123415,
+          1774454,
+          911597,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          3911046,
+          349079,
+          67764,
+          5277,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715904000037073,
+        "last_timestamp_us": 1716076799909045,
+        "equal_timestamp_pairs": 32,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 172800,
+            "peak_requests": 69,
+            "p95_requests": 41,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 576,
+            "peak_requests": 12859,
+            "p95_requests": 11156,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded": {
+        "requests": 2247468,
+        "duration_seconds": 172800.0,
+        "requests_per_second": 13.006180555555556,
+        "input_tokens": 7639398038,
+        "output_tokens": 480924473,
+        "mean_input_tokens": 3399.113152222857,
+        "mean_output_tokens": 213.98501469208907,
+        "max_input_tokens": 7999,
+        "max_output_tokens": 1500,
+        "input_histogram": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          145089,
+          1509539,
+          592840,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          1041872,
+          305873,
+          699502,
+          195471,
+          4750,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 1715904000005316,
+        "last_timestamp_us": 1716076799995460,
+        "equal_timestamp_pairs": 20,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 172800,
+            "peak_requests": 43,
+            "p95_requests": 23,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 576,
+            "peak_requests": 6519,
+            "p95_requests": 5881,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "excluded_fraction": 0.3415274235609714,
+      "exclusion_reasons": {
+        "over_context": 2247468
+      }
+    }
+  },
+  "loads": {
+    "calibration-smoke": {
+      "schema_version": 1,
+      "state": "prepared",
+      "trace_id": "azure-conversation-2024",
+      "source_sha256": "a0cc9b969a9bbf0fd811802cbf4323edd3a209ace791e3799ad4f9207f213941",
+      "load": {
+        "name": "calibration-smoke",
+        "partition": "calibration",
+        "start": "2024-05-12T00:00:00Z",
+        "end": "2024-05-12T00:00:05Z",
+        "time_scale": 0.01
+      },
+      "max_model_len": 2048,
+      "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+      "seed": 17,
+      "limits": {
+        "max_requests_per_load": 1000,
+        "max_duration_seconds": 1800
+      },
+      "time_origin": "interval_start; exclusions do not compress time",
+      "offset_rounding": "nearest integer nanosecond, half up",
+      "duration_ns": 500000000000,
+      "population": {
+        "original": {
+          "requests": 132,
+          "duration_seconds": 5.0,
+          "requests_per_second": 26.4,
+          "input_tokens": 220689,
+          "output_tokens": 14043,
+          "mean_input_tokens": 1671.8863636363637,
+          "mean_output_tokens": 106.38636363636364,
+          "max_input_tokens": 7207,
+          "max_output_tokens": 610,
+          "input_histogram": [
+            0,
+            3,
+            3,
+            17,
+            41,
+            23,
+            36,
+            9,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            102,
+            5,
+            21,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715472000001163,
+          "last_timestamp_us": 1715472004921642,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 31,
+              "p95_requests": 31,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 132,
+              "p95_requests": 132,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "eligible": {
+          "requests": 82,
+          "duration_seconds": 5.0,
+          "requests_per_second": 16.4,
+          "input_tokens": 63860,
+          "output_tokens": 3478,
+          "mean_input_tokens": 778.780487804878,
+          "mean_output_tokens": 42.41463414634146,
+          "max_input_tokens": 2018,
+          "max_output_tokens": 560,
+          "input_histogram": [
+            0,
+            3,
+            3,
+            17,
+            41,
+            18,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            79,
+            2,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715472000001163,
+          "last_timestamp_us": 1715472004921642,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 19,
+              "p95_requests": 19,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 82,
+              "p95_requests": 82,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded": {
+          "requests": 50,
+          "duration_seconds": 5.0,
+          "requests_per_second": 10.0,
+          "input_tokens": 156829,
+          "output_tokens": 10565,
+          "mean_input_tokens": 3136.58,
+          "mean_output_tokens": 211.3,
+          "max_input_tokens": 7207,
+          "max_output_tokens": 610,
+          "input_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            5,
+            36,
+            9,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            23,
+            3,
+            21,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715472000412760,
+          "last_timestamp_us": 1715472004907617,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 15,
+              "p95_requests": 15,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 50,
+              "p95_requests": 50,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded_fraction": 0.3787878787878788,
+        "exclusion_reasons": {
+          "over_context": 50
+        }
+      },
+      "transformed_eligible": {
+        "requests": 82,
+        "duration_seconds": 500.0,
+        "requests_per_second": 0.164,
+        "input_tokens": 63860,
+        "output_tokens": 3478,
+        "mean_input_tokens": 778.780487804878,
+        "mean_output_tokens": 42.41463414634146,
+        "max_input_tokens": 2018,
+        "max_output_tokens": 560,
+        "input_histogram": [
+          0,
+          3,
+          3,
+          17,
+          41,
+          18,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          79,
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 116300,
+        "last_timestamp_us": 492164200,
+        "equal_timestamp_pairs": 0,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 500,
+            "peak_requests": 3,
+            "p95_requests": 1,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 2,
+            "peak_requests": 52,
+            "p95_requests": 52,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "requires_exclusion_confirmation": true,
+      "exclusions_confirmed": false,
+      "inference_executed": false,
+      "artifacts": {
+        "requests.jsonl": {
+          "sha256": "c48a5f61cd665b9446da10334dd072aed6b9b468c185abf647daef9f73fd08c9",
+          "bytes": 14677
+        },
+        "exclusions.jsonl": {
+          "sha256": "6c595771bf7e4f9ff864f93608c3345ae12daaba3e64428ab8637109d825ff6b",
+          "bytes": 10726
+        }
+      }
+    },
+    "tuning-smoke": {
+      "schema_version": 1,
+      "state": "prepared",
+      "trace_id": "azure-conversation-2024",
+      "source_sha256": "a0cc9b969a9bbf0fd811802cbf4323edd3a209ace791e3799ad4f9207f213941",
+      "load": {
+        "name": "tuning-smoke",
+        "partition": "tuning",
+        "start": "2024-05-16T00:00:00Z",
+        "end": "2024-05-16T00:00:05Z",
+        "time_scale": 0.01
+      },
+      "max_model_len": 2048,
+      "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+      "seed": 17,
+      "limits": {
+        "max_requests_per_load": 1000,
+        "max_duration_seconds": 1800
+      },
+      "time_origin": "interval_start; exclusions do not compress time",
+      "offset_rounding": "nearest integer nanosecond, half up",
+      "duration_ns": 500000000000,
+      "population": {
+        "original": {
+          "requests": 202,
+          "duration_seconds": 5.0,
+          "requests_per_second": 40.4,
+          "input_tokens": 324699,
+          "output_tokens": 15691,
+          "mean_input_tokens": 1607.420792079208,
+          "mean_output_tokens": 77.67821782178218,
+          "max_input_tokens": 7647,
+          "max_output_tokens": 1024,
+          "input_histogram": [
+            0,
+            4,
+            11,
+            35,
+            63,
+            30,
+            38,
+            21,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            173,
+            11,
+            14,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715817600001566,
+          "last_timestamp_us": 1715817604991870,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 48,
+              "p95_requests": 48,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 202,
+              "p95_requests": 202,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "eligible": {
+          "requests": 139,
+          "duration_seconds": 5.0,
+          "requests_per_second": 27.8,
+          "input_tokens": 96912,
+          "output_tokens": 6224,
+          "mean_input_tokens": 697.2086330935252,
+          "mean_output_tokens": 44.776978417266186,
+          "max_input_tokens": 2026,
+          "max_output_tokens": 351,
+          "input_histogram": [
+            0,
+            4,
+            11,
+            35,
+            63,
+            26,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            131,
+            5,
+            3,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715817600001566,
+          "last_timestamp_us": 1715817604991870,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 32,
+              "p95_requests": 32,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 139,
+              "p95_requests": 139,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded": {
+          "requests": 63,
+          "duration_seconds": 5.0,
+          "requests_per_second": 12.6,
+          "input_tokens": 227787,
+          "output_tokens": 9467,
+          "mean_input_tokens": 3615.6666666666665,
+          "mean_output_tokens": 150.26984126984127,
+          "max_input_tokens": 7647,
+          "max_output_tokens": 1024,
+          "input_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            38,
+            21,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            42,
+            6,
+            11,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715817600006553,
+          "last_timestamp_us": 1715817604980535,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 17,
+              "p95_requests": 17,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 63,
+              "p95_requests": 63,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded_fraction": 0.3118811881188119,
+        "exclusion_reasons": {
+          "over_context": 63
+        }
+      },
+      "transformed_eligible": {
+        "requests": 139,
+        "duration_seconds": 500.0,
+        "requests_per_second": 0.278,
+        "input_tokens": 96912,
+        "output_tokens": 6224,
+        "mean_input_tokens": 697.2086330935252,
+        "mean_output_tokens": 44.776978417266186,
+        "max_input_tokens": 2026,
+        "max_output_tokens": 351,
+        "input_histogram": [
+          0,
+          4,
+          11,
+          35,
+          63,
+          26,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          131,
+          5,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 156600,
+        "last_timestamp_us": 499187000,
+        "equal_timestamp_pairs": 0,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 500,
+            "peak_requests": 5,
+            "p95_requests": 2,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 2,
+            "peak_requests": 81,
+            "p95_requests": 81,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "requires_exclusion_confirmation": true,
+      "exclusions_confirmed": false,
+      "inference_executed": false,
+      "artifacts": {
+        "requests.jsonl": {
+          "sha256": "1aeddaa0067d31c4194c4e6e5ae7fde66786d5ef07ae212ce84a95c5d2adf8c7",
+          "bytes": 25692
+        },
+        "exclusions.jsonl": {
+          "sha256": "b16ddc8db5a63386f20ca06ce4e1c92e233cd81fdae237fb964ead5f5d8fa966",
+          "bytes": 13858
+        }
+      }
+    },
+    "test-smoke": {
+      "schema_version": 1,
+      "state": "prepared",
+      "trace_id": "azure-conversation-2024",
+      "source_sha256": "a0cc9b969a9bbf0fd811802cbf4323edd3a209ace791e3799ad4f9207f213941",
+      "load": {
+        "name": "test-smoke",
+        "partition": "test",
+        "start": "2024-05-17T00:00:00Z",
+        "end": "2024-05-17T00:00:05Z",
+        "time_scale": 0.01
+      },
+      "max_model_len": 2048,
+      "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+      "seed": 17,
+      "limits": {
+        "max_requests_per_load": 1000,
+        "max_duration_seconds": 1800
+      },
+      "time_origin": "interval_start; exclusions do not compress time",
+      "offset_rounding": "nearest integer nanosecond, half up",
+      "duration_ns": 500000000000,
+      "population": {
+        "original": {
+          "requests": 192,
+          "duration_seconds": 5.0,
+          "requests_per_second": 38.4,
+          "input_tokens": 370001,
+          "output_tokens": 24644,
+          "mean_input_tokens": 1927.0885416666667,
+          "mean_output_tokens": 128.35416666666666,
+          "max_input_tokens": 7911,
+          "max_output_tokens": 940,
+          "input_histogram": [
+            0,
+            3,
+            12,
+            27,
+            55,
+            21,
+            45,
+            29,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            141,
+            16,
+            25,
+            10,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715904000005316,
+          "last_timestamp_us": 1715904004955404,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 44,
+              "p95_requests": 44,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 192,
+              "p95_requests": 192,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "eligible": {
+          "requests": 116,
+          "duration_seconds": 5.0,
+          "requests_per_second": 23.2,
+          "input_tokens": 79911,
+          "output_tokens": 6075,
+          "mean_input_tokens": 688.8879310344828,
+          "mean_output_tokens": 52.37068965517241,
+          "max_input_tokens": 2022,
+          "max_output_tokens": 341,
+          "input_histogram": [
+            0,
+            3,
+            12,
+            27,
+            55,
+            19,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            107,
+            7,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715904000037073,
+          "last_timestamp_us": 1715904004952766,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 27,
+              "p95_requests": 27,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 116,
+              "p95_requests": 116,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded": {
+          "requests": 76,
+          "duration_seconds": 5.0,
+          "requests_per_second": 15.2,
+          "input_tokens": 290090,
+          "output_tokens": 18569,
+          "mean_input_tokens": 3816.9736842105262,
+          "mean_output_tokens": 244.32894736842104,
+          "max_input_tokens": 7911,
+          "max_output_tokens": 940,
+          "input_histogram": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            45,
+            29,
+            0,
+            0,
+            0
+          ],
+          "output_histogram": [
+            0,
+            34,
+            9,
+            23,
+            10,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "first_timestamp_us": 1715904000005316,
+          "last_timestamp_us": 1715904004955404,
+          "equal_timestamp_pairs": 0,
+          "arrival_buckets": [
+            {
+              "width_seconds": 1.0,
+              "buckets": 5,
+              "peak_requests": 17,
+              "p95_requests": 17,
+              "includes_empty_buckets": true
+            },
+            {
+              "width_seconds": 300.0,
+              "buckets": 1,
+              "peak_requests": 76,
+              "p95_requests": 76,
+              "includes_empty_buckets": true
+            }
+          ]
+        },
+        "excluded_fraction": 0.3958333333333333,
+        "exclusion_reasons": {
+          "over_context": 76
+        }
+      },
+      "transformed_eligible": {
+        "requests": 116,
+        "duration_seconds": 500.0,
+        "requests_per_second": 0.232,
+        "input_tokens": 79911,
+        "output_tokens": 6075,
+        "mean_input_tokens": 688.8879310344828,
+        "mean_output_tokens": 52.37068965517241,
+        "max_input_tokens": 2022,
+        "max_output_tokens": 341,
+        "input_histogram": [
+          0,
+          3,
+          12,
+          27,
+          55,
+          19,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "output_histogram": [
+          0,
+          107,
+          7,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "first_timestamp_us": 3707300,
+        "last_timestamp_us": 495276600,
+        "equal_timestamp_pairs": 0,
+        "arrival_buckets": [
+          {
+            "width_seconds": 1.0,
+            "buckets": 500,
+            "peak_requests": 5,
+            "p95_requests": 1,
+            "includes_empty_buckets": true
+          },
+          {
+            "width_seconds": 300.0,
+            "buckets": 2,
+            "peak_requests": 67,
+            "p95_requests": 67,
+            "includes_empty_buckets": true
+          }
+        ]
+      },
+      "requires_exclusion_confirmation": true,
+      "exclusions_confirmed": false,
+      "inference_executed": false,
+      "artifacts": {
+        "requests.jsonl": {
+          "sha256": "17a779511a5753c1016871004b3c4702a3af7f6b995a3880341740af79a62a61",
+          "bytes": 21449
+        },
+        "exclusions.jsonl": {
+          "sha256": "afbccc5987c4f552f70742a0cab8bd58e2fcf75368970b196a5f3e54e7042a31",
+          "bytes": 16740
+        }
+      }
+    }
+  }
+}

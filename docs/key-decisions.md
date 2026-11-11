@@ -191,3 +191,14 @@ Seleccioné `mlx-community/Qwen3-8B-4bit`, revisión `545dc4251c05440727734bcd94
 La elección prioriza poder medir un servicio con margen de memoria y una variación real de concurrencia. Qwen3.5 obtuvo un criterio de calidad más, pero quedó muy cerca del límite de swap. GPT-OSS no superó la carga con los límites de memoria del banco compartido; su latencia y calidad no se pudieron evaluar. Qwen3 solo resolvió dos de las cuatro tareas exploratorias sin thinking: esa limitación se conserva y la elección no lo presenta como el mejor asistente general.
 
 El [manifiesto de selección](../config/inference-selection.json) fija pesos, tokenizer, runtime y configuración. Los [resultados del piloto](piloto-inferencia.md) distinguen intentos fallidos, medidas observadas y límites. Los perfiles están probados para el piloto; aún no están calibrados ni habilitan recomendaciones. La variación entre repeticiones y el incumplimiento de 800 ms en entradas largas exigen delimitar el dominio en CP-08. La interfaz y el controlador incorporarán esta selección en sus checkpoints.
+
+
+## KD-16. Población compatible y particiones temporales de Conversation
+
+**Decisión de preparación validada en CP-04; replay pendiente de CP-05.**
+
+Fijé Conversation mediante el SHA-256 del asset y conservé descripción, licencia CC BY 4.0 y atribución. La inspección completa encontró 27 303 999 filas del 12 al 18 de mayo de 2024, ordenadas en UTC. Con contexto 2048 quedan 17 917 793 compatibles: excluir el 34,3767 % reduce la entrada media de 1631,58 a 729,47 tokens y la salida de 105,51 a 46,55. Por ello delimito el estudio inicial a ese subconjunto y mantengo visible el sesgo; no ampliaré el contexto sin validar otra vez el motor.
+
+Separé calibración del 12 al 15, ajuste el 16 y test los días 17 y 18, con finales exclusivos a medianoche UTC. Preparé los primeros cinco segundos de cada bloque con escala 0,01 y semilla 17 para comprobar después el replay. Son segmentos iniciales, no la campaña final de evaluación. CP-05 utilizará calibración; ajuste y test permanecen reservados.
+
+El origen temporal es el inicio del intervalo, de modo que excluir una fila conserva el hueco correspondiente. Los manifiestos registran fuentes, parámetros, contexto, filas, motivos, resúmenes y hashes; permanecen preparados y sin confirmación de exclusiones. La ejecución requerirá revisar esa selección. La implementación, evidencia y límites están en [preparación de Azure](trazas-azure.md).
