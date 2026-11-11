@@ -1,4 +1,4 @@
-# Key decisions: LLM Inference Twin
+# Decisiones del proyecto: LLM Inference Twin
 
 **Actualizado: 11 de noviembre de 2026**
 
