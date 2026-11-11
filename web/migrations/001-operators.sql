@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS twin_operator (
+  user_id TEXT PRIMARY KEY REFERENCES user(id) ON DELETE CASCADE,
+  granted_at TEXT NOT NULL
+);
