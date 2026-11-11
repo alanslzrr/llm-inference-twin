@@ -30,7 +30,7 @@ Decidí construir la interfaz con **Next.js**. Quiero una aplicación en la que 
 
 Definiré un sistema de diseño con tipografía, colores, espaciado, componentes, patrones de interacción y estados consistentes. Las pantallas deben distinguir datos actuales de predicciones, una configuración solicitada de la que está aplicada y una métrica válida de otra obsoleta o ausente. También cuidaré accesibilidad, navegación por teclado, mensajes de error y confirmaciones de acciones.
 
-TypeScript y App Router son la propuesta técnica para organizar el frontend.
+En CP-01 fijé TypeScript y App Router para organizar el frontend. En CP-02 definí componentes propios con CSS y primitivas Radix, IBM Plex Sans local e iconos Phosphor; los tokens y estados están en [diseño y acceso](diseno-y-acceso.md).
 
 La interfaz incluirá:
 
@@ -151,6 +151,8 @@ Organizaré el trabajo según los requisitos de la aplicación, el valor de cada
 
 ## Cómo voy a continuar
 
+La base de versiones, servicios y comunicación de CP-01 queda recogida en [entorno y contratos](entorno-y-contratos.md). Los pasos siguientes conservan los ensayos y la integración funcional pendientes.
+
 1. Concretar la biblioteca de componentes y la fecha de entrega; configurar Better Auth y el acceso de los operadores.
 2. Comparar modelos capaces en el Mac y fijar checkpoint, cuantización, contexto y versiones con medidas de calidad y rendimiento.
 3. Definir el sistema de diseño, la estructura Next.js y los contratos con Python. Puedo avanzar esta parte en paralelo con el piloto de inferencia.
@@ -159,3 +161,22 @@ Organizaré el trabajo según los requisitos de la aplicación, el valor de cada
 6. Ampliar capacidades sobre resultados medidos y completar las pruebas y la documentación de despliegue.
 
 Daré el proyecto por demostrado cuando pueda entrar con una identidad autorizada, consultar el estado y sus predicciones, aplicar una configuración al servicio y comprobar que el gemelo recibe y evalúa el resultado. La calidad de esa aplicación y la validez de sus conclusiones forman parte del mismo objetivo.
+
+## KD-13. Entornos separados y contratos verificables
+
+**Decisión tomada en CP-01.**
+
+Preparé el backend con FastAPI y Pydantic para validar datos y exportar OpenAPI. Los tipos TypeScript se generan desde ese contrato; las comprobaciones detectan diferencias entre código, esquema y tipos. Las rutas de experimentos y control se incorporarán en sus checkpoints, con autenticación y pruebas de comportamiento.
+
+Fijé las dependencias web con pnpm y las de Python con uv. El motor tendrá un entorno independiente para que sus dependencias no condicionen las de la API. Mantengo la pareja core/Metal 0.29.0 como referencia del piloto, con artefactos identificados; su ejecución sigue pendiente de CP-03.
+
+Para la primera base ejecuto web, Python y Prometheus nativamente y ligados a loopback, con un supervisor que arranca y detiene sus propios procesos. Prometheus utiliza un binario oficial con checksum verificado. Esta disposición permite comprobar la integración local sin depender de un daemon de contenedores. Las versiones, rutas y límites de cada fase están en [entorno y contratos](entorno-y-contratos.md).
+
+
+## KD-14. Acceso local de operadores y estados explícitos
+
+**Decisión tomada en CP-02.**
+
+Integré Better Auth con SQLite y acceso por correo/contraseña. El alta pública está deshabilitada: una herramienta local migra la base, crea cuentas y administra la tabla de operadores autorizados. Las sesiones duran ocho horas sin renovación deslizante ni caché en cookie; páginas y endpoints comprueban sesión y permiso en el servidor. Next.js obtiene de esa sesión la identidad que envía a Python.
+
+Preparé navegación por las cinco secciones y un sistema visual con componentes propios y primitivas Radix para el diálogo de confirmación. El Resumen distingue conexión con la aplicación de disponibilidad del motor. Las funciones pendientes muestran ausencia de datos y requisitos; no hay mediciones de demostración confundibles con resultados reales. La implementación y sus pruebas se describen en [diseño y acceso](diseno-y-acceso.md).
