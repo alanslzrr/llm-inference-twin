@@ -1,0 +1,640 @@
+{
+  "schema_version": 1,
+  "date": "2026-11-11",
+  "scope": "CP-03 exploratory measurements; no calibrated predictions or SLO validation",
+  "hardware": {
+    "model": "Mac16,7",
+    "chip": "Apple M4 Pro",
+    "memory_bytes": 25769803776,
+    "cpu_cores": 14,
+    "macos": "27.2.1"
+  },
+  "raw_evidence_directory": ".local/evidence/cp03",
+  "raw_evidence_versioned": false,
+  "validation": [
+    "P95 nearest-rank and batch rates recomputed from requests",
+    "Final usage equals synthetic lengths; server token and success counters equal client totals",
+    "Successful trials keep all three app services healthy, scrape up, guards clear and inference port released",
+    "Scheduler running maxima equal configured profile concurrency"
+  ],
+  "limitations": [
+    "Different cache budgets across models and changing host workload",
+    "Small samples, fixed initial order and one reversed-order confirmation for the selected candidate",
+    "Failed admission means latency, generation contracts and quality are not evaluable"
+  ],
+  "quality_review": {
+    "qwen3-8b": {
+      "passed_main_criteria": 2,
+      "tasks": 4,
+      "passed": [
+        "extract",
+        "comprehension"
+      ],
+      "failed": [
+        "arithmetic",
+        "python"
+      ],
+      "truncated": [],
+      "repetition_identical": true
+    },
+    "qwen35-9b": {
+      "passed_main_criteria": 3,
+      "tasks": 4,
+      "passed": [
+        "extract",
+        "comprehension",
+        "python"
+      ],
+      "failed": [
+        "arithmetic"
+      ],
+      "truncated": [
+        "comprehension",
+        "python"
+      ]
+    },
+    "gpt-oss-20b": {
+      "status": "not_evaluable",
+      "reason": "Resource guard stopped all attempts before readiness"
+    }
+  },
+  "runs": [
+    {
+      "candidate": "qwen3-8b",
+      "profile": "serial",
+      "state": "measured",
+      "started_at": "2026-11-11T15:38:18.544465+00:00",
+      "finished_at": "2026-11-11T15:40:24.122224+00:00",
+      "startup_s": 48.33422595800948,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen3-8b-serial-03",
+      "protocol": "cp03-v2",
+      "memory_fraction": 0.32,
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 27,
+      "hashes": {
+        "result.json": "6de4fe56c817e7768460d604057b6c9acb39fe91ea17c2a1485699ca316fe662",
+        "resources.json": "899b745a6cf26bcba3e5ef45c99d8b4249b1ac77c0f89580ebcc3bd827285108",
+        "engine.log": "ea242fdee9e17d1be0f17f40838537e19f4d866b78f4de3fe4533f3b5c8a6fcf",
+        "metrics-before.txt": "af2fb5d10d95f3c70d7d6e6659800714cfa6909321602c94ee4186d0b42eb41c",
+        "metrics-after.txt": "a6a12fdaa96435acac9fad827acefca26f965a3ae4c25e06fa770e0638c6dc54"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 704.4128749985248,
+          "completed_per_s": 0.7044808504488081,
+          "output_tokens_per_s": 22.54338721436186,
+          "duration_s": 8.516910000005737
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 2210.406833997695,
+          "completed_per_s": 0.3518590030606365,
+          "output_tokens_per_s": 11.259488097940368,
+          "duration_s": 17.052284999983385
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 18787.330874998588,
+          "completed_per_s": 0.3881760028861747,
+          "output_tokens_per_s": 24.84326418471518,
+          "duration_s": 20.60920804098714
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5384,
+        "completion_tokens": 1771
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 7.0
+      },
+      "verified_request_count": 26
+    },
+    {
+      "candidate": "qwen3-8b",
+      "profile": "concurrent",
+      "state": "measured",
+      "started_at": "2026-11-11T15:40:55.379478+00:00",
+      "finished_at": "2026-11-11T15:42:27.835838+00:00",
+      "startup_s": 45.96172629200737,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen3-8b-concurrent-01",
+      "protocol": "cp03-v2",
+      "memory_fraction": 0.32,
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 26,
+      "hashes": {
+        "result.json": "ba0987d2b872407db691b5b3a065c86a0f339b34d3a061a90025321ee063e9e2",
+        "resources.json": "cb5b1a79ffa9cc1027df803bb45ea2aca792c495ddceb31e6b14e7ccd5741c6a",
+        "engine.log": "a76dbb3734fdcb3185781800f26e80c79cf1a4ca2045384343954a85a3ebc1dc",
+        "metrics-before.txt": "479955b4fa51919474a85a5a703b949dc9132e326ecf64ea1317dc3228ea2732",
+        "metrics-after.txt": "ef328ca9311e0eed8d5f2cb8a65c3134e4d846a5d0e52967af885accf40b3349"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 1002.0242499886081,
+          "completed_per_s": 0.500336770092294,
+          "output_tokens_per_s": 16.01077664295341,
+          "duration_s": 11.991922957997303
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 2632.707666984061,
+          "completed_per_s": 0.3068640998516103,
+          "output_tokens_per_s": 9.819651195251529,
+          "duration_s": 19.552629332989454
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 8952.17487498303,
+          "completed_per_s": 0.6210865642736524,
+          "output_tokens_per_s": 39.74954011351375,
+          "duration_s": 12.88065216699033
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5120,
+        "completion_tokens": 928
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 4.0,
+        "vllm:num_requests_waiting": 4.0
+      },
+      "verified_request_count": 22
+    },
+    {
+      "candidate": "qwen35-9b",
+      "profile": "serial",
+      "state": "measured",
+      "started_at": "2026-11-11T16:42:16.973620+00:00",
+      "finished_at": "2026-11-11T16:45:14.445660+00:00",
+      "startup_s": 64.87224516601418,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen35-9b-serial-02",
+      "protocol": "cp03-v3",
+      "memory_fraction": 0.4,
+      "peak_swap_growth_mib": 1529.75,
+      "minimum_free_percent": 23,
+      "hashes": {
+        "result.json": "ad10289f2671a8b890a176640438351d895876874ef2b2cdec092c6ab021a0bc",
+        "resources.json": "57a75cc0ed7459062a86820d99a81fb92c3be71d811808796ea362749b773e02",
+        "engine.log": "60b5b1ac6bf5d3ab7c92021ae3a49c879e40754bc529da83d7eac6c3e18ca176",
+        "metrics-before.txt": "e241094e3a03db92e6bb175c9fd3a75bdb0e33776ccc5414ffca0ae6781437f7",
+        "metrics-after.txt": "7a72878248e8962d157681a4bb7dc46860c4c98957746b7ce432e00a8d39e4a1"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 1184.404125000583,
+          "completed_per_s": 0.4754894217564547,
+          "output_tokens_per_s": 15.21566149620655,
+          "duration_s": 12.618577250017552
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 3887.924708018545,
+          "completed_per_s": 0.22950221816468544,
+          "output_tokens_per_s": 7.344070981269934,
+          "duration_s": 26.14353816700168
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 20186.6163329978,
+          "completed_per_s": 0.35698566591533754,
+          "output_tokens_per_s": 22.847082618581602,
+          "duration_s": 22.4098633750109
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5366,
+        "completion_tokens": 2034
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 7.0
+      },
+      "verified_request_count": 26
+    },
+    {
+      "candidate": "qwen35-9b",
+      "profile": "concurrent",
+      "state": "measured",
+      "started_at": "2026-11-11T16:47:24.773080+00:00",
+      "finished_at": "2026-11-11T16:49:07.282519+00:00",
+      "startup_s": 52.2128280409961,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen35-9b-concurrent-01",
+      "protocol": "cp03-v3",
+      "memory_fraction": 0.4,
+      "peak_swap_growth_mib": 1523.81,
+      "minimum_free_percent": 26,
+      "hashes": {
+        "result.json": "959ed24dbb4d5272febc57db27aa3977c965c144e5327bbdfb01f8cd885dbdcc",
+        "resources.json": "9b97a5e7c2ed97d0bb0f4e49e735a2e3975aff930299d07450173d538fefe185",
+        "engine.log": "58eba12424327cb4a34b35e4c680c0ec54181aa6c999c6aa47cd88f14d4636f1",
+        "metrics-before.txt": "e4c3eba8c1bb57877d1dfde381e40d66083cee280df5adff1b47efa92951923c",
+        "metrics-after.txt": "b089b29f28daf6a5bcf039f49be648feb5617d18aa20d41b0f833d34b522189d"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 943.1572909816168,
+          "completed_per_s": 0.5709302897337668,
+          "output_tokens_per_s": 18.269769271480538,
+          "duration_s": 10.509163917013211
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 3839.6937920188066,
+          "completed_per_s": 0.25811449689843474,
+          "output_tokens_per_s": 8.259663900749912,
+          "duration_s": 23.24549791699974
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 8661.428583000088,
+          "completed_per_s": 0.6438268639219434,
+          "output_tokens_per_s": 41.20491929100438,
+          "duration_s": 12.425700834020972
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5120,
+        "completion_tokens": 928
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 4.0,
+        "vllm:num_requests_waiting": 4.0
+      },
+      "verified_request_count": 22
+    },
+    {
+      "candidate": "qwen3-8b",
+      "profile": "concurrent",
+      "state": "measured",
+      "started_at": "2026-11-11T18:40:29.559115+00:00",
+      "finished_at": "2026-11-11T18:41:29.506102+00:00",
+      "startup_s": 36.67125899999519,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen3-8b-concurrent-02",
+      "protocol": "cp03-v4",
+      "memory_fraction": 0.32,
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 49,
+      "hashes": {
+        "result.json": "e42ceb88fde14b5b071d259958a369e12ebe75b8e46d035474860bab7e97e92c",
+        "resources.json": "72218a88822cf136c3fe32dea6f0b4ed14f8314fee70dd5089a08f696d7a8caf",
+        "engine.log": "e52c4788463fcdd0157c6a7115defabeccab5a31a0fbda89ec89206cc25b4f94",
+        "metrics-before.txt": "51c36da47407a3be14888902974fead20969eb23411bb2101f8396d709bc4f3d",
+        "metrics-after.txt": "226ac7bc5926cade077685c4d6612487fea347597f1cbf2ee5244d1d57a739ba"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 300.0468749960419,
+          "completed_per_s": 1.1364129239693292,
+          "output_tokens_per_s": 36.365213567018536,
+          "duration_s": 5.279771000001347
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 1122.96841701027,
+          "completed_per_s": 0.5793733177118547,
+          "output_tokens_per_s": 18.53994616677935,
+          "duration_s": 10.35601712501375
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 4143.7499999883585,
+          "completed_per_s": 1.3534663043188455,
+          "output_tokens_per_s": 86.62184347640611,
+          "duration_s": 5.910749292001128
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5120,
+        "completion_tokens": 928
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 4.0,
+        "vllm:num_requests_waiting": 4.0
+      },
+      "verified_request_count": 22
+    },
+    {
+      "candidate": "qwen3-8b",
+      "profile": "serial",
+      "state": "measured",
+      "started_at": "2026-11-11T18:41:49.034900+00:00",
+      "finished_at": "2026-11-11T18:43:27.368912+00:00",
+      "startup_s": 49.30579741601832,
+      "failure": null,
+      "resource_guard": [],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "run": "qwen3-8b-serial-04",
+      "protocol": "cp03-v4",
+      "memory_fraction": 0.32,
+      "peak_swap_growth_mib": 604.75,
+      "minimum_free_percent": 23,
+      "hashes": {
+        "result.json": "66e264b7beef9bf8eff079afb1088c4b4883f33bfc03e47039cf196c78d4215e",
+        "resources.json": "317daba7ed28e6821590580ce93da9742f67f5fab8432bc684806b6851f2d072",
+        "engine.log": "6b81a2fb72dd99da0cf851d1c49176da23f0f0c5d4f1f98bb48094c25d5cc3ce",
+        "metrics-before.txt": "423f541571de93a84153a1e80f1d137241b4d32e26f175a54adfed523b6c87aa",
+        "metrics-after.txt": "7eba148c18178ab081765605dd3f20c070471587f0e95539091210b48709d70c"
+      },
+      "measurements": {
+        "128": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 353.4108750172891,
+          "completed_per_s": 1.072753030248265,
+          "output_tokens_per_s": 34.32809696794448,
+          "duration_s": 5.59308604200487
+        },
+        "512": {
+          "requests": 6,
+          "completed": 6,
+          "errors": 0,
+          "p95_ttft_ms": 1162.0502500154544,
+          "completed_per_s": 0.5484631630210034,
+          "output_tokens_per_s": 17.55082121667211,
+          "duration_s": 10.939659041003324
+        },
+        "burst": {
+          "requests": 8,
+          "completed": 8,
+          "errors": 0,
+          "p95_ttft_ms": 11730.801458004862,
+          "completed_per_s": 0.6170401578599055,
+          "output_tokens_per_s": 39.49057010303395,
+          "duration_s": 12.965120500011835
+        }
+      },
+      "quality_transport_errors": [],
+      "tokens": {
+        "prompt_tokens": 5384,
+        "completion_tokens": 1771
+      },
+      "scheduler_max": {
+        "vllm:num_requests_running": 1.0,
+        "vllm:num_requests_waiting": 7.0
+      },
+      "verified_request_count": 26
+    },
+    {
+      "candidate": "qwen3-8b",
+      "profile": "serial",
+      "state": "failed",
+      "started_at": "2026-11-11T15:31:41.923294+00:00",
+      "finished_at": "2026-11-11T15:33:05.946441+00:00",
+      "startup_s": null,
+      "failure": "RuntimeError: Engine exited before ready: -9",
+      "resource_guard": [
+        "Resource guard: memory pressure or swap growth"
+      ],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": null,
+      "run": "qwen3-8b-serial-01",
+      "protocol": "cp03-v1",
+      "memory_fraction": 0.4,
+      "peak_swap_growth_mib": 2353.63,
+      "minimum_free_percent": 22,
+      "hashes": {
+        "result.json": "59df87f76d5b677433ae2de9d6e01b1d62f6487caf829eea226ea8778828a6e5",
+        "resources.json": "63caf8ac8ef47272a584a1ba96014c2f1d72830c40a6ac5599441667d7b5c348",
+        "engine.log": "91c836c9169e357034d7e660635946405dffda9e85a99a65a52ef89447109bc9"
+      }
+    },
+    {
+      "candidate": "qwen35-9b",
+      "profile": "serial",
+      "state": "failed",
+      "started_at": "2026-11-11T16:40:19.660704+00:00",
+      "finished_at": "2026-11-11T16:41:54.366770+00:00",
+      "startup_s": null,
+      "failure": "RuntimeError: Engine exited before ready: -9",
+      "resource_guard": [
+        "Resource guard: memory pressure or swap growth"
+      ],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": null,
+      "run": "qwen35-9b-serial-01",
+      "protocol": "cp03-v2",
+      "memory_fraction": 0.5,
+      "peak_swap_growth_mib": 1610.38,
+      "minimum_free_percent": 16,
+      "hashes": {
+        "result.json": "034cce90d38e79b1d545e138d125bd3cd747cedd5c0e5b512ab18c52d9636d41",
+        "resources.json": "1c543d036fc668df23169f261e09907c0202948c43f92d87005c898829667485",
+        "engine.log": "546932241b6284bb72cabf6aee1ee86ecda04c6b29a332f2980544ce27e2ea9a"
+      }
+    },
+    {
+      "candidate": "gpt-oss-20b",
+      "profile": "concurrent",
+      "state": "failed",
+      "started_at": "2026-11-11T18:39:26.676479+00:00",
+      "finished_at": "2026-11-11T18:40:12.550812+00:00",
+      "startup_s": null,
+      "failure": "RuntimeError: Engine exited before ready: -9",
+      "resource_guard": [
+        "Resource guard: memory pressure or swap growth"
+      ],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": null,
+      "run": "gpt-oss-20b-concurrent-01",
+      "protocol": "cp03-v4",
+      "memory_fraction": 0.72,
+      "peak_swap_growth_mib": 1175.13,
+      "minimum_free_percent": 9,
+      "hashes": {
+        "result.json": "a5c170e738e8d3cacbaddd6c78a122a86c4daf3f237c3b78613f4f37a33c9d44",
+        "resources.json": "aed7488ef25e2d9377b9b45e0b48d478194044a490f491027ae538d067473ee3",
+        "engine.log": "de70c51afed3823828f8c15cec1275282676c1d6fe11610caa2a720ece785e73"
+      }
+    },
+    {
+      "candidate": "gpt-oss-20b",
+      "profile": "serial",
+      "state": "failed",
+      "started_at": "2026-11-11T18:35:33.344187+00:00",
+      "finished_at": "2026-11-11T18:37:43.480753+00:00",
+      "startup_s": null,
+      "failure": "RuntimeError: Engine exited before ready: -9",
+      "resource_guard": [
+        "Resource guard: memory pressure or swap growth"
+      ],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": null,
+      "run": "gpt-oss-20b-serial-01",
+      "protocol": "cp03-v3",
+      "memory_fraction": 0.8,
+      "peak_swap_growth_mib": 1626.87,
+      "minimum_free_percent": 21,
+      "hashes": {
+        "result.json": "086ff6d0d620de2a7d3cd8534792fccf539ca3f5843b0d9a7e46b96891b9f852",
+        "resources.json": "7369ffeafdf0aec9dbab027f55a4f5d80088fe0f53be5e6adfeb97d8fdc1893e",
+        "engine.log": "2ddea57f2ac7634e65fbdb7649f3a7cecf90d202bed572efcb5c6f0d9e793763"
+      }
+    },
+    {
+      "candidate": "gpt-oss-20b",
+      "profile": "serial",
+      "state": "failed",
+      "started_at": "2026-11-11T18:38:04.646374+00:00",
+      "finished_at": "2026-11-11T18:39:17.928573+00:00",
+      "startup_s": null,
+      "failure": "RuntimeError: Engine exited before ready: -9",
+      "resource_guard": [
+        "Resource guard: memory pressure or swap growth"
+      ],
+      "port_released": true,
+      "application_before": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      },
+      "application_after": null,
+      "run": "gpt-oss-20b-serial-02",
+      "protocol": "cp03-v4",
+      "memory_fraction": 0.72,
+      "peak_swap_growth_mib": 747.68,
+      "minimum_free_percent": 5,
+      "hashes": {
+        "result.json": "25bb00b312f1e66621c0de3c1f068af42bb823d50bcfa76130b52ae846a5fe8d",
+        "resources.json": "893710cfb1f2d08928129d3d7ce5627a7317fd9c33eaaa11222f343353d765b0",
+        "engine.log": "8b67dd08d7dd9dcfdd55fcb3511e1a1fbdfddc27fb6fc0e0084ea560e003c7f4"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Piloto de inferencia
 
-**Estado: comparación de candidatos realizada; comprobación final de selección en curso.** Los tres snapshots están descargados y verificados. Qwen3 8B y Qwen3.5 9B completaron ambos perfiles; GPT-OSS no superó la admisión por memoria con la aplicación levantada.
+**Estado: CP-03 validado. Modelo seleccionado: Qwen3 8B 4bit; perfiles de piloto de una y cuatro secuencias.** Los tres snapshots están descargados y verificados. Qwen3 8B y Qwen3.5 9B completaron ambos perfiles; GPT-OSS no superó la admisión por memoria con la aplicación levantada.
 
 ## Preparación reproducible
 
@@ -120,6 +120,33 @@ La revisión v4 redujo la reserva de caché conservando contexto, carga y límit
 ### Comprobación de fidelidad
 
 El fallo aritmético de Qwen3 se contrastó con MLX-LM directamente, usando el mismo checkpoint, los mismos 62 tokens del prompt de chat, thinking desactivado y muestreo greedy. La referencia produjo exactamente la misma respuesta de 160 tokens/s. Este caso no mostró divergencia entre las dos rutas; es una comprobación puntual, no una prueba general de equivalencia numérica. Evidencia: `direct-qwen3.json`, `direct-qwen3.log` y `direct_qwen3.py` en el directorio local del piloto.
+
+## Selección y comprobación final
+
+Se selecciona **Qwen3 8B 4bit** para continuar con Azure y el replay. Su menor consumo y los dos perfiles operables ofrecen margen frente a Qwen3.5, que rozó el guard de swap. GPT-OSS quedó fuera por los rechazos de admisión. La calidad exploratoria de Qwen3 fue 2/4; se acepta esa limitación para estudiar comportamiento de inferencia con carga sintética, sin atribuirle una calidad general superior.
+
+Después de los intentos GPT-OSS se repitió Qwen3 en orden **concurrent → serial**, sin cambiar sus parámetros. `concurrent-02` y `serial-04` completaron de nuevo los contratos, las métricas, la disponibilidad de la aplicación y la parada:
+
+| Medida | Una secuencia (`serial-04`) | Cuatro secuencias (`concurrent-02`) |
+|---|---:|---:|
+| Arranque hasta `/health` | 49,31 s | 36,67 s |
+| P95 TTFT, entrada 128 / salida 32 | 353 ms | 300 ms |
+| P95 TTFT, entrada 512 / salida 32 | 1162 ms | 1123 ms |
+| P95 TTFT, ráfaga 128 / 64 | 11 731 ms | 4144 ms |
+| Salida agregada en ráfaga | 39,49 tokens/s | 86,62 tokens/s |
+| Completadas en ráfaga | 0,617/s | 1,353/s |
+| Máximo ejecutándose / esperando | 1 / 7 | 4 / 4 |
+| Errores en 20 peticiones de rendimiento | 0 | 0 |
+| Máximo incremento de swap muestreado | 604,75 MiB | 0 MiB |
+| Mínimo de memoria libre indicado por el sistema | 23 % | 49 % |
+
+Las cuatro respuestas de calidad del nuevo serial coinciden exactamente con las anteriores. Sus contadores suman 26 peticiones, 5384 tokens de entrada y 1771 de salida; concurrent suma 22, 5120 y 928. Las cuatro ejecuciones Qwen3 usadas para la selección verificaron los perfiles y se mantuvieron dentro de los límites operativos.
+
+La variación de latencias entre repeticiones es grande. El orden y el estado del host no estuvieron controlados como en una calibración; no se atribuye toda diferencia a la concurrencia ni se calcula una mejora estable entre modelos. La ráfaga sí verifica que el motor ejecuta hasta cuatro peticiones y que cambian las colas. Los arranques medidos de Qwen3, de 36,67 a 49,31 s en estos cuatro ensayos, deberán contarse al evaluar cambios de perfil.
+
+El [manifiesto de selección](../config/inference-selection.json) fija revisión, hashes de pesos/tokenizer, cuantización, lock del runtime y parámetros probados. El [resumen verificable](pilot-results.json) conserva medidas, fallos y hashes de sus registros locales. Los pesos, recursos detallados y registros por petición permanecen fuera de Git. La auditoría local `audit_results.py` recalculó P95 y tasas, contrastó uso y contadores, verificó salud, scrape, límites, máximos de concurrencia y puertos liberados.
+
+**Cierre de CP-03:** runtime instalado, tres snapshots verificados, admisión comparada, selección trazable y dos perfiles probados con la aplicación levantada. La estabilidad comprobada se limita a estas cargas breves. No se ha validado el SLO de 800 ms: las entradas de 512 tokens lo superan incluso en la repetición más rápida. La duración sostenida, el dominio predictivo y la concurrencia definitiva quedan para CP-08; el controlador y el beneficio neto del cambio, para CP-10.
 
 ## Integración pendiente
 
