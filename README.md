@@ -22,6 +22,7 @@ Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**
 - [Diagramas](docs/diagramas.md): navegación, casos de uso y dos secuencias en Mermaid.
 - [Decisiones](docs/key-decisions.md): elecciones técnicas y su fundamento.
 - [Alcance y viabilidad](docs/alcance-y-viabilidad.md): contratos de datos, medición, control y validación.
+- [Recursos](docs/Resources.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
 
 ## Estado y próximos pasos
 
