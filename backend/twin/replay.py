@@ -1,0 +1,248 @@
+"""Verified prepared inputs and an open-loop scheduler with explicit admission failure."""
+
+import asyncio
+import hashlib
+import json
+import random
+import time
+from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
+
+import httpx
+
+from twin.replay_metrics import summarize
+from twin.replay_stream import measure
+from twin.traces import exclusion, sha256, utc_us
+
+
+def load_prepared(directory, selection_path, accepted_exclusions):
+    manifest = json.loads((directory / "manifest.json").read_text())
+    if manifest["state"] != "prepared" or manifest["load"]["partition"] != "calibration":
+        raise ValueError("CP-05 only admits prepared calibration loads; holdouts remain reserved")
+    if manifest["model_selection_sha256"] != sha256(selection_path):
+        raise ValueError("Selected model manifest mismatch")
+    selection = json.loads(selection_path.read_text())
+    if manifest["max_model_len"] != selection["configuration"]["max_model_len"]:
+        raise ValueError("Context mismatch")
+    if accepted_exclusions != manifest["artifacts"]["exclusions.jsonl"]["sha256"]:
+        raise ValueError("Review and accept the exact exclusions hash before replay")
+    groups = {}
+    seen = set()
+    start, end = utc_us(manifest["load"]["start"]), utc_us(manifest["load"]["end"])
+    scale = Decimal(str(manifest["load"]["time_scale"]))
+    if not scale.is_finite() or scale <= 0:
+        raise ValueError("Invalid prepared scale")
+    for filename in ["requests.jsonl", "exclusions.jsonl"]:
+        spec, path = manifest["artifacts"][filename], directory / filename
+        if path.stat().st_size != spec["bytes"] or sha256(path) != spec["sha256"]:
+            raise ValueError(f"Prepared artifact hash mismatch: {filename}")
+        group = groups[filename] = [json.loads(line) for line in path.read_text().splitlines()]
+        previous = (-1, -1)
+        for row in group:
+            number = row["source_row"]
+            timestamp = utc_us(row["timestamp_original"])
+            if type(number) is not int or number <= 0 or number in seen:
+                raise ValueError("Invalid or duplicate source row")
+            seen.add(number)
+            if not start <= timestamp < end or timestamp != row["timestamp_us"]:
+                raise ValueError("Prepared timestamp outside interval or inconsistent")
+            if (timestamp, number) <= previous:
+                raise ValueError("Prepared order changed")
+            previous = (timestamp, number)
+            i, o = row["input_tokens"], row["output_tokens"]
+            if any(type(value) is not int or value < 0 for value in [i, o]):
+                raise ValueError("Invalid prepared token lengths")
+            reason = exclusion(i, o, manifest["max_model_len"])
+            if (
+                filename == "requests.jsonl"
+                and reason
+                or filename == "exclusions.jsonl"
+                and (not reason or row.get("exclusion_reason") != reason)
+            ):
+                raise ValueError("Prepared eligibility inconsistent")
+            expected = int(
+                (Decimal((timestamp - start) * 1000) / scale).to_integral_value(ROUND_HALF_UP)
+            )
+            if row["scheduled_offset_ns"] != expected:
+                raise ValueError("Prepared offset inconsistent")
+    records = groups["requests.jsonl"]
+    if not records or len(records) > manifest["limits"]["max_requests_per_load"]:
+        raise ValueError("Empty load or preparation count limit exceeded")
+    if (
+        len(records) != manifest["population"]["eligible"]["requests"]
+        or len(seen) != manifest["population"]["original"]["requests"]
+    ):
+        raise ValueError("Prepared counts inconsistent")
+    duration = int((Decimal((end - start) * 1000) / scale).to_integral_value(ROUND_HALF_UP))
+    if (
+        duration != manifest["duration_ns"]
+        or duration <= 0
+        or duration > manifest["limits"]["max_duration_seconds"] * 1e9
+    ):
+        raise ValueError("Prepared duration inconsistent")
+    return manifest, records
+
+
+def prompts_for(records, seed, token_pool):
+    if not token_pool or any(type(t) is not int or t < 0 for t in token_pool):
+        raise ValueError("A verified nonempty tokenizer pool is required")
+    prompts = []
+    for row in records:
+        rng = random.Random(f"{seed}:{row['source_row']}")
+        prompts.append([rng.choice(token_pool) for _ in range(row["input_tokens"])])
+    return prompts
+
+
+async def replay(
+    records,
+    prompts,
+    duration_ns,
+    base_url,
+    model,
+    *,
+    speed_multiplier=1,
+    max_in_flight=32,
+    timeout_s=180,
+    p95_limit_ms=20,
+    max_limit_ms=100,
+    window_seconds=300,
+    minimum_samples=100,
+    abort=None,
+    on_event=None,
+    client=None,
+):
+    speed = Decimal(str(speed_multiplier))
+    if not speed.is_finite() or speed <= 0 or max_in_flight < 1 or timeout_s <= 0:
+        raise ValueError("Invalid replay limits")
+    if len(records) != len(prompts) or not records:
+        raise ValueError("Prompt count mismatch or empty replay")
+    scaled_duration = int((Decimal(duration_ns) / speed).to_integral_value(ROUND_HALF_UP))
+    if scaled_duration <= 0 or scaled_duration > 1800 * 1e9:
+        raise ValueError("Replay duration outside allowed range")
+    own_client = client is None
+    if own_client:
+        limits = httpx.Limits(
+            max_connections=max_in_flight + 4, max_keepalive_connections=max_in_flight + 4
+        )
+        client = httpx.AsyncClient(
+            transport=httpx.AsyncHTTPTransport(retries=0, limits=limits),
+            timeout=httpx.Timeout(timeout_s, connect=5, pool=0.001),
+        )
+    anchor_ns, anchor_utc = time.monotonic_ns(), datetime.now(UTC)
+    start_ns = anchor_ns + 200_000_000
+    events = []
+    for row, tokens in zip(records, prompts, strict=True):
+        offset = int((Decimal(row["scheduled_offset_ns"]) / speed).to_integral_value(ROUND_HALF_UP))
+        if not 0 <= offset < scaled_duration or len(tokens) != row["input_tokens"]:
+            if own_client:
+                await client.aclose()
+            raise ValueError("Invalid prepared offset or prompt length")
+        scheduled = start_ns + offset
+        events.append(
+            {
+                **row,
+                "scheduled_offset_ns": offset,
+                "scheduled_ns": scheduled,
+                "scheduled_at": (
+                    anchor_utc + timedelta(microseconds=(scheduled - anchor_ns) / 1000)
+                ).isoformat(),
+                "prompt_sha256": hashlib.sha256(
+                    json.dumps(tokens, separators=(",", ":")).encode()
+                ).hexdigest(),
+                "state": "pending",
+                "sent_ns": None,
+                "sent_at": None,
+                "ttft_ms": None,
+                "error": None,
+            }
+        )
+    tasks, active, issues = [], set(), []
+    max_active = 0
+
+    async def execute(index):
+        try:
+            await measure(
+                client,
+                base_url,
+                model,
+                prompts[index],
+                records[index]["output_tokens"],
+                events[index],
+                timeout_s,
+            )
+        except Exception as exc:
+            events[index].update(state="incomplete", error=f"Request task failed: {exc}")
+        finally:
+            if on_event:
+                on_event(events[index])
+
+    try:
+        for index, event in enumerate(events):
+            while time.monotonic_ns() < event["scheduled_ns"] and not (abort and abort.is_set()):
+                await asyncio.sleep(
+                    min(0.1, max(0, (event["scheduled_ns"] - time.monotonic_ns()) / 1e9))
+                )
+            active = {task for task in active if not task.done()}
+            if abort and abort.is_set():
+                issues.append("resource_or_operator_abort")
+            if len(active) >= max_in_flight:
+                issues.append("in_flight_limit")
+            if (time.monotonic_ns() - event["scheduled_ns"]) / 1e6 > max_limit_ms:
+                issues.append("scheduler_late")
+            if issues:
+                for remaining in events[index:]:
+                    remaining.update(state="not_sent", error=issues[-1])
+                    if on_event:
+                        on_event(remaining)
+                break
+            task = asyncio.create_task(execute(index))
+            tasks.append(task)
+            active.add(task)
+            max_active = max(max_active, len(active))
+            # Give each due task a chance to start; never wait for its completion.
+            await asyncio.sleep(0)
+        outcomes = await asyncio.gather(*tasks, return_exceptions=True)
+        if any(isinstance(value, BaseException) for value in outcomes):
+            issues.append("request_task_error")
+        while (
+            time.monotonic_ns() < start_ns + scaled_duration
+            and not issues
+            and not (abort and abort.is_set())
+        ):
+            await asyncio.sleep(min(0.1, (start_ns + scaled_duration - time.monotonic_ns()) / 1e9))
+        if abort and abort.is_set() and "resource_or_operator_abort" not in issues:
+            issues.append("resource_or_operator_abort")
+    finally:
+        for task in tasks:
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        for event in events:
+            if event["state"] == "pending":
+                event.update(state="not_sent", error="replay_interrupted")
+                if on_event:
+                    on_event(event)
+        if own_client:
+            await client.aclose()
+    end_ns = time.monotonic_ns()
+    summary = summarize(
+        events, start_ns, end_ns, p95_limit_ms, max_limit_ms, window_seconds, minimum_samples
+    )
+    summary["invalid_reasons"] += issues
+    summary["valid_replay"] = not summary["invalid_reasons"]
+    if not summary["valid_replay"]:
+        for window in summary["windows"]:
+            window["evaluable"] = False
+            if "invalid_replay" not in window["reasons"]:
+                window["reasons"].append("invalid_replay")
+    return {
+        "start_ns": start_ns,
+        "end_ns": end_ns,
+        "clock_anchor_ns": anchor_ns,
+        "clock_anchor_utc": anchor_utc.isoformat(),
+        "duration_ns": scaled_duration,
+        "speed_multiplier": str(speed),
+        "max_client_in_flight": max_active,
+        "events": events,
+        "summary": summary,
+    }
