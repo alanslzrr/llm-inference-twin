@@ -13,7 +13,7 @@ Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**
 | Next.js | Interfaz y operaciones web autorizadas. |
 | Better Auth | Acceso y sesiones, con persistencia local en SQLite. |
 | Python | Experimentos, reproducción de carga, predicción y control. |
-| vLLM-Metal / MLX | Vía de inferencia estudiada para Apple Silicon. |
+| vLLM-Metal / MLX | Inferencia nativa verificada en Apple Silicon. |
 | Prometheus y registros por petición | Observación y contraste de resultados. |
 
 ## Documentación
@@ -29,6 +29,6 @@ Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**
 
 Tengo definido el alcance, la organización funcional y los diagramas. La primera base de implementación incorpora Next.js, una API Python interna y Prometheus, con dependencias fijadas y contratos de datos. El procedimiento de preparación y comprobación está en [entorno y contratos](docs/entorno-y-contratos.md).
 
-La base de CP-02 añade acceso con Better Auth/SQLite, operadores autorizados y navegación por las cinco secciones. Su preparación está en [diseño y acceso](docs/diseno-y-acceso.md). Las funciones experimentales, el motor, el replay, los perfiles y el ciclo de cambio real siguen pendientes. La salud de los servicios básicos no acredita que la inferencia o el gemelo estén disponibles.
+La base de CP-02 añade acceso con Better Auth/SQLite, operadores autorizados y navegación por las cinco secciones. Su preparación está en [diseño y acceso](docs/diseno-y-acceso.md). CP-03 incorpora el motor nativo y selecciona Qwen3 8B 4bit con perfiles de una y cuatro secuencias, probados con la aplicación levantada. La comparación y sus límites están en [piloto de inferencia](docs/piloto-inferencia.md). El siguiente paso es preparar Azure en CP-04. El replay, la calibración, la integración del motor en el panel y el ciclo de cambio real siguen pendientes. La salud de los servicios básicos no acredita que el gemelo esté disponible.
 
 Los datos de ejecución, modelos descargados, credenciales y archivos de trabajo local quedan excluidos mediante `.gitignore`.

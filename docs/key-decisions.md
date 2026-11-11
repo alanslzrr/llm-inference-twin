@@ -180,3 +180,14 @@ Para la primera base ejecuto web, Python y Prometheus nativamente y ligados a lo
 Integré Better Auth con SQLite y acceso por correo/contraseña. El alta pública está deshabilitada: una herramienta local migra la base, crea cuentas y administra la tabla de operadores autorizados. Las sesiones duran ocho horas sin renovación deslizante ni caché en cookie; páginas y endpoints comprueban sesión y permiso en el servidor. Next.js obtiene de esa sesión la identidad que envía a Python.
 
 Preparé navegación por las cinco secciones y un sistema visual con componentes propios y primitivas Radix para el diálogo de confirmación. El Resumen distingue conexión con la aplicación de disponibilidad del motor. Las funciones pendientes muestran ausencia de datos y requisitos; no hay mediciones de demostración confundibles con resultados reales. La implementación y sus pruebas se describen en [diseño y acceso](diseno-y-acceso.md).
+
+
+## KD-15. Qwen3 8B como activo inicial del gemelo
+
+**Selección experimental de CP-03; calibración pendiente de CP-08.**
+
+Seleccioné `mlx-community/Qwen3-8B-4bit`, revisión `545dc4251c05440727734bcd94334791f6ab0192`, para continuar el replay y la observación. Sus perfiles de una y cuatro secuencias completaron las cargas del piloto con la aplicación levantada, sin errores y con incrementos de swap de 0 a 604,75 MiB en los ensayos de selección, por debajo del límite de 1536 MiB. El contexto queda en 2048, el lote de prefill en 512 y la fracción de memoria en 0,32. Mantengo el backend paged y desactivo prefix caching para controlar el efecto de repetir entradas.
+
+La elección prioriza poder medir un servicio con margen de memoria y una variación real de concurrencia. Qwen3.5 obtuvo un criterio de calidad más, pero quedó muy cerca del límite de swap. GPT-OSS no superó la carga con los límites de memoria del banco compartido; su latencia y calidad no se pudieron evaluar. Qwen3 solo resolvió dos de las cuatro tareas exploratorias sin thinking: esa limitación se conserva y la elección no lo presenta como el mejor asistente general.
+
+El [manifiesto de selección](../config/inference-selection.json) fija pesos, tokenizer, runtime y configuración. Los [resultados del piloto](piloto-inferencia.md) distinguen intentos fallidos, medidas observadas y límites. Los perfiles están probados para el piloto; aún no están calibrados ni habilitan recomendaciones. La variación entre repeticiones y el incumplimiento de 800 ms en entradas largas exigen delimitar el dominio en CP-08. La interfaz y el controlador incorporarán esta selección en sus checkpoints.
