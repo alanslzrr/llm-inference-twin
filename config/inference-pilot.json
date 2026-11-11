@@ -1,0 +1,58 @@
+{
+  "protocol": "cp03-v2",
+  "purpose": "Exploratory pilot, not five-minute calibration or SLO validation",
+  "max_model_len": 2048,
+  "max_num_batched_tokens": 512,
+  "profiles": {
+    "serial": 1,
+    "concurrent": 4
+  },
+  "memory_fraction": {
+    "qwen3-8b": 0.32,
+    "qwen35-9b": 0.5,
+    "gpt-oss-20b": 0.8
+  },
+  "low_load_prompt_tokens": [
+    128,
+    512
+  ],
+  "low_load_repetitions": 6,
+  "low_load_output_tokens": 32,
+  "burst_requests": 8,
+  "burst_prompt_tokens": 128,
+  "burst_output_tokens": 64,
+  "quality_max_tokens": 512,
+  "max_swap_growth_mib": 1536,
+  "minimum_free_memory_percent": 10,
+  "quality_tasks": [
+    {
+      "id": "extract",
+      "prompt": "Devuelve solo JSON válido con las claves nombre, ciudad y unidades. Texto: Lucía solicita 7 unidades para entregar en Sevilla.",
+      "expected": {
+        "nombre": "Lucía",
+        "ciudad": "Sevilla",
+        "unidades": 7
+      }
+    },
+    {
+      "id": "arithmetic",
+      "prompt": "Un servicio completa 18 peticiones en 6 segundos. Cada petición genera 40 tokens. ¿Cuántas peticiones por segundo y cuántos tokens por segundo produce? Responde brevemente en español.",
+      "expected": "3 peticiones/s y 120 tokens/s"
+    },
+    {
+      "id": "comprehension",
+      "prompt": "Un experimento tenía 120 solicitudes. Se excluyeron 15 por superar el contexto. De las restantes, 5 fallaron. Indica cuántas solicitudes completaron, y explica por qué no se debe calcular la tasa de error sobre las 120 iniciales.",
+      "expected": "100 completadas; 5 fallos de 105 admitidas; las 15 excluidas no se enviaron"
+    },
+    {
+      "id": "python",
+      "prompt": "Escribe una función Python p95(valores) que use el percentil de rango más próximo (ceil(0.95*n), posición desde 1), no modifique la lista de entrada y lance ValueError si está vacía. Incluye el resultado para [1,2,3,4,5].",
+      "expected": "sorted copy; ceil(0.95*n)-1; empty ValueError; example 5"
+    }
+  ],
+  "synthetic_prompt_seed": 17,
+  "synthetic_token_range": [
+    1000,
+    10000
+  ]
+}
