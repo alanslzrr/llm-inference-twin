@@ -1,6 +1,6 @@
 # Entorno y contratos de integración
 
-**CP-01 · 11 de noviembre de 2026.** Esta base prepara los servicios y el contrato de comunicación. El acceso de operadores de CP-02 está descrito en [diseño y acceso](diseno-y-acceso.md); la generación real, el modelo y sus perfiles se validarán en CP-03.
+**CP-01 · 11 de noviembre de 2026.** Esta base prepara los servicios y el contrato de comunicación. El acceso de operadores de CP-02 está descrito en [diseño y acceso](diseno-y-acceso.md); la instalación nativa y los ensayos de generación de CP-03 están registrados en [piloto de inferencia](piloto-inferencia.md).
 
 ## Versiones y compatibilidad
 
@@ -13,11 +13,11 @@
 | Python / uv | 3.12.5 arm64 / 0.11.13 | Intérprete local; compatible con los requisitos de las dependencias y con las ruedas Metal seleccionadas. |
 | FastAPI / Uvicorn / Pydantic | 0.162.4 / 0.54.0 / 2.14.3 | API HTTP, servidor ASGI y validación de esquemas. Requieren Python >=3.10. |
 | prometheus-client / Prometheus | 0.26.0 / 3.16.0 | Cliente Python y binario oficial darwin-arm64, con SHA-256 fijado. |
-| vLLM core / vLLM-Metal | 0.29.0+cpu / 0.29.0 | Pareja declarada por el tag del plugin; ruedas CPython 3.12 arm64. Instalación y generación pendientes de CP-03. |
+| vLLM core / vLLM-Metal | 0.29.0+cpu / 0.29.0 | Pareja declarada por el tag del plugin; ruedas CPython 3.12 arm64. Metal activo y generación comprobada en CP-03; dependencias en `config/inference.lock`. |
 
 Las dependencias directas tienen versiones exactas; `uv.lock` y `web/pnpm-lock.yaml` fijan las transitivas. `.python-version`, `.nvmrc`, `web/package.json` y `config/runtime-versions.json` registran herramientas y artefactos. `uv sync --locked` y `pnpm install --frozen-lockfile` deben fallar si los manifiestos no coinciden con sus locks.
 
-El motor tendrá un entorno independiente en `.local/venvs/inference`, con conexión local en el puerto 8000. La rueda Metal requiere macOS >=15 y Python 3.12 arm64; el equipo inventariado cumple esos requisitos. El archivo de versiones conserva URLs y SHA-256 publicados de core/plugin. El instalador upstream selecciona versiones dinámicamente y `pip install vllm-metal` no es la vía admitida; en CP-03 se usarán los artefactos fijados y se bloquearán sus dependencias tras resolverlos. Todavía no se ha validado MLX ni descargado un modelo.
+El motor tiene un entorno independiente en `.local/venvs/inference`, con conexión local en el puerto 8000. La rueda Metal requiere macOS >=15 y Python 3.12 arm64; el equipo inventariado cumple esos requisitos. El archivo de versiones conserva URLs y SHA-256 publicados de core/plugin. El instalador upstream selecciona versiones dinámicamente y `pip install vllm-metal` no es la vía admitida; `scripts/setup_inference.py` instala los artefactos fijados y sincroniza `config/inference.lock`. MLX 0.32.1 y la selección efectiva de Metal se comprobaron en ejecución. Transformers está fijado en 5.14.0 porque 5.22.2 hizo fallar el registro del plugin. Los tres snapshots candidatos están descargados y verificados; las medidas y limitaciones están en el piloto.
 
 Fuentes consultadas: [instalación Next.js](https://nextjs.org/docs/app/getting-started/installation), [Better Auth](https://better-auth.com/docs/installation), [metadatos del generador](https://registry.npmjs.org/openapi-typescript/7.13.0), [FastAPI](https://pypi.org/pypi/fastapi/0.162.4/json), [locks de uv](https://docs.astral.sh/uv/concepts/projects/sync/), [Prometheus y checksums](https://prometheus.io/download/), [instalación Metal 0.29.0](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/docs/installation.md), [versión core asociada](https://github.com/vllm-project/vllm-metal/blob/v0.29.0/.github/vllm-release-tag.commit).
 
@@ -103,7 +103,7 @@ Estas rutas definen el contrato de trabajo; **todavía no están implementadas**
 | `storage/operations/`, `storage/scenarios/` | Reservadas para recursos persistidos; implementación posterior. |
 | `runs/{uuid}/manifest.json`, `requests.jsonl`, `windows.jsonl` | Reservadas para manifiesto, eventos y agregados por ensayo. |
 | `storage/activity.jsonl` | Historial futuro de acciones, fases, actor, enlaces y rechazos. |
-| `data/`, `models/` | Trazas, derivados y pesos, pendientes de sus pilotos. |
+| `data/`, `models/` | Trazas y derivados pendientes de CP-04; pesos y manifiestos locales de candidatos verificados en CP-03. |
 
 Los esquemas llevan versión cuando corresponde. Los manifiestos futuros se escribirán atómicamente y los eventos se añadirán sin reescribir el historial; el coordinador reconciliará operaciones interrumpidas antes de admitir nuevas acciones. Solo hay persistencia real de Prometheus y configuración local en CP-01. La corrección de la persistencia de experimentos se prueba en CP-06.
 

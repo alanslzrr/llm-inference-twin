@@ -168,7 +168,7 @@ Daré el proyecto por demostrado cuando pueda entrar con una identidad autorizad
 
 Preparé el backend con FastAPI y Pydantic para validar datos y exportar OpenAPI. Los tipos TypeScript se generan desde ese contrato; las comprobaciones detectan diferencias entre código, esquema y tipos. Las rutas de experimentos y control se incorporarán en sus checkpoints, con autenticación y pruebas de comportamiento.
 
-Fijé las dependencias web con pnpm y las de Python con uv. El motor tendrá un entorno independiente para que sus dependencias no condicionen las de la API. Mantengo la pareja core/Metal 0.29.0 como referencia del piloto, con artefactos identificados; su ejecución sigue pendiente de CP-03.
+Fijé las dependencias web con pnpm y las de Python con uv. El motor tiene un entorno independiente para que sus dependencias no condicionen las de la API. La pareja core/Metal 0.29.0 quedó instalada y verificada en CP-03, con artefactos identificados y dependencias bloqueadas. El arranque exige que Metal sea la plataforma efectiva: la presencia del paquete no basta para descartar una caída a CPU. La incidencia de Transformers y su versión compatible están documentadas en el piloto.
 
 Para la primera base ejecuto web, Python y Prometheus nativamente y ligados a loopback, con un supervisor que arranca y detiene sus propios procesos. Prometheus utiliza un binario oficial con checksum verificado. Esta disposición permite comprobar la integración local sin depender de un daemon de contenedores. Las versiones, rutas y límites de cada fase están en [entorno y contratos](entorno-y-contratos.md).
 
