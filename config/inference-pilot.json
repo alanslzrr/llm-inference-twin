@@ -1,5 +1,5 @@
 {
-  "protocol": "cp03-v3",
+  "protocol": "cp03-v4",
   "purpose": "Exploratory pilot, not five-minute calibration or SLO validation",
   "max_model_len": 2048,
   "max_num_batched_tokens": 512,
@@ -10,7 +10,7 @@
   "memory_fraction": {
     "qwen3-8b": 0.32,
     "qwen35-9b": 0.4,
-    "gpt-oss-20b": 0.8
+    "gpt-oss-20b": 0.72
   },
   "low_load_prompt_tokens": [
     128,
