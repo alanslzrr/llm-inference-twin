@@ -1,0 +1,16 @@
+{
+  "protocol": "cp05-v1",
+  "max_client_in_flight": 32,
+  "request_timeout_seconds": 180,
+  "drain_timeout_seconds": 60,
+  "p95_emission_delay_limit_ms": 20,
+  "max_emission_delay_limit_ms": 100,
+  "minimum_window_samples": 100,
+  "window_seconds": 300,
+  "max_swap_growth_mib": 1536,
+  "minimum_free_memory_percent": 10,
+  "allowed_token_id_min": 1000,
+  "allowed_token_id_max_exclusive": 10000,
+  "max_speed_multiplier": 16,
+  "validation_scope": "Replay fidelity only; predictive calibration and sustained capacity are not validated"
+}
