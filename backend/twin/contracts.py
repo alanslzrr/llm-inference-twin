@@ -21,7 +21,7 @@ class Health(Contract):
 class SystemStatus(Contract):
     api_version: Literal["1"] = "1"
     status: Literal["ok"] = "ok"
-    inference: Literal["not_configured"] = "not_configured"
+    inference: Literal["managed"] = "managed"
 
 
 class OperatorContext(SystemStatus):

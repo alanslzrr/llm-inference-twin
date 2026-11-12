@@ -35,7 +35,7 @@ def test_service_health_does_not_claim_inference_readiness(client):
     assert client.get("/healthz").json() == {"status": "ok"}
     response = client.get("/api/v1/system", headers={"Authorization": f"Bearer {TOKEN}"})
     assert response.status_code == 200
-    assert response.json() == {"api_version": "1", "status": "ok", "inference": "not_configured"}
+    assert response.json() == {"api_version": "1", "status": "ok", "inference": "managed"}
     metrics = client.get("/metrics", headers={"Authorization": f"Bearer {TOKEN}"})
     assert "twin_backend_up 1.0" in metrics.text
     assert "ttft" not in metrics.text

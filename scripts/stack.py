@@ -72,7 +72,7 @@ def smoke(processes, token):
         assert request("http://127.0.0.1:8001" + path)[0] == 401
         assert request("http://127.0.0.1:8001" + path, "invalid")[0] == 401
     status, body = request("http://127.0.0.1:8001/api/v1/system", token)
-    assert status == 200 and json.loads(body)["inference"] == "not_configured"
+    assert status == 200 and json.loads(body)["inference"] == "managed"
     assert request("http://127.0.0.1:3000/api/health") == (200, '{"status":"ok"}')
     assert request("http://127.0.0.1:3000/")[0] == 200
     duplicate = subprocess.run(
