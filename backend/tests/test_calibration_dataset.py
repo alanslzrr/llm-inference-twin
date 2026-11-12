@@ -109,3 +109,10 @@ def test_changed_run_rejected_even_if_json_remains_valid(artifact):
     ledger["trials"]["trial"]["run_sha256"] = sha256(path)
     with pytest.raises(ValueError, match="incompatible"):
         module.collect(campaign, ledger, "c")
+
+
+def test_saved_quality_cannot_bypass_minimum_samples(artifact):
+    campaign, ledger, path, record = artifact
+    campaign["protocol"]["minimum_window_samples"] = 100
+    rows, _ = module.collect(campaign, ledger, "c")
+    assert not any(row["evaluable"] for row in rows)

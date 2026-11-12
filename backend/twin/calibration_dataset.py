@@ -44,6 +44,7 @@ def collect(campaign, ledger, campaign_hash):
         replay = record.get("replay", {})
         events = replay.get("events", [])
         summary = replay.get("summary", {})
+        recomputed = {"valid_replay": False, "windows": []}
         if events:
             disk = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
             if sorted(events, key=lambda x: x["source_row"]) != sorted(
@@ -78,8 +79,12 @@ def collect(campaign, ledger, campaign_hash):
             window = next((w for w in summary.get("windows", []) if w["index"] == index), {})
             cutoff = replay.get("start_ns", 0) + index * width * 10**9
             targets = {key: window.get(key) for key in TARGETS}
+            audited_window = next((w for w in recomputed["windows"] if w["index"] == index), {})
             valid = (
                 record.get("state") == "validated"
+                and bool(summary.get("valid_replay"))
+                and recomputed["valid_replay"]
+                and bool(audited_window.get("evaluable"))
                 and bool(window.get("evaluable"))
                 and all(
                     type(v) in (int, float) and math.isfinite(v) and v >= 0
