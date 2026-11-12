@@ -49,7 +49,7 @@ def drain(client, seconds):
     raise TimeoutError("Server queue did not drain; client completion does not prove drain")
 
 
-def run(args):
+def run(args, *, observe=None, on_request=None, should_stop=None):
     if (
         not math.isfinite(args.speed_multiplier)
         or not 0 < args.speed_multiplier <= PROTOCOL["max_speed_multiplier"]
@@ -91,6 +91,8 @@ def run(args):
         tmp = args.output / "run.json.tmp"
         tmp.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
         tmp.replace(args.output / "run.json")
+        if observe:
+            observe(record)
 
     try:
         implementation = args.output / "implementation"
@@ -157,6 +159,8 @@ def run(args):
                 with httpx.Client() as mc:
                     while not finished.wait(1):
                         try:
+                            if should_stop and should_stop():
+                                abort.set()
                             sample = {"elapsed_s": time.monotonic() - started, **host_memory()}
                             resources.append(sample)
                             if (
@@ -195,6 +199,8 @@ def run(args):
             record["startup_s"] = time.monotonic() - started
             ready.set()
             record["models"] = client.get(BASE + "/v1/models").json()
+            record["state"] = "warming"
+            save()
             record["warmup"] = [completion(client, prompt[:128], 16) for prompt in tokens[:2]]
             if any(r["error"] for r in record["warmup"]):
                 raise RuntimeError("Warmup failed")
@@ -209,6 +215,8 @@ def run(args):
                     nonlocal completed
                     event_file.write(json.dumps(event, ensure_ascii=False) + "\n")
                     event_file.flush()
+                    if on_request:
+                        on_request(event)
                     completed += 1
                     if completed % 10 == 0:
                         print(f"{completed}/{len(records)} client requests resolved", flush=True)
@@ -232,6 +240,7 @@ def run(args):
                     )
                 )
             record["replay"] = result
+            record["state"] = "draining"
             save()
             after = drain(client, PROTOCOL["drain_timeout_seconds"])
             record["server_drained"] = True
@@ -326,7 +335,10 @@ def main():
     parser.add_argument("--speed-multiplier", type=float, default=1)
     parser.add_argument("--accept-exclusions-sha256", required=True)
     args = parser.parse_args()
-    run(args)
+    from twin.experiment_coordinator import LEASE, acquire
+
+    with acquire(LEASE):
+        run(args)
 
 
 if __name__ == "__main__":
