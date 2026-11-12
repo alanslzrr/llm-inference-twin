@@ -198,7 +198,7 @@ test("mobile layout, loading, disconnection and retry", async ({ page }) => {
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/system", async (route) => {
+  await page.route("**/api/observation", async (route) => {
     await gate;
     await route.fulfill({
       status: 503,
@@ -218,7 +218,7 @@ test("mobile layout, loading, disconnection and retry", async ({ page }) => {
     path: path.join(evidence, "disconnected-mobile.png"),
     fullPage: true,
   });
-  await page.unroute("**/api/system");
+  await page.unroute("**/api/observation");
   await page.getByRole("button", { name: "Actualizar" }).click();
   await expect(
     page.getByText("Aplicación conectada", { exact: true }),

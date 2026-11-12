@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useContextLink } from "../lib/observation";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -28,6 +29,7 @@ export function Shell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const contextLink = useContextLink();
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     let active = true;
@@ -83,7 +85,7 @@ export function Shell({
           {navigation.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
-              href={href}
+              href={contextLink(href)}
               className="nav-link"
               aria-current={pathname === href ? "page" : undefined}
             >
