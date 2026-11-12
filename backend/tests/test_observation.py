@@ -151,3 +151,11 @@ def test_windows_preserve_quality_and_requests_bind_filters(tmp_path):
     ):
         with pytest.raises(Conflict):
             query_page(store, "activity", **kwargs)
+
+
+def test_terminal_without_summary_is_not_presented_as_pending(tmp_path):
+    coordinator, id = setup(tmp_path)
+    coordinator.store.finish(id, "interrupted", "worker disappeared")
+    result = window_results(coordinator.store, id)
+    assert not result["ready"] and result["items"] == []
+    assert "terminada sin resumen" in result["reason"]

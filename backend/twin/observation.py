@@ -9,7 +9,7 @@ import httpx
 from prometheus_client.parser import text_string_to_metric_families
 
 from twin.experiment_coordinator import ROOT, acquire
-from twin.experiment_store import Conflict
+from twin.experiment_store import TERMINAL, Conflict
 from twin.traces import sha256
 
 METRICS = {
@@ -62,7 +62,9 @@ def observe(coordinator, client=None):
         data = models.json()["data"]
         result["engine"]["connected"] = True
         verified = (
-            len(data) == 1
+            isinstance(data, list)
+            and len(data) == 1
+            and isinstance(data[0], dict)
             and data[0].get("id") == "twin-pilot"
             and data[0].get("root") == str(ROOT / "models" / selection["candidate"])
             and data[0].get("max_model_len") == selection["configuration"]["max_model_len"]
@@ -156,7 +158,13 @@ def window_results(store, id, from_s=0, to_s=None):
         "valid_replay": bool(summary and summary.get("valid_replay")),
         "reason": None
         if summary
-        else "Esperando cierre y resolución de las peticiones; no se agregan solo las completadas",
+        else (
+            "Ejecución terminada sin resumen de ventanas; "
+            "consulta el motivo y las peticiones conservadas"
+            if run["state"] in TERMINAL
+            else "Esperando cierre y resolución de las peticiones; "
+            "no se agregan solo las completadas"
+        ),
         "items": [
             w
             for w in (summary or {}).get("windows", [])
