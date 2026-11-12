@@ -1,0 +1,245 @@
+{
+  "checkpoint": "CP-07",
+  "date": "2026-11-12",
+  "scope": "Observation integration only; no calibration or capacity claim",
+  "validation": {
+    "python_tests": 124,
+    "browser_tests": 12,
+    "native_scenarios": 2,
+    "persisted_audit_repeated_after_terminal_message_fix": true
+  },
+  "persisted_runs": [
+    {
+      "id": "250568ff-78a1-48b0-8593-706364068071",
+      "state": "failed",
+      "events": 82,
+      "windows": [
+        {
+          "index": 0,
+          "start_offset_s": 0,
+          "end_offset_s": 300,
+          "status": "provisional",
+          "sample_count": 63,
+          "pending": 0,
+          "failures": 3,
+          "missing_first_output": 3,
+          "observed_p95_ttft_ms": 12186.816167,
+          "p95_ttft_ms": null,
+          "first_output_within_800ms_fraction": 0,
+          "completion_count": 60,
+          "completed_requests_per_second": null,
+          "output_tokens_per_second": null,
+          "observed_seconds": 193.868496208,
+          "partial_completion_rate": 0.3094881384731352,
+          "evaluable": false,
+          "reasons": [
+            "invalid_replay",
+            "window_open_or_pending",
+            "insufficient_sample",
+            "missing_first_output",
+            "failed_or_censored_requests"
+          ]
+        }
+      ],
+      "sqlite_and_artifacts_match": true
+    },
+    {
+      "id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+      "state": "completed",
+      "events": 82,
+      "windows": [
+        {
+          "index": 0,
+          "start_offset_s": 0,
+          "end_offset_s": 300,
+          "status": "provisional",
+          "sample_count": 82,
+          "pending": 0,
+          "failures": 0,
+          "missing_first_output": 0,
+          "observed_p95_ttft_ms": 20463.467917,
+          "p95_ttft_ms": null,
+          "first_output_within_800ms_fraction": 0,
+          "completion_count": 82,
+          "completed_requests_per_second": null,
+          "output_tokens_per_second": null,
+          "observed_seconds": 259.438843,
+          "partial_completion_rate": 0.3160667811026277,
+          "evaluable": false,
+          "reasons": [
+            "window_open_or_pending",
+            "insufficient_sample"
+          ]
+        }
+      ],
+      "sqlite_and_artifacts_match": true
+    },
+    {
+      "id": "d7039b9e-e1fd-4e09-a343-a137847cd296",
+      "state": "interrupted",
+      "events": 0,
+      "windows": [],
+      "sqlite_and_artifacts_match": true
+    },
+    {
+      "id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+      "state": "cancelled",
+      "events": 82,
+      "windows": [
+        {
+          "index": 0,
+          "start_offset_s": 0,
+          "end_offset_s": 300,
+          "status": "provisional",
+          "sample_count": 4,
+          "pending": 0,
+          "failures": 0,
+          "missing_first_output": 0,
+          "observed_p95_ttft_ms": 6271.29475,
+          "p95_ttft_ms": null,
+          "first_output_within_800ms_fraction": 0,
+          "completion_count": 4,
+          "completed_requests_per_second": null,
+          "output_tokens_per_second": null,
+          "observed_seconds": 22.202818375,
+          "partial_completion_rate": 0.18015730852007206,
+          "evaluable": false,
+          "reasons": [
+            "invalid_replay",
+            "window_open_or_pending",
+            "insufficient_sample"
+          ]
+        }
+      ],
+      "sqlite_and_artifacts_match": true
+    },
+    {
+      "id": "28918eed-f056-452b-8baa-acc1ec22eb29",
+      "state": "cancelled",
+      "events": 82,
+      "windows": [
+        {
+          "index": 0,
+          "start_offset_s": 0,
+          "end_offset_s": 300,
+          "status": "provisional",
+          "sample_count": 1,
+          "pending": 0,
+          "failures": 0,
+          "missing_first_output": 0,
+          "observed_p95_ttft_ms": 3313.468083,
+          "p95_ttft_ms": null,
+          "first_output_within_800ms_fraction": 0,
+          "completion_count": 1,
+          "completed_requests_per_second": null,
+          "output_tokens_per_second": null,
+          "observed_seconds": 3.465089458,
+          "partial_completion_rate": 0.2885928378245062,
+          "evaluable": false,
+          "reasons": [
+            "invalid_replay",
+            "window_open_or_pending",
+            "insufficient_sample"
+          ]
+        }
+      ],
+      "sqlite_and_artifacts_match": true
+    }
+  ],
+  "live_trial": {
+    "experiment_id": "28918eed-f056-452b-8baa-acc1ec22eb29",
+    "final_state": "cancelled",
+    "summary": {
+      "requests": 82,
+      "emitted": 1,
+      "completed": 1,
+      "states": {
+        "completed": 1,
+        "not_sent": 81
+      },
+      "p95_emission_delay_ms": 1.948833,
+      "max_emission_delay_ms": 1.948833,
+      "observed_p95_ttft_ms": 3313.468083,
+      "valid_replay": false,
+      "invalid_reasons": [
+        "requests_not_emitted",
+        "unsuccessful_requests",
+        "resource_or_operator_abort",
+        "engine_verification_failed"
+      ],
+      "elapsed_seconds": 3.465089458,
+      "windows": [
+        {
+          "index": 0,
+          "start_offset_s": 0,
+          "end_offset_s": 300,
+          "status": "provisional",
+          "sample_count": 1,
+          "pending": 0,
+          "failures": 0,
+          "missing_first_output": 0,
+          "observed_p95_ttft_ms": 3313.468083,
+          "p95_ttft_ms": null,
+          "first_output_within_800ms_fraction": 0,
+          "completion_count": 1,
+          "completed_requests_per_second": null,
+          "output_tokens_per_second": null,
+          "observed_seconds": 3.465089458,
+          "partial_completion_rate": 0.2885928378245062,
+          "evaluable": false,
+          "reasons": [
+            "invalid_replay",
+            "window_open_or_pending",
+            "insufficient_sample"
+          ]
+        }
+      ]
+    },
+    "port_released": true,
+    "application_after": {
+      "web": 200,
+      "python": 200,
+      "prometheus": 200
+    }
+  },
+  "live_observation": {
+    "observed_at": "2026-11-12T08:48:31.007998Z",
+    "engine": {
+      "connected": true,
+      "model_verified": true,
+      "effective_profile": "serial",
+      "profile_source": "owned worker launch manifest + live model identity"
+    },
+    "signals": {
+      "running": {
+        "value": 0,
+        "unit": "requests",
+        "source": "vllm:num_requests_running",
+        "observed_at": "2026-11-12T08:48:31.007998Z",
+        "quality": "valid",
+        "reason": null
+      },
+      "waiting": {
+        "value": 0,
+        "unit": "requests",
+        "source": "vllm:num_requests_waiting",
+        "observed_at": "2026-11-12T08:48:31.007998Z",
+        "quality": "valid",
+        "reason": null
+      },
+      "kv_cache": {
+        "value": 0,
+        "unit": "ratio",
+        "source": "vllm:kv_cache_usage_perc",
+        "observed_at": "2026-11-12T08:48:31.007998Z",
+        "quality": "valid",
+        "reason": null
+      }
+    }
+  },
+  "limitations": [
+    "Five-minute window sufficiency and sustained capacity are not validated",
+    "Stopped trial retains non-emitted requests and fails full-load counter checks",
+    "Effective profile uses launch evidence with lease and live model identity, not independent scheduler introspection"
+  ]
+}

@@ -224,3 +224,14 @@ Separé la vida del experimento de la petición HTTP y del proceso de la API. SQ
 La parada deja de admitir y comprueba drenaje y liberación. Reiniciar la API permite seguir al mismo trabajador. Si desaparece, la aplicación conserva el resultado parcial y no reejecuta automáticamente; bloquea nuevas admisiones mientras el puerto siga ocupado. Elegí esta recuperación conservadora para evitar confundir la pérdida de conexión con un motor libre o detener un proceso cuyo PID haya cambiado de dueño.
 
 La primera integración web prepara una revisión del segmento de calibración ya validado, ligada al hash de sus exclusiones. No expone aún intervalos arbitrarios ni los conjuntos reservados. Los detalles y las pruebas de ejecución, parada y recuperación se registran en [coordinación de experimentos](coordinacion-experimentos.md).
+
+
+## KD-19. Separar observación actual y evidencia histórica
+
+**Implementación de CP-07.**
+
+La disponibilidad del motor y sus señales se consultan directamente con identidad verificada, origen, instante y caducidad. La configuración seleccionada no basta para afirmar un perfil efectivo: exijo reserva activa, fase compatible, manifiesto de arranque coincidente e identidad del modelo. Las versiones proceden del entorno validado; el panel explicita esa procedencia. Una señal ausente o una conexión perdida nunca produce un cero sintético.
+
+Los resultados históricos conservan las ventanas originales y sus motivos de no evaluabilidad. Filtrar un intervalo selecciona ventanas solapadas sin recalcularlas; las peticiones se filtran por envío real, o por su instante planificado si no se enviaron. El P95 observado puede mostrarse en una ventana provisional, separado del P95 cerrado y de su suficiencia para calibrar. Los enlaces mantienen ejecución e intervalo para reconstruir el resultado desde Resumen hasta una petición o acción.
+
+Las pruebas y límites se documentan en [observación y resultados](observacion-y-resultados.md). La próxima campaña debe reunir ventanas suficientes antes de habilitar estimaciones del gemelo.
