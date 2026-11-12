@@ -20,6 +20,7 @@ Object.assign(process.env, {
   BETTER_AUTH_URL: "http://127.0.0.1:3100",
   BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
   TWIN_AUTH_DATABASE: path.join(run, "auth.sqlite"),
+  TWIN_EXPERIMENT_STORAGE: path.join(run, "experiments"),
   TWIN_BACKEND_URL: "http://127.0.0.1:8101",
   TWIN_INTERNAL_TOKEN: randomBytes(32).toString("hex"),
   NEXT_TELEMETRY_DISABLED: "1",

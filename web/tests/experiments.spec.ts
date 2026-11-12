@@ -1,0 +1,103 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { readFileSync, mkdirSync } from "node:fs";
+import path from "node:path";
+const evidence = path.resolve("../.local/evidence/cp06");
+function fixture() {
+  return JSON.parse(
+    readFileSync(
+      path.resolve("../.local/evidence/cp02/test-fixture.json"),
+      "utf8",
+    ),
+  ) as { password: string; users: Record<string, string> };
+}
+async function login(
+  page: import("@playwright/test").Page,
+  email = "operador@test.local",
+) {
+  expect(
+    (
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email, password: fixture().password },
+        headers: { Origin: "http://127.0.0.1:3100" },
+      })
+    ).ok(),
+  ).toBeTruthy();
+}
+test("experiment mutations require a permitted session and same origin", async ({
+  page,
+}) => {
+  expect(
+    (await page.request.post("/api/loads/preview", { data: {} })).status(),
+  ).toBe(401);
+  await login(page, "visitante@test.local");
+  expect((await page.request.get("/api/experiments")).status()).toBe(403);
+  await page.request.post("/api/auth/sign-out", {
+    headers: { Origin: "http://127.0.0.1:3100" },
+  });
+  await login(page);
+  expect(
+    (
+      await page.request.post("/api/loads/preview", {
+        data: {},
+        headers: { Origin: "https://foreign.invalid" },
+      })
+    ).status(),
+  ).toBe(403);
+  const rejected = await page.request.post("/api/experiments", {
+    headers: {
+      Origin: "http://127.0.0.1:3100",
+      "Idempotency-Key": crypto.randomUUID(),
+      "X-Actor-ID": "spoofed",
+    },
+    data: {
+      preview_id: crypto.randomUUID(),
+      accepted_exclusions_sha256: "a".repeat(64),
+    },
+  });
+  expect(rejected.status()).toBe(404);
+  const events = await (await page.request.get("/api/activity")).json();
+  expect(events.items[0].actor).toBe(fixture().users["operador@test.local"]);
+  expect(JSON.stringify(events)).not.toContain("spoofed");
+});
+test("review exclusions, keyboard and mobile layout without launching a model", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/experimentos");
+  await expect(
+    page.getByRole("heading", { name: "Experimentos", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Iniciar experimento" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Revisar carga" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("82 de 132 peticiones compatibles."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Iniciar experimento" }),
+  ).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await expect(
+    page.getByRole("button", { name: "Iniciar experimento" }),
+  ).toBeEnabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  mkdirSync(evidence, { recursive: true });
+  await page.screenshot({
+    path: path.join(evidence, "experiments-desktop.png"),
+    fullPage: true,
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({
+    path: path.join(evidence, "experiments-mobile.png"),
+    fullPage: true,
+  });
+});
