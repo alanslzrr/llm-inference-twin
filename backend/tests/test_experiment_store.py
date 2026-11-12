@@ -80,3 +80,12 @@ def test_preview_actor_cannot_be_spoofed(tmp_path):
     store = Store(tmp_path / "test.sqlite")
     with pytest.raises(Conflict, match="sesión"):
         accept(store, submission(store, "another"))
+
+
+def test_reconciliation_preserves_partial_summary(tmp_path):
+    store = Store(tmp_path / "test.sqlite")
+    run = accept(store, submission(store))
+    partial = {"valid_replay": False, "completed": 3}
+    store.finish(run, "awaiting_reconciliation", "engine occupied", partial)
+    store.finish(run, "interrupted", "engine free")
+    assert store.get(run)["result"] == partial

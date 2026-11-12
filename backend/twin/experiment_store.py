@@ -222,7 +222,8 @@ class Store:
             if row["state"] == state:
                 return
             db.execute(
-                "UPDATE experiments SET state=?,phase=?,reason=?,result=?,updated_at=? WHERE id=?",
+                "UPDATE experiments SET state=?,phase=?,reason=?,result=COALESCE(?,result),"
+                "updated_at=? WHERE id=?",
                 (state, state, reason, json.dumps(result) if result else None, now(), id),
             )
             self.log(db, row["actor"], id, state, reason)
