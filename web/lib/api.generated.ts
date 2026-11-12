@@ -460,10 +460,10 @@ export interface components {
             api_version: "1";
             /**
              * Inference
-             * @default not_configured
+             * @default managed
              * @constant
              */
-            inference: "not_configured";
+            inference: "managed";
             /**
              * Status
              * @default ok
@@ -684,10 +684,10 @@ export interface components {
             api_version: "1";
             /**
              * Inference
-             * @default not_configured
+             * @default managed
              * @constant
              */
-            inference: "not_configured";
+            inference: "managed";
             /**
              * Status
              * @default ok

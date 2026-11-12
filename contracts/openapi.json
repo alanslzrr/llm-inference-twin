@@ -516,8 +516,8 @@
             "type": "string"
           },
           "inference": {
-            "const": "not_configured",
-            "default": "not_configured",
+            "const": "managed",
+            "default": "managed",
             "title": "Inference",
             "type": "string"
           },
@@ -1063,8 +1063,8 @@
             "type": "string"
           },
           "inference": {
-            "const": "not_configured",
-            "default": "not_configured",
+            "const": "managed",
+            "default": "managed",
             "title": "Inference",
             "type": "string"
           },
