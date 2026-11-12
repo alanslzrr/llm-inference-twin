@@ -21,7 +21,9 @@ _, domain = models_json_schema(
     ref_template="#/components/schemas/{model}",
 )
 for name, definition in domain["$defs"].items():
-    definition["x-implementation"] = "planned-domain-contract"
+    definition["x-implementation"] = (
+        "implemented" if name in {"Operation", "OperationState"} else "planned-domain-contract"
+    )
     schema["components"]["schemas"][name] = definition
 payload = json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 path = ROOT / "contracts/openapi.json"

@@ -84,7 +84,7 @@ class OperationState(StrEnum):
 class Operation(Contract):
     schema_version: Literal["1"] = "1"
     id: UUID
-    kind: Literal["experiment", "profile_change"]
+    kind: Literal["experiment", "experiment_stop", "profile_change"]
     actor_id: str = Field(min_length=1, max_length=200)
     idempotency_key: UUID
     state: OperationState
