@@ -1,6 +1,7 @@
 import os
 import secrets
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
@@ -12,18 +13,28 @@ from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Gauge, gen
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from twin.contracts import ApiError, Health, OperatorContext, SystemStatus
+from twin.experiment_api import router
+from twin.experiment_coordinator import ROOT, Coordinator
+from twin.experiment_store import Conflict
 
 bearer = HTTPBearer(auto_error=False)
 
 
-def create_app(token: str | None = None) -> FastAPI:
+def create_app(token: str | None = None, coordinator=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configured = token if token is not None else os.environ.get("TWIN_INTERNAL_TOKEN", "")
         if len(configured) < 32 or not configured.isascii():
             raise RuntimeError("TWIN_INTERNAL_TOKEN must contain at least 32 ASCII characters")
         app.state.token = configured
-        yield
+        app.state.experiments = coordinator or Coordinator(
+            Path(os.environ.get("TWIN_EXPERIMENT_STORAGE", str(ROOT / "storage/experiments")))
+        )
+        app.state.experiments.start()
+        try:
+            yield
+        finally:
+            app.state.experiments.close()
 
     app = FastAPI(
         title="Inference Twin internal API",
@@ -58,8 +69,23 @@ def create_app(token: str | None = None) -> FastAPI:
             body.model_dump(mode="json"), status_code=exc.status_code, headers=exc.headers
         )
 
+    @app.exception_handler(Conflict)
+    async def experiment_error(request: Request, exc: Conflict):
+        actor = getattr(request.state, "actor_id", None)
+        if actor:
+            request.app.state.experiments.store.reject(actor, exc.code)
+        return JSONResponse(
+            ApiError(
+                code=exc.code, message=exc.message, request_id=request.state.request_id
+            ).model_dump(mode="json"),
+            status_code=exc.status,
+        )
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
+        actor = getattr(request.state, "actor_id", None)
+        if actor:
+            request.app.state.experiments.store.reject(actor, "invalid_request")
         # Do not reflect request bodies or credentials in errors.
         body = ApiError(
             code="invalid_request",
@@ -109,6 +135,7 @@ def create_app(token: str | None = None) -> FastAPI:
     def metrics():
         return Response(generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
 
+    app.include_router(router(authorize))
     return app
 
 
