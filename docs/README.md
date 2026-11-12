@@ -13,3 +13,5 @@
 11. [Coordinación de experimentos](coordinacion-experimentos.md): persistencia, idempotencia, autorización web, parada y recuperación de CP-06.
 
 12. [Observación y resultados](observacion-y-resultados.md): estado actual, ventanas históricas, filtros, navegación contextual y evidencia de CP-07.
+
+13. [Campaña y calibración](campana-y-calibracion.md): protocolo de CP-08, tabla empírica, evaluación causal/oráculo, admisión validada y trabajo experimental pendiente.
