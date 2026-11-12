@@ -1,0 +1,133 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import type { components } from "./api.generated";
+export type Experiment = components["schemas"]["Experiment"];
+export type Page<T> = { items: T[]; next_cursor: string | null };
+export type Observation = Omit<
+  components["schemas"]["Observation"],
+  "selection"
+> & {
+  selection: {
+    candidate: string;
+    repo: string;
+    revision: string;
+    runtime: { python: string; packages: Record<string, string> };
+    configuration: { max_model_len: number; max_num_batched_tokens: number };
+    profiles: Record<
+      string,
+      { max_num_seqs: number; calibrated: boolean; status: string }
+    >;
+  };
+};
+export type WindowResult = {
+  index: number;
+  start_offset_s: number;
+  end_offset_s: number;
+  status: string;
+  observed_p95_ttft_ms: number | null;
+  p95_ttft_ms: number | null;
+  completed_requests_per_second: number | null;
+  output_tokens_per_second: number | null;
+  partial_completion_rate: number | null;
+  observed_seconds: number;
+  sample_count: number;
+  completion_count: number;
+  failures: number;
+  pending: number;
+  missing_first_output: number;
+  evaluable: boolean;
+  reasons: string[];
+};
+export type Windows = {
+  ready: boolean;
+  valid_replay: boolean;
+  observed_at: string;
+  reason: string | null;
+  items: WindowResult[];
+};
+export type RequestEvent = {
+  source_row: number;
+  state: string;
+  ttft_ms: number | null;
+  emission_delay_ms: number | null;
+  [key: string]: unknown;
+};
+export async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { cache: "no-store", signal });
+  if (response.status === 401)
+    window.location.replace("/acceso?reason=session");
+  if (response.status === 403) window.location.replace("/sin-permiso");
+  const body = await response.json();
+  if (!response.ok)
+    throw new Error(body.message ?? "Sin conexión con el servicio de control");
+  return body;
+}
+export function useRead<T>(url: string | null, interval = 5000) {
+  const [snapshot, setSnapshot] = useState<{
+    url: string;
+    data: T;
+    received: number;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    setError(null);
+    if (!url) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const data = await read<T>(
+          url!,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        );
+        if (!controller.signal.aborted) {
+          setSnapshot({ url: url!, data, received: Date.now() });
+          setError(null);
+        }
+      } catch (e) {
+        if (!controller.signal.aborted)
+          setError(e instanceof Error ? e.message : "Sin conexión");
+      }
+      if (!controller.signal.aborted && interval)
+        timer = setTimeout(poll, interval);
+    }
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [url, interval, revision]);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const current = snapshot?.url === url ? snapshot : null;
+  return {
+    data: current?.data ?? null,
+    error,
+    age: current
+      ? Math.max(0, Math.floor((now - current.received) / 1000))
+      : null,
+    refresh: () => setRevision((x) => x + 1),
+  };
+}
+export function useContextLink() {
+  const search = useSearchParams();
+  return (path: string, id?: string) => {
+    const query = new URLSearchParams();
+    for (const key of ["id", "from_s", "to_s"]) {
+      const value = key === "id" && id ? id : search.get(key);
+      if (value) query.set(key, value);
+    }
+    return path + (query.size ? `?${query}` : "");
+  };
+}
+export const number = (value: unknown, digits = 3) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? value.toLocaleString("es", { maximumFractionDigits: digits })
+    : "—";
+export const date = (value: string) =>
+  new Date(value).toLocaleString("es", { timeZoneName: "short" });
