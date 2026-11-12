@@ -5,7 +5,6 @@ import asyncio
 import json
 import math
 import signal
-import socket
 import subprocess
 import sys
 import threading
@@ -21,6 +20,7 @@ from prometheus_client.parser import text_string_to_metric_families
 from stack import stop
 
 sys.path.insert(0, str(ROOT / "backend"))
+from twin.experiment_coordinator import port_free  # noqa: E402
 from twin.replay import load_prepared, prompts_for, replay  # noqa: E402
 from twin.traces import sha256  # noqa: E402
 
@@ -109,8 +109,8 @@ def run(args, *, observe=None, on_request=None, should_stop=None):
             record["implementation_sha256"][name] = sha256(path)
             (implementation / name.replace("/", "__")).write_bytes(path.read_bytes())
         record["python_version"] = sys.version
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 8000))
+        if not port_free():
+            raise RuntimeError("Inference port is occupied; no process was stopped")
         # Validate token IDs against the actual pinned tokenizer before making prompts.
         pool_program = (
             "import json,sys; from transformers import AutoTokenizer; "
@@ -299,10 +299,9 @@ def run(args, *, observe=None, on_request=None, should_stop=None):
             thread.join(timeout=5)
         if process is not None:
             stop(process)
-            with socket.socket() as sock:
-                record["port_released"] = sock.connect_ex(("127.0.0.1", 8000)) != 0
-            if not record["port_released"]:
-                record["state"] = "failed"
+        record["port_released"] = port_free()
+        if not record["port_released"]:
+            record["state"] = "failed"
         record["resource_guard"] = monitor_errors
         if monitor_errors and record["state"] == "validated":
             record["state"] = "invalid"
