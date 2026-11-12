@@ -30,6 +30,9 @@ type Pending = {
 };
 const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
 const labels: Record<string, string> = {
+  stop_requested: "Parada solicitada",
+  rejected: "Solicitud rechazada",
+  load_prepared: "Carga revisada",
   accepted: "Aceptado",
   running: "En ejecución",
   stopping: "Deteniendo envíos",
