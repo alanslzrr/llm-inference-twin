@@ -75,6 +75,135 @@
         "type": "object",
         "x-implementation": "planned-domain-contract"
       },
+      "CalibrationStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "calibrated": {
+            "title": "Calibrated",
+            "type": "boolean"
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign"
+          },
+          "candidate_evaluations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Candidate Evaluations",
+            "type": "array"
+          },
+          "candidate_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Version"
+          },
+          "error_limits": {
+            "additionalProperties": true,
+            "title": "Error Limits",
+            "type": "object"
+          },
+          "minimum_coverage": {
+            "title": "Minimum Coverage",
+            "type": "number"
+          },
+          "planned_trials": {
+            "title": "Planned Trials",
+            "type": "integer"
+          },
+          "profiles": {
+            "additionalProperties": true,
+            "title": "Profiles",
+            "type": "object"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "recorded_trials": {
+            "title": "Recorded Trials",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "test_reserved": {
+            "title": "Test Reserved",
+            "type": "boolean"
+          },
+          "trial_outcomes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Trial Outcomes",
+            "type": "array"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "window_counts": {
+            "additionalProperties": true,
+            "title": "Window Counts",
+            "type": "object"
+          }
+        },
+        "required": [
+          "status",
+          "calibrated",
+          "quality",
+          "reason",
+          "updated_at",
+          "campaign",
+          "candidate_version",
+          "planned_trials",
+          "recorded_trials",
+          "profiles",
+          "window_counts",
+          "error_limits",
+          "minimum_coverage",
+          "candidate_evaluations",
+          "trial_outcomes",
+          "test_reserved"
+        ],
+        "title": "CalibrationStatus",
+        "type": "object"
+      },
       "EngineObservation": {
         "additionalProperties": false,
         "properties": {
@@ -1377,6 +1506,91 @@
           }
         ],
         "summary": "Activity"
+      }
+    },
+    "/api/v1/calibration": {
+      "get": {
+        "operationId": "calibration_api_v1_calibration_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-actor-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,200}$",
+              "title": "X-Actor-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalibrationStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Calibration"
       }
     },
     "/api/v1/experiments": {

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calibration */
+        get: operations["calibration_api_v1_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments": {
         parameters: {
             query?: never;
@@ -259,6 +276,51 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+        };
+        /** CalibrationStatus */
+        CalibrationStatus: {
+            /** Calibrated */
+            calibrated: boolean;
+            /** Campaign */
+            campaign: string | null;
+            /** Candidate Evaluations */
+            candidate_evaluations: {
+                [key: string]: unknown;
+            }[];
+            /** Candidate Version */
+            candidate_version: string | null;
+            /** Error Limits */
+            error_limits: {
+                [key: string]: unknown;
+            };
+            /** Minimum Coverage */
+            minimum_coverage: number;
+            /** Planned Trials */
+            planned_trials: number;
+            /** Profiles */
+            profiles: {
+                [key: string]: unknown;
+            };
+            /** Quality */
+            quality: string;
+            /** Reason */
+            reason: string | null;
+            /** Recorded Trials */
+            recorded_trials: number;
+            /** Status */
+            status: string;
+            /** Test Reserved */
+            test_reserved: boolean;
+            /** Trial Outcomes */
+            trial_outcomes: {
+                [key: string]: unknown;
+            }[];
+            /** Updated At */
+            updated_at: string | null;
+            /** Window Counts */
+            window_counts: {
+                [key: string]: unknown;
+            };
         };
         /** EngineObservation */
         EngineObservation: {
@@ -771,6 +833,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_Activity_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    calibration_api_v1_calibration_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-actor-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalibrationStatus"];
                 };
             };
             /** @description Unauthorized */
