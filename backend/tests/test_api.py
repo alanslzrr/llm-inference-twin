@@ -6,7 +6,8 @@ TOKEN = "test-only-token-" * 4
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("TWIN_EXPERIMENT_STORAGE", str(tmp_path))
     with TestClient(create_app(TOKEN)) as client:
         yield client
 
@@ -40,8 +41,8 @@ def test_service_health_does_not_claim_inference_readiness(client):
     assert "ttft" not in metrics.text
 
 
-def test_unimplemented_operations_are_not_exposed(client):
-    response = client.post("/api/v1/experiments", json={"actor_id": "spoofed"})
+def test_unimplemented_control_is_not_exposed(client):
+    response = client.post("/api/v1/profile-changes", json={"actor_id": "spoofed"})
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
     assert client.get("/openapi.json").status_code == 404
