@@ -213,3 +213,14 @@ Implementé el envío abierto con reloj monotónico y prompts de IDs reproducibl
 Separé el TTFT de las cohortes de envío del rendimiento por ventana de finalización, ambos con intervalos de 300 segundos. Un timeout, una respuesta incompleta o una petición sin primera salida permanecen visibles. Las ventanas parciales o con menos de 100 envíos no sirven para evaluar el gemelo. Además, el ejecutor exige concordancia de tokens y solicitudes con los contadores del motor, drenaje real y respeto a los límites de memoria. El TTFT servidor se conserva aparte del cliente.
 
 La carga inicial permitió verificar fidelidad y provocar un límite de admisión, pero sus 82 peticiones no ofrecen ventanas suficientes para calibración. El P95 de TTFT observado supera 800 ms. Mantengo ese incumplimiento y la necesidad de una campaña mayor, sin convertir la validez del reproductor en una afirmación sobre precisión del gemelo o capacidad sostenida. El protocolo, los resultados y sus límites están en [replay y medición](replay-y-medicion.md).
+
+
+## KD-18. Coordinador persistente y trabajador independiente
+
+**Implementación de CP-06.**
+
+Separé la vida del experimento de la petición HTTP y del proceso de la API. SQLite conserva revisión de carga, clave idempotente, actor, fases, eventos y resultado; un proceso independiente ejecuta el replay y mantiene la reserva del motor. Repetir una clave consulta primero la operación persistida. La exclusión transaccional y el bloqueo heredado evitan que dos solicitudes o un reinicio lancen dos ensayos.
+
+La parada deja de admitir y comprueba drenaje y liberación. Reiniciar la API permite seguir al mismo trabajador. Si desaparece, la aplicación conserva el resultado parcial y no reejecuta automáticamente; bloquea nuevas admisiones mientras el puerto siga ocupado. Elegí esta recuperación conservadora para evitar confundir la pérdida de conexión con un motor libre o detener un proceso cuyo PID haya cambiado de dueño.
+
+La primera integración web prepara una revisión del segmento de calibración ya validado, ligada al hash de sus exclusiones. No expone aún intervalos arbitrarios ni los conjuntos reservados. Los detalles y las pruebas de ejecución, parada y recuperación se registran en [coordinación de experimentos](coordinacion-experimentos.md).

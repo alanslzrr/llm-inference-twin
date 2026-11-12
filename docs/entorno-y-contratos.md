@@ -62,28 +62,28 @@ El navegador accederá a Next.js. Las llamadas de producto a Python requerirán 
 
 OpenAPI se exporta desde código; no se publica un endpoint de documentación en el backend. La base inicial de CP-01 solo tenía preparación y salud. CP-02 incorpora las páginas protegidas, `/api/session` y `/api/system`, descritas en [diseño y acceso](diseno-y-acceso.md).
 
-### Rutas reservadas para fases posteriores
+### Rutas de dominio por fase
 
-Estas rutas definen el contrato de trabajo; **todavía no están implementadas**. Su incorporación deberá actualizar OpenAPI y las pruebas.
+CP-06 implementa preparación revisada, experimentos, operaciones y actividad por ID. El [contrato de coordinación](coordinacion-experimentos.md) concreta entradas, estados y persistencia; OpenAPI contiene las rutas disponibles. Escenarios, cambios de perfil y el endpoint dedicado de ventanas siguen pendientes.
 
 | Método y ruta interna | Entrada / respuesta | Checkpoint |
 |---|---|---|
-| `POST /api/v1/loads/preview` | `LoadSpec` → duración, conteos, exclusiones y límites | CP-04/06 |
-| `POST /api/v1/experiments` | `LoadSpec`, actor y clave → 202 + `Operation` | CP-06 |
-| `GET /api/v1/experiments` | `limit`, `cursor`, filtros → `items`, `next_cursor` | CP-06 |
-| `GET /api/v1/experiments/{id}` | UUID → manifiesto, estado y progreso | CP-06 |
-| `POST /api/v1/experiments/{id}/stop` | actor y clave → operación de parada | CP-06 |
-| `GET /api/v1/experiments/{id}/requests` | cursor/filtros → página de `RequestEvent` | CP-07 |
+| `POST /api/v1/loads/preview` | nombre de segmento admitido → ID de revisión, manifiesto/hash | CP-06 implementado |
+| `POST /api/v1/experiments` | ID de revisión, perfil, ritmo, hash de exclusiones; actor/clave → 202 + `Operation` | CP-06 implementado |
+| `GET /api/v1/experiments` | `limit`, `cursor` → `items`, `next_cursor` | CP-06 implementado |
+| `GET /api/v1/experiments/{id}` | UUID → manifiesto, estado y progreso | CP-06 implementado |
+| `POST /api/v1/experiments/{id}/stop` | actor y clave → operación de parada | CP-06 implementado |
+| `GET /api/v1/experiments/{id}/requests` | cursor → eventos fieles de CP-05; adaptación de vistas pendiente | CP-06 implementado |
 | `GET /api/v1/experiments/{id}/windows` | intervalo → `WindowResult` | CP-07 |
 | `POST /api/v1/scenarios` | carga, estado inicial, horizonte, perfiles → estimación y evaluabilidad | CP-09 |
 | `POST /api/v1/profile-changes` | perfil, escenario opcional, actor y clave → 202 + `Operation` | CP-10 |
-| `GET /api/v1/operations/{id}` | UUID → `Operation` | CP-06/10 |
-| `GET /api/v1/activity` | fecha/ejecución/resultado y cursor → página de eventos | CP-07/10 |
+| `GET /api/v1/operations/{id}` | UUID → `Operation` | CP-06 implementado; control en CP-10 |
+| `GET /api/v1/activity` | ejecución opcional y cursor → página de eventos | CP-06 implementado; filtros/vista global en CP-07 |
 
 ### Reglas comunes
 
 - IDs de recursos y claves de operación: UUID. `Idempotency-Key` obligatorio para mutaciones largas. Un 202 confirma aceptación persistida; el estado se consulta por ID.
-- Idempotencia prevista: índice por actor, tipo de operación y clave, conservado en disco. La misma clave y parámetros normalizados devuelve el mismo recurso; parámetros distintos con la misma clave producen 409 `idempotency_conflict`. Consultar la clave antes de rechazar por ocupación. Una repetición intencionada del ensayo usa otra clave. La persistencia y exclusión concurrente se implementan en CP-06.
+- Idempotencia prevista: índice por actor, tipo de operación y clave, conservado en disco. La misma clave y parámetros normalizados devuelve el mismo recurso; parámetros distintos con la misma clave producen 409 `idempotency_conflict`. Consultar la clave antes de rechazar por ocupación. Una repetición intencionada del ensayo usa otra clave. La persistencia y exclusión concurrente están implementadas en CP-06.
 - Paginación: `limit=50`, rango 1–200; cursor opaco de hasta 512 caracteres; orden estable por fecha e ID. `next_cursor=null` indica fin. Rechazar cursor incompatible con los filtros; no devolver todo el historial al navegador.
 - Errores JSON: `code`, `message`, `request_id`; correlación mediante `X-Request-ID`. 401 para secreto ausente/incorrecto, 403 para operador sin permiso (CP-02), 404 para recurso/ruta inexistente, 409 para conflicto, 422 para parámetros inválidos, 503 para servicio no disponible. Nunca reflejar secretos o el cuerpo de entrada en mensajes de validación.
 - Tiempos de correlación: RFC 3339 con zona, normalizados a UTC al persistir. Duraciones desde reloj monotónico, en milisegundos; horizontes/ventanas en segundos. Tasas de solicitudes/s y tokens/s separadas. No derivar TTFT restando relojes de procesos distintos.
@@ -100,11 +100,12 @@ Estas rutas definen el contrato de trabajo; **todavía no están implementadas**
 | `.local/tools/`, `.local/downloads/` | Prometheus y archivo de distribución verificado. |
 | `storage/prometheus/` | TSDB real; retención 7 días o 1 GB, lo que se alcance antes. |
 | `storage/auth.sqlite` | Usuarios, cuentas, sesiones, límites de frecuencia y operadores autorizados desde CP-02. |
-| `storage/operations/`, `storage/scenarios/` | Reservadas para recursos persistidos; implementación posterior. |
-| `runs/{uuid}/manifest.json`, `requests.jsonl`, `windows.jsonl` | Reservadas para manifiesto, eventos y agregados por ensayo. |
-| `storage/activity.jsonl` | Historial futuro de acciones, fases, actor, enlaces y rechazos. |
-| `data/`, `models/` | Trazas y derivados pendientes de CP-04; pesos y manifiestos locales de candidatos verificados en CP-03. |
+| `storage/experiments/experiments.sqlite` | Operaciones, experimentos, revisiones de carga, eventos y actividad desde CP-06. |
+| `storage/scenarios/` | Reservado para escenarios futuros. |
+| `storage/experiments/runs/{uuid}/` | Manifiesto y agregados en `run.json`, peticiones en `events.jsonl`, recursos/métricas/snapshots desde CP-06. |
+| Tabla `activity` en SQLite | Historial transaccional de acciones, fases, actor y rechazos; sustituye el archivo JSONL propuesto. |
+| `data/`, `models/` | Trazas y derivados preparados en CP-04; pesos y manifiestos locales de candidatos verificados en CP-03. |
 
-Los esquemas llevan versión cuando corresponde. Los manifiestos futuros se escribirán atómicamente y los eventos se añadirán sin reescribir el historial; el coordinador reconciliará operaciones interrumpidas antes de admitir nuevas acciones. Solo hay persistencia real de Prometheus y configuración local en CP-01. La corrección de la persistencia de experimentos se prueba en CP-06.
+Los esquemas llevan versión cuando corresponde. Los manifiestos futuros se escribirán atómicamente y los eventos se añadirán sin reescribir el historial; el coordinador reconciliará operaciones interrumpidas antes de admitir nuevas acciones. CP-01 incorporó Prometheus y configuración; CP-02 añadió autenticación y CP-06 incorpora el almacén transaccional de experimentos. Sus pruebas están descritas en el contrato de coordinación.
 
 Las decisiones, dependencias y contratos se versionan. El Walkthrough y las evidencias locales conservan comandos, resultados y estado del commit; no forman parte de Git.
