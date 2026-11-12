@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/experiments/{id}/requests/{source_row}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event */
+        get: operations["event_api_v1_experiments__id__requests__source_row__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments/{id}/stop": {
         parameters: {
             query?: never;
@@ -90,6 +107,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/experiments/{id}/windows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Windows */
+        get: operations["windows_api_v1_experiments__id__windows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/loads/preview": {
         parameters: {
             query?: never;
@@ -101,6 +135,23 @@ export interface paths {
         put?: never;
         /** Prepare */
         post: operations["prepare_api_v1_loads_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/observation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observation */
+        get: operations["observation_api_v1_observation_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -209,6 +260,17 @@ export interface components {
              */
             request_id: string;
         };
+        /** EngineObservation */
+        EngineObservation: {
+            /** Connected */
+            connected: boolean;
+            /** Effective Profile */
+            effective_profile: string | null;
+            /** Model Verified */
+            model_verified: boolean;
+            /** Profile Source */
+            profile_source: string | null;
+        };
         /** Experiment */
         Experiment: {
             /** Actor */
@@ -284,6 +346,53 @@ export interface components {
             time_scale: number;
             /** Trace Id */
             trace_id: string;
+        };
+        /** Observation */
+        Observation: {
+            /** Active Experiment Id */
+            active_experiment_id: string | null;
+            engine: components["schemas"]["EngineObservation"];
+            /** Host */
+            host: {
+                [key: string]: string;
+            };
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Selection */
+            selection: {
+                [key: string]: unknown;
+            };
+            /** Signals */
+            signals: {
+                [key: string]: components["schemas"]["Signal"];
+            };
+            /** Stale After Seconds */
+            stale_after_seconds: number;
+        };
+        /** ObservedWindows */
+        ObservedWindows: {
+            /** Experiment Id */
+            experiment_id: string;
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Source */
+            source: string;
+            /** Valid Replay */
+            valid_replay: boolean;
         };
         /** Operation */
         Operation: {
@@ -640,6 +749,10 @@ export interface operations {
         parameters: {
             query?: {
                 experiment_id?: string | null;
+                action?: string | null;
+                actor?: string | null;
+                since?: string | null;
+                until?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -711,6 +824,10 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                state?: string | null;
+                profile?: string | null;
+                since?: string | null;
+                until?: string | null;
                 cursor?: string | null;
             };
             header: {
@@ -922,6 +1039,9 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                state?: string | null;
+                from_s?: number;
+                to_s?: number | null;
                 cursor?: string | null;
             };
             header: {
@@ -941,6 +1061,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_dict_"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    event_api_v1_experiments__id__requests__source_row__get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-actor-id": string;
+            };
+            path: {
+                id: string;
+                source_row: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Unauthorized */
@@ -1060,6 +1252,78 @@ export interface operations {
             };
         };
     };
+    windows_api_v1_experiments__id__windows_get: {
+        parameters: {
+            query?: {
+                from_s?: number;
+                to_s?: number | null;
+            };
+            header: {
+                "x-actor-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObservedWindows"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     prepare_api_v1_loads_preview_post: {
         parameters: {
             query?: never;
@@ -1082,6 +1346,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreparedLoad"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    observation_api_v1_observation_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-actor-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Observation"];
                 };
             };
             /** @description Unauthorized */
