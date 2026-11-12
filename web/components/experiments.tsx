@@ -55,6 +55,26 @@ const messages: Record<string, string> = {
   exclusions_not_accepted:
     "Revisa y confirma las exclusiones antes de iniciar.",
 };
+class ApiFailure extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+const outcome: Record<string, string> = {
+  completed:
+    "La ejecución y los contadores se han verificado. El motor está libre.",
+  cancelled:
+    "Se han detenido los envíos y resuelto las solicitudes pendientes. El motor está libre.",
+  failed:
+    "La ejecución no superó la verificación. Se conservan sus resultados y fallos.",
+  interrupted:
+    "La ejecución se interrumpió. Se ha verificado la liberación del motor; no se repetirá automáticamente.",
+  awaiting_reconciliation:
+    "No se ha podido verificar la liberación del motor. Las nuevas ejecuciones siguen bloqueadas.",
+};
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   if (response.status === 401)
@@ -62,10 +82,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   if (response.status === 403) window.location.replace("/sin-permiso");
   const body = await response.json();
   if (!response.ok)
-    throw new Error(
+    throw new ApiFailure(
       messages[body.code] ??
         body.message ??
         "No se pudo completar la operación.",
+      response.status,
     );
   return body;
 }
@@ -194,10 +215,25 @@ export function Experiments() {
     if (!request) return;
     sessionStorage.setItem("twin.pending-experiment", JSON.stringify(request));
     setPending(request);
-    const operation = await api<Operation>(
-      "/api/experiments",
-      mutation(request.body, request.key),
-    );
+    let operation: Operation;
+    try {
+      operation = await api<Operation>(
+        "/api/experiments",
+        mutation(request.body, request.key),
+      );
+    } catch (e) {
+      if (
+        e instanceof ApiFailure &&
+        e.status < 500 &&
+        e.status !== 401 &&
+        e.status !== 403
+      ) {
+        sessionStorage.removeItem("twin.pending-experiment");
+        setPending(null);
+        setConfirmed(false);
+      }
+      throw e;
+    }
     sessionStorage.removeItem("twin.pending-experiment");
     setPending(null);
     setConfirmed(false);
@@ -364,7 +400,9 @@ export function Experiments() {
                 <strong>{selected.resolved}</strong> registros de petición
                 guardados. Las no enviadas también se conservan.
               </p>
-              {selected.reason && <p>{selected.reason}</p>}
+              {selected.reason && (
+                <p>{outcome[selected.state] ?? selected.reason}</p>
+              )}
               {selected.result && (
                 <p>
                   {selected.result.valid_replay

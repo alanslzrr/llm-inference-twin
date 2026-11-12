@@ -101,3 +101,45 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
     fullPage: true,
   });
 });
+
+test("an uncertain start retains its key on reload; a definitive rejection releases the form", async ({
+  page,
+}) => {
+  await login(page);
+  const requests: { key: string; body: unknown }[] = [];
+  await page.route("**/api/experiments", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    requests.push({
+      key: route.request().headers()["idempotency-key"],
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({
+      status: requests.length === 1 ? 503 : 422,
+      contentType: "application/json",
+      body: JSON.stringify({
+        code: requests.length === 1 ? "backend_unavailable" : "invalid_request",
+        message: "Carga rechazada",
+      }),
+    });
+  });
+  await page.goto("/experimentos");
+  await page.getByRole("button", { name: "Revisar carga" }).click();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Iniciar experimento" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reintentar solicitud" }),
+  ).toBeEnabled();
+  await page.reload();
+  await page.getByRole("button", { name: "Reintentar solicitud" }).click();
+  await expect(
+    page.getByRole("button", { name: "Iniciar experimento" }),
+  ).toBeDisabled();
+  expect(requests.length).toBe(2);
+  expect(requests[1]).toEqual(requests[0]);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Carga rechazada" }),
+  ).toContainText("Carga rechazada");
+  await expect(
+    page.getByRole("button", { name: "Revisar carga" }),
+  ).toBeEnabled();
+});
