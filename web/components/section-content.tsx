@@ -255,7 +255,11 @@ export function SectionContent() {
                             <td>
                               {m.predicted_windows} / {m.total_windows}
                             </td>
-                            <td>{number(m.coverage * 100)} %</td>
+                            <td>
+                              {m.total_windows
+                                ? `${number(m.coverage * 100)} %`
+                                : "—"}
+                            </td>
                             <td>
                               {m.errors.p95_ttft_ms.maximum === null
                                 ? "—"
@@ -270,7 +274,9 @@ export function SectionContent() {
                             <td>
                               {c.accepted
                                 ? "Superados por perfil"
-                                : "No superados"}
+                                : m.total_windows
+                                  ? "No superados"
+                                  : "Pendientes"}
                             </td>
                           </tr>
                         )),
