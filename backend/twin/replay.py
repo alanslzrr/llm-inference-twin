@@ -11,15 +11,25 @@ from decimal import ROUND_HALF_UP, Decimal
 
 import httpx
 
+from twin.load_timing import offset_ns, timeline
 from twin.replay_metrics import summarize
 from twin.replay_stream import measure
 from twin.traces import exclusion, sha256, utc_us
 
 
-def load_prepared(directory, selection_path, accepted_exclusions):
+def load_prepared(
+    directory, selection_path, accepted_exclusions, *, allowed_partitions=("calibration",)
+):
     manifest = json.loads((directory / "manifest.json").read_text())
-    if manifest["state"] != "prepared" or manifest["load"]["partition"] != "calibration":
-        raise ValueError("CP-05 only admits prepared calibration loads; holdouts remain reserved")
+    if (
+        set(allowed_partitions) - {"calibration", "tuning"}
+        or manifest["state"] != "prepared"
+        or manifest["load"]["partition"] not in allowed_partitions
+    ):
+        raise ValueError(
+            "Unauthorized partition; holdouts remain reserved unless tuning is explicitly enabled"
+        )
+    timeline(manifest["load"])
     if manifest["model_selection_sha256"] != sha256(selection_path):
         raise ValueError("Selected model manifest mismatch")
     selection = json.loads(selection_path.read_text())
@@ -61,9 +71,7 @@ def load_prepared(directory, selection_path, accepted_exclusions):
                 and (not reason or row.get("exclusion_reason") != reason)
             ):
                 raise ValueError("Prepared eligibility inconsistent")
-            expected = int(
-                (Decimal((timestamp - start) * 1000) / scale).to_integral_value(ROUND_HALF_UP)
-            )
+            expected = offset_ns(timestamp, manifest["load"])
             if row["scheduled_offset_ns"] != expected:
                 raise ValueError("Prepared offset inconsistent")
     records = groups["requests.jsonl"]

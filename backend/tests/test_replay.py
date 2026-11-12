@@ -223,3 +223,17 @@ def test_scheduler_stall_invalidates_instead_of_sending_catchup_burst():
 def test_invalid_replay_limits_rejected_before_http(limits):
     with pytest.raises(ValueError, match="limits"):
         asyncio.run(replay(records(), [[1, 2], [3, 4]], 50_000_000, "http://test", "m", **limits))
+
+
+def test_tuning_is_explicit_and_test_cannot_be_enabled(tmp_path):
+    directory = tmp_path / "load"
+    directory.mkdir()
+    # Partition gate executes before artifact access, including caller override.
+    for partition in ("tuning", "test"):
+        (directory / "manifest.json").write_text(
+            json.dumps({"state": "prepared", "load": {"partition": partition}})
+        )
+        with pytest.raises(ValueError, match="holdouts"):
+            load_prepared(directory, tmp_path / "selection", "hash")
+    with pytest.raises(ValueError, match="holdouts"):
+        load_prepared(directory, tmp_path / "selection", "hash", allowed_partitions=("test",))

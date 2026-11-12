@@ -49,7 +49,9 @@ def drain(client, seconds):
     raise TimeoutError("Server queue did not drain; client completion does not prove drain")
 
 
-def run(args, *, observe=None, on_request=None, should_stop=None):
+def run(
+    args, *, observe=None, on_request=None, should_stop=None, allowed_partitions=("calibration",)
+):
     if (
         not math.isfinite(args.speed_multiplier)
         or not 0 < args.speed_multiplier <= PROTOCOL["max_speed_multiplier"]
@@ -63,7 +65,12 @@ def run(args, *, observe=None, on_request=None, should_stop=None):
     ]:
         if sha256(ROOT / file) != digest:
             raise ValueError("Selected runtime or profile configuration changed")
-    prepared, records = load_prepared(args.load, selected_path, args.accept_exclusions_sha256)
+    prepared, records = load_prepared(
+        args.load,
+        selected_path,
+        args.accept_exclusions_sha256,
+        allowed_partitions=allowed_partitions,
+    )
     source = json.loads((ROOT / "config/azure-trace-source.json").read_text())
     if prepared["source_sha256"] != source["files"][0]["sha256"]:
         raise ValueError("Trace source mismatch")
@@ -80,7 +87,10 @@ def run(args, *, observe=None, on_request=None, should_stop=None):
         "accepted_exclusions_sha256": args.accept_exclusions_sha256,
         "acceptance_channel": "local CLI; no web-session identity asserted",
         "speed_multiplier": args.speed_multiplier,
-        "effective_time_scale": prepared["load"]["time_scale"] * args.speed_multiplier,
+        "effective_time_scale": prepared["load"]["time_scale"] * args.speed_multiplier
+        if "segments" not in prepared["load"]
+        else None,
+        "timeline_segments": prepared["load"].get("segments"),
     }
     process = None
     resources = []
