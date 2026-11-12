@@ -12,6 +12,9 @@ from twin.experiment_contracts import (
     PreviewRequest,
     StartExperiment,
 )
+from twin.observation import observe, window_results
+from twin.observation_contracts import Observation, ObservedWindows
+from twin.observation_queries import query_page, request_detail
 
 
 def router(authorize):
@@ -50,9 +53,22 @@ def router(authorize):
     def experiments(
         request: Request,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        state: str | None = None,
+        profile: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
     ):
-        return service(request).store.page("experiments", limit, cursor)
+        return query_page(
+            service(request).store,
+            "experiments",
+            limit=limit,
+            cursor=cursor,
+            state=state,
+            profile=profile,
+            since=since,
+            until=until,
+        )
 
     @api.get("/experiments/{id}", response_model=Experiment)
     def detail(id: UUID, request: Request):
@@ -73,21 +89,62 @@ def router(authorize):
         id: UUID,
         request: Request,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        state: str | None = None,
+        from_s: Annotated[float, Query(ge=0, allow_inf_nan=False)] = 0,
+        to_s: Annotated[float | None, Query(gt=0, allow_inf_nan=False)] = None,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
     ):
         store = service(request).store
         store.get(str(id))
-        return store.page("events", limit, cursor, str(id))
+        return query_page(
+            store,
+            "events",
+            limit=limit,
+            cursor=cursor,
+            run_id=str(id),
+            state=state,
+            from_s=from_s,
+            to_s=to_s,
+        )
 
     @api.get("/activity", response_model=Page[Activity])
     def activity(
         request: Request,
         experiment_id: UUID | None = None,
+        action: str | None = None,
+        actor: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50,
-        cursor: Annotated[str | None, Query(max_length=512)] = None,
+        cursor: Annotated[str | None, Query(max_length=2048)] = None,
     ):
-        return service(request).store.page(
-            "activity", limit, cursor, str(experiment_id) if experiment_id else None
+        return query_page(
+            service(request).store,
+            "activity",
+            limit=limit,
+            cursor=cursor,
+            run_id=str(experiment_id) if experiment_id else None,
+            action=action,
+            actor=actor,
+            since=since,
+            until=until,
         )
+
+    @api.get("/observation", response_model=Observation)
+    def observation(request: Request):
+        return observe(service(request))
+
+    @api.get("/experiments/{id}/windows", response_model=ObservedWindows)
+    def windows(
+        id: UUID,
+        request: Request,
+        from_s: Annotated[float, Query(ge=0, allow_inf_nan=False)] = 0,
+        to_s: Annotated[float | None, Query(gt=0, allow_inf_nan=False)] = None,
+    ):
+        return window_results(service(request).store, str(id), from_s, to_s)
+
+    @api.get("/experiments/{id}/requests/{source_row}", response_model=dict)
+    def event(id: UUID, source_row: int, request: Request):
+        return request_detail(service(request).store, str(id), source_row)
 
     return api

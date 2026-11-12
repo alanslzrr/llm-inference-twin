@@ -110,6 +110,9 @@ def test_authenticated_lifecycle_survives_api_restart(environment):
         ("post", "/experiments/" + str(uuid4()) + "/stop", None),
         ("get", "/operations/" + str(uuid4()), None),
         ("get", "/activity", None),
+        ("get", "/observation", None),
+        ("get", "/experiments/" + str(uuid4()) + "/windows", None),
+        ("get", "/experiments/" + str(uuid4()) + "/requests/1", None),
     ],
 )
 def test_experiment_routes_require_secret_and_actor(environment, method, path, body):
