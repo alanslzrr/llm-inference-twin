@@ -4,9 +4,9 @@ import json
 import math
 import tempfile
 from contextlib import ExitStack
-from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from twin.load_timing import offset_ns
 from twin.traces import (
     TOKEN_BOUNDS,
     Population,
@@ -63,24 +63,20 @@ def prepare(csv_path, source, plan, output, progress=None):
                     if not load["start"] <= timestamp < load["end"]:
                         continue
                     load["population"].add(timestamp, inputs, outputs, reason)
-                    offset_ns = int(
-                        (
-                            Decimal((timestamp - load["start"]) * 1000) / load["scale"]
-                        ).to_integral_value(ROUND_HALF_UP)
-                    )
+                    offset = offset_ns(timestamp, load["spec"])
                     row = {
                         "source_row": number,
                         "timestamp_original": original,
                         "timestamp_us": timestamp,
                         "input_tokens": inputs,
                         "output_tokens": outputs,
-                        "scheduled_offset_ns": offset_ns,
+                        "scheduled_offset_ns": offset,
                     }
                     if reason:
                         row["exclusion_reason"] = reason
                         stream = load["excluded"]
                     else:
-                        load["transformed"].add(offset_ns // 1000, inputs, outputs)
+                        load["transformed"].add(offset // 1000, inputs, outputs)
                         if load["transformed"].count > plan["limits"]["max_requests_per_load"]:
                             raise ValueError("Eligible request count exceeds preparation limit")
                         stream = load["accepted"]

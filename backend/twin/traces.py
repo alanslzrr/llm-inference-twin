@@ -11,7 +11,10 @@ from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
+from twin.load_timing import timeline
+
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
 COLUMNS = ["TIMESTAMP", "ContextTokens", "GeneratedTokens"]
 TOKEN_BOUNDS = [0, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768]
 
@@ -205,6 +208,7 @@ def validate_plan(plan):
         if not re.fullmatch(r"[a-z0-9-]{1,80}", name) or name in names:
             raise ValueError("Invalid or duplicate load name")
         names.add(name)
+        timeline(item)
         a, b = utc_us(item["start"]), utc_us(item["end"])
         left, right = partitions[item["partition"]]
         scale = Decimal(str(item["time_scale"]))
