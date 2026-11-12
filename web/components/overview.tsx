@@ -1,192 +1,61 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { LiveService } from "./live-service";
+import { Results } from "./results";
 import {
-  ArrowRight,
-  ArrowClockwise,
-  Desktop,
-  Cpu,
-  Intersect,
-  Pulse,
-  Info,
-  PlugsConnected,
-} from "@phosphor-icons/react";
-
-type State = "loading" | "connected" | "disconnected";
+  useRead,
+  useContextLink,
+  date,
+  type Page,
+  type Experiment,
+} from "../lib/observation";
 export function Overview() {
-  const [state, setState] = useState<State>("loading");
-  const [updated, setUpdated] = useState<string | null>(null);
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    setState("loading");
-    try {
-      const result = await fetch("/api/system", {
-        cache: "no-store",
-        signal: signal ?? AbortSignal.timeout(5000),
-      });
-      if (result.status === 401) {
-        window.location.replace("/acceso?reason=session");
-        return;
-      }
-      if (result.status === 403) {
-        window.location.replace("/sin-permiso");
-        return;
-      }
-      if (!result.ok) throw new Error("unavailable");
-      setState("connected");
-      setUpdated(
-        new Date().toLocaleTimeString("es", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        }),
-      );
-    } catch {
-      if (!signal?.aborted) setState("disconnected");
-    }
-  }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    void refresh(controller.signal);
-    return () => controller.abort();
-  }, [refresh]);
+  const search = useSearchParams();
+  const link = useContextLink();
+  const { data, error } = useRead<Page<Experiment>>(
+    "/api/experiments?limit=20",
+  );
+  const id = search.get("id") ?? data?.items[0]?.id;
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">VISTA GENERAL</p>
-          <h1>Resumen</h1>
-          <p>El estado de tu servicio y el siguiente paso para observarlo.</p>
-        </div>
-        <button
-          className="button secondary"
-          disabled={state === "loading"}
-          onClick={() => void refresh()}
-        >
-          <ArrowClockwise size={17} aria-hidden />
-          {state === "loading" ? "Comprobando…" : "Actualizar"}
-        </button>
-      </div>
-      <section
-        className={`status-strip ${state === "disconnected" ? "warning" : ""}`}
-        aria-label="Conexión"
-        aria-live="polite"
-        aria-busy={state === "loading"}
-      >
-        <PlugsConnected size={21} aria-hidden />
-        <div>
-          <strong>
-            {state === "loading"
-              ? "Comprobando conexión"
-              : state === "connected"
-                ? "Aplicación conectada"
-                : "Sin conexión con el servicio de control"}
-          </strong>
-          <span>
-            {state === "connected"
-              ? "El motor de inferencia todavía no está configurado."
-              : state === "loading"
-                ? "Consultando el servicio local…"
-                : "No podemos actualizar el estado. Vuelve a intentarlo."}
-          </span>
-        </div>
-        {updated && state === "connected" && (
-          <small>Comprobado a las {updated}</small>
+      <LiveService />
+      <section className="panel observation-panel">
+        <h2>Historial de mediciones</h2>
+        {error && <p role="alert">No se pudo leer el historial.</p>}
+        <label>
+          Experimento observado
+          <select
+            value={id ?? ""}
+            onChange={(e) =>
+              window.history.replaceState(
+                null,
+                "",
+                link("/resumen", e.target.value),
+              )
+            }
+          >
+            <option value="" disabled>
+              Selecciona una ejecución
+            </option>
+            {id && !data?.items.some((r) => r.id === id) && (
+              <option value={id}>{id}</option>
+            )}
+            {data?.items.map((r) => (
+              <option value={r.id} key={r.id}>
+                {date(r.created_at)} · {r.state} · {r.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {data && !data.items.length && (
+          <p>
+            Todavía no hay mediciones.{" "}
+            <Link href={link("/experimentos")}>Preparar un experimento</Link>
+          </p>
         )}
       </section>
-      <div className="metric-grid" aria-label="Métricas del servicio">
-        {[
-          ["P95 de TTFT", "ms"],
-          ["Solicitudes completadas", "solicitudes/s"],
-          ["Tokens generados", "tokens/s"],
-          ["Errores", "solicitudes"],
-        ].map(([label, unit]) => (
-          <section className="metric" key={label}>
-            <p>{label}</p>
-            <div>
-              <span className="metric-empty" aria-label="Sin datos">
-                —
-              </span>
-              <span>{unit}</span>
-            </div>
-            <small>Sin mediciones</small>
-          </section>
-        ))}
-      </div>
-      <div className="overview-grid">
-        <section className="panel asset-panel">
-          <div className="panel-heading">
-            <h2>Servicio de inferencia</h2>
-            <span className="badge neutral">Sin configurar</span>
-          </div>
-          <p className="muted">Una instancia local. Un estado que observar.</p>
-          <div className="asset-flow">
-            <div className="asset-node">
-              <span className="node-icon">
-                <Desktop size={27} aria-hidden />
-              </span>
-              <strong>Equipo local</strong>
-              <small>Banco de pruebas</small>
-            </div>
-            <span className="flow-line" aria-hidden />
-            <div className="asset-node pending">
-              <span className="node-icon">
-                <Cpu size={27} aria-hidden />
-              </span>
-              <strong>Motor y modelo</strong>
-              <small>Pendientes de configurar</small>
-            </div>
-          </div>
-          <div className="panel-bottom">
-            <span>La disponibilidad se verificará al iniciar el motor.</span>
-            <Link href="/servicio">
-              Ver servicio <ArrowRight size={16} aria-hidden />
-            </Link>
-          </div>
-        </section>
-        <section className="panel twin-panel">
-          <span className="twin-symbol">
-            <Intersect size={32} aria-hidden />
-          </span>
-          <h2>
-            Primero medir. <br />
-            Después predecir.
-          </h2>
-          <p>
-            El gemelo necesita mediciones del servicio para comparar perfiles y
-            estimar su respuesta.
-          </p>
-          <span className="badge neutral">Pendiente de calibración</span>
-          <Link className="text-link" href="/gemelo">
-            Explorar el gemelo <ArrowRight size={16} aria-hidden />
-          </Link>
-        </section>
-      </div>
-      <section className="panel measurement-panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Observaciones del servicio</h2>
-            <p className="muted">
-              Los resultados aparecerán cuando ejecutes una carga.
-            </p>
-          </div>
-          <span className="badge neutral">Sin ejecuciones</span>
-        </div>
-        <div className="empty-chart">
-          <Pulse size={30} aria-hidden />
-          <h3>Todavía no hay mediciones</h3>
-          <p>
-            Configura el motor y prepara una carga para registrar el
-            comportamiento real del servicio.
-          </p>
-          <Link href="/experimentos" className="button secondary">
-            Ver experimentos <ArrowRight size={16} aria-hidden />
-          </Link>
-        </div>
-        <div className="info-line">
-          <Info size={16} aria-hidden />
-          Las métricas observadas y las predicciones se mostrarán por separado.
-        </div>
-      </section>
+      {id && <Results id={id} />}
     </>
   );
 }
