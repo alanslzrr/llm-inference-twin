@@ -1,0 +1,249 @@
+{
+  "checkpoint": "CP-08",
+  "date": "2026-11-12",
+  "status": "preparation_validated_checkpoint_open",
+  "campaign_sha256": "fa3c4d5b779dcd97e459686b635ced60c3dd4fa0057e55600b01ab860a402fc6",
+  "planned_trials": 26,
+  "completed_admission_trials": 2,
+  "remaining_replay_minutes": 240,
+  "validation": {
+    "python_tests": 142,
+    "standard_browser_tests": 13,
+    "native_read_only_audit": true,
+    "typecheck_build_contracts_and_format": true
+  },
+  "admission_trials": [
+    {
+      "trial_id": "admission-low-r1-serial",
+      "run_id": "9af1023c-1e71-461f-91e5-3e4d6dd6d6ad",
+      "state": "completed",
+      "trial": {
+        "id": "admission-low-r1-serial",
+        "stage": "admission",
+        "repetition": 1,
+        "regime": "low",
+        "profile": "serial",
+        "load": "admission-low"
+      },
+      "run_sha256": "69daf7a2cad5542e482eb75aff553c8e50d76366c55f5fc50b063516e5075d5f",
+      "reason": null,
+      "summary": {
+        "requests": 107,
+        "emitted": 107,
+        "completed": 107,
+        "states": {
+          "completed": 107
+        },
+        "p95_emission_delay_ms": 2.2055,
+        "max_emission_delay_ms": 8.782888,
+        "observed_p95_ttft_ms": 18434.442625,
+        "valid_replay": true,
+        "invalid_reasons": [],
+        "elapsed_seconds": 312.478761709,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "final",
+            "sample_count": 107,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 18434.442625,
+            "p95_ttft_ms": 18434.442625,
+            "first_output_within_800ms_fraction": 0.009345794392523364,
+            "completion_count": 102,
+            "completed_requests_per_second": 0.34,
+            "output_tokens_per_second": 12.216666666666667,
+            "observed_seconds": 300.0,
+            "partial_completion_rate": 0.34,
+            "evaluable": true,
+            "reasons": []
+          },
+          {
+            "index": 1,
+            "start_offset_s": 300,
+            "end_offset_s": 600,
+            "status": "provisional",
+            "sample_count": 0,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": null,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": null,
+            "completion_count": 5,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 12.478761709,
+            "partial_completion_rate": 0.40068078200370416,
+            "evaluable": false,
+            "reasons": [
+              "window_open_or_pending",
+              "empty_cohort",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 107,
+          "observed": 107.0,
+          "matches": true
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 93541,
+          "observed": 93541.0,
+          "matches": true
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3974,
+          "observed": 3974.0,
+          "matches": true
+        }
+      },
+      "server_drained": true,
+      "port_released": true,
+      "resource_guard": [],
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      }
+    },
+    {
+      "trial_id": "admission-low-r1-concurrent",
+      "run_id": "a21abb27-0e25-43ef-8367-558bc6c02c6f",
+      "state": "completed",
+      "trial": {
+        "id": "admission-low-r1-concurrent",
+        "stage": "admission",
+        "repetition": 1,
+        "regime": "low",
+        "profile": "concurrent",
+        "load": "admission-low"
+      },
+      "run_sha256": "dd2d98317d69984d905d73646927c1f969fb18339168a72577d0d6a69fd3c846",
+      "reason": null,
+      "summary": {
+        "requests": 107,
+        "emitted": 107,
+        "completed": 107,
+        "states": {
+          "completed": 107
+        },
+        "p95_emission_delay_ms": 2.318226,
+        "max_emission_delay_ms": 3.427737,
+        "observed_p95_ttft_ms": 13936.102791,
+        "valid_replay": true,
+        "invalid_reasons": [],
+        "elapsed_seconds": 309.34795175,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "final",
+            "sample_count": 107,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 13936.102791,
+            "p95_ttft_ms": 13936.102791,
+            "first_output_within_800ms_fraction": 0.009345794392523364,
+            "completion_count": 102,
+            "completed_requests_per_second": 0.34,
+            "output_tokens_per_second": 12.216666666666667,
+            "observed_seconds": 300.0,
+            "partial_completion_rate": 0.34,
+            "evaluable": true,
+            "reasons": []
+          },
+          {
+            "index": 1,
+            "start_offset_s": 300,
+            "end_offset_s": 600,
+            "status": "provisional",
+            "sample_count": 0,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": null,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": null,
+            "completion_count": 5,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 9.34795175,
+            "partial_completion_rate": 0.5348765305725931,
+            "evaluable": false,
+            "reasons": [
+              "window_open_or_pending",
+              "empty_cohort",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 107,
+          "observed": 107.0,
+          "matches": true
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 93541,
+          "observed": 93541.0,
+          "matches": true
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3974,
+          "observed": 3974.0,
+          "matches": true
+        }
+      },
+      "server_drained": true,
+      "port_released": true,
+      "resource_guard": [],
+      "application_after": {
+        "web": 200,
+        "python": 200,
+        "prometheus": 200
+      }
+    }
+  ],
+  "calibration": {
+    "status": "campaign_incomplete",
+    "calibrated": false,
+    "profiles": {
+      "serial": {
+        "calibration_runs": 0,
+        "domain": {},
+        "minimum_support_runs": 2,
+        "evaluable_calibration_windows": 0,
+        "evaluable_tuning_windows": 0
+      },
+      "concurrent": {
+        "calibration_runs": 0,
+        "domain": {},
+        "minimum_support_runs": 2,
+        "evaluable_calibration_windows": 0,
+        "evaluable_tuning_windows": 0
+      }
+    },
+    "window_counts": {
+      "planned_in_recorded_trials": 2,
+      "evaluable": 2
+    },
+    "artifact_directory": "storage/calibration/cp08-admission-v1"
+  },
+  "limitations": [
+    "One admission repetition per profile; not a sustained performance comparison",
+    "No calibration or tuning trials executed; no measured forecast error or coverage",
+    "Test partition remains reserved",
+    "Low/medium/high are planned relative regimes, not observed saturation classes",
+    "Thermal state and unrelated host processes are not controlled"
+  ]
+}

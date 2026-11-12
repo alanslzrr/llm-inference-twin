@@ -235,3 +235,14 @@ La disponibilidad del motor y sus señales se consultan directamente con identid
 Los resultados históricos conservan las ventanas originales y sus motivos de no evaluabilidad. Filtrar un intervalo selecciona ventanas solapadas sin recalcularlas; las peticiones se filtran por envío real, o por su instante planificado si no se enviaron. El P95 observado puede mostrarse en una ventana provisional, separado del P95 cerrado y de su suficiencia para calibrar. Los enlaces mantienen ejecución e intervalo para reconstruir el resultado desde Resumen hasta una petición o acción.
 
 Las pruebas y límites se documentan en [observación y resultados](observacion-y-resultados.md). La próxima campaña debe reunir ventanas suficientes antes de habilitar estimaciones del gemelo.
+
+
+## KD-20. Campaña pareada y calibración con abstención
+
+**Preparación y admisión de CP-08 validadas; calibración experimental pendiente.**
+
+Fijé una matriz de 26 ensayos con los perfiles de una y cuatro secuencias: dos de admisión, dieciséis de calibración y ocho de ajuste. Las cargas conservan las exclusiones y contexto anteriores, incluyen tres ritmos relativos y una transición continua; cada pareja recibe el mismo calendario. Se repite la calibración con orden de perfiles invertido y semillas fijadas. El mínimo de cien envíos por ventana no se reduce para aceptar segmentos insuficientes. El ejecutor exige revisar hashes, mantiene resultados fallidos y no repite ensayos automáticamente.
+
+La referencia inicial es una tabla local con soporte de al menos dos ejecuciones independientes. Separa el oráculo que conoce la carga futura del forecast causal que solo observa el pasado y de una baseline de persistencia de métricas. Las escalas y el dominio proceden únicamente de calibración; el ajuste selecciona entre radios fijados, sin reentrenar con sus objetivos. Se exige cobertura y error por perfil y modo, y se conserva la abstención fuera de dominio o sin soporte.
+
+La congelación requiere la campaña completa y criterios superados antes del test reservado. La interfaz publica calidad, suficiencia, dominio y evidencias, sin convertir los ensayos de admisión en perfiles calibrados. Los dos ensayos iniciales son válidos y superan 800 ms de P95 de TTFT; no demuestran una mejora estable ni precisión predictiva. El protocolo y sus límites se detallan en [campaña y calibración](campana-y-calibracion.md).
