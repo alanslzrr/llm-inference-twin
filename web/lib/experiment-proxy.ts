@@ -3,7 +3,7 @@ import { access } from "./access";
 
 const uuid = "[0-9a-fA-F-]{36}";
 const read = new RegExp(
-  `^(experiments(?:/${uuid}(?:/requests)?)?|operations/${uuid}|activity)$`,
+  `^(experiments(?:/${uuid}(?:/windows|/requests(?:/[0-9]+)?)?)?|operations/${uuid}|activity|observation)$`,
 );
 const write = new RegExp(`^(loads/preview|experiments(?:/${uuid}/stop)?)$`);
 
