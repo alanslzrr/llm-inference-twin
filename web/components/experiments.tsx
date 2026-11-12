@@ -1,5 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Results } from "./results";
+import { useSearchParams } from "next/navigation";
+import { useContextLink } from "../lib/observation";
 import { ArrowClockwise } from "@phosphor-icons/react";
 import type { components } from "../lib/api.generated";
 
@@ -106,6 +109,10 @@ function mutation(body: unknown, key?: string): RequestInit {
 }
 
 export function Experiments() {
+  const contextLink = useContextLink();
+  const search = useSearchParams();
+  const contextId = search.get("id");
+  const [runFilter, setRunFilter] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [profile, setProfile] = useState("serial");
@@ -127,7 +134,7 @@ export function Experiments() {
       const page = await api<{
         items: Experiment[];
         next_cursor: string | null;
-      }>("/api/experiments?limit=20", { signal });
+      }>(`/api/experiments?limit=20&${runFilter}`, { signal });
       setRuns((old) =>
         paged.current
           ? [
@@ -140,10 +147,7 @@ export function Experiments() {
       );
       if (!paged.current) setNextCursor(page.next_cursor);
       setLoaded(true);
-      const id =
-        selectedId ??
-        new URLSearchParams(window.location.search).get("id") ??
-        page.items[0]?.id;
+      const id = contextId ?? selectedId ?? page.items[0]?.id;
       if (id) {
         const [detail, history] = await Promise.all([
           api<Experiment>(`/api/experiments/${id}`, { signal }),
@@ -156,7 +160,7 @@ export function Experiments() {
         setActivity(history.items);
       }
     },
-    [selectedId],
+    [selectedId, contextId, runFilter],
   );
   useEffect(() => {
     const saved = sessionStorage.getItem("twin.pending-experiment");
@@ -430,7 +434,11 @@ export function Experiments() {
                 hasta resolver las enviadas y liberar el motor.
               </p>
               <h3>Actividad de esta ejecución</h3>
-              <ol className="experiment-history">
+              <ol
+                className="experiment-history"
+                tabIndex={0}
+                aria-label="Fases de la ejecución"
+              >
                 {activity.map((item) => (
                   <li key={item.seq}>
                     <time>
@@ -449,8 +457,68 @@ export function Experiments() {
           )}
         </section>
       </div>
+      {selected && <Results id={selected.id} requests />}
       <section className="panel experiment-panel">
         <h2>Ejecuciones guardadas</h2>
+        <form
+          className="observation-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = new FormData(e.currentTarget);
+            const params = new URLSearchParams();
+            for (const key of ["state", "profile", "since", "until"]) {
+              const value = String(form.get(key) ?? "");
+              if (value)
+                params.set(
+                  key,
+                  key === "since" || key === "until"
+                    ? new Date(value).toISOString()
+                    : value,
+                );
+            }
+            paged.current = false;
+            setNextCursor(null);
+            setRuns([]);
+            setRunFilter(params.toString());
+          }}
+        >
+          <label>
+            Estado de ejecución
+            <select name="state">
+              <option value="">Todos</option>
+              {[
+                "accepted",
+                "running",
+                "stopping",
+                "draining",
+                "completed",
+                "cancelled",
+                "failed",
+                "interrupted",
+                "awaiting_reconciliation",
+              ].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Perfil de ejecución
+            <select name="profile">
+              <option value="">Todos</option>
+              <option>serial</option>
+              <option>concurrent</option>
+            </select>
+          </label>
+          <label>
+            Inicio desde
+            <input name="since" type="datetime-local" />
+          </label>
+          <label>
+            Inicio hasta
+            <input name="until" type="datetime-local" />
+          </label>
+          <button className="button secondary">Filtrar ejecuciones</button>
+        </form>
         <ul className="experiment-list">
           {runs.map((run) => (
             <li key={run.id}>
@@ -462,7 +530,7 @@ export function Experiments() {
                   window.history.replaceState(
                     null,
                     "",
-                    `/experimentos?id=${run.id}`,
+                    contextLink("/experimentos", run.id),
                   );
                 }}
               >
@@ -483,7 +551,7 @@ export function Experiments() {
                   items: Experiment[];
                   next_cursor: string | null;
                 }>(
-                  `/api/experiments?limit=20&cursor=${encodeURIComponent(nextCursor)}`,
+                  `/api/experiments?limit=20&${runFilter}&cursor=${encodeURIComponent(nextCursor)}`,
                 );
                 paged.current = true;
                 setRuns((old) => [
