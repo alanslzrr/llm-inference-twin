@@ -3,6 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
 
+from twin.calibration_status import CalibrationStatus
+from twin.calibration_status import status as calibration_status
 from twin.contracts import ApiError, Operation
 from twin.experiment_contracts import (
     Activity,
@@ -129,6 +131,10 @@ def router(authorize):
             since=since,
             until=until,
         )
+
+    @api.get("/calibration", response_model=CalibrationStatus)
+    def calibration(request: Request):
+        return calibration_status()
 
     @api.get("/observation", response_model=Observation)
     def observation(request: Request):

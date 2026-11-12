@@ -89,6 +89,8 @@ def calibrate(campaign_path, output, freeze=False):
         "profiles": {
             p: {
                 "calibration_runs": model["profiles"].get(p, {}).get("independent_runs", 0),
+                "domain": model["profiles"].get(p, {}).get("bounds", {}),
+                "minimum_support_runs": campaign["protocol"]["minimum_replicate_runs"],
                 "evaluable_calibration_windows": sum(
                     r["profile"] == p and r["stage"] == "calibration" and r["evaluable"]
                     for r in rows

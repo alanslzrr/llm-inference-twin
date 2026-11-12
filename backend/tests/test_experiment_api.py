@@ -111,6 +111,7 @@ def test_authenticated_lifecycle_survives_api_restart(environment):
         ("get", "/operations/" + str(uuid4()), None),
         ("get", "/activity", None),
         ("get", "/observation", None),
+        ("get", "/calibration", None),
         ("get", "/experiments/" + str(uuid4()) + "/windows", None),
         ("get", "/experiments/" + str(uuid4()) + "/requests/1", None),
     ],
