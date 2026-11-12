@@ -112,6 +112,7 @@ def run(
             "backend/twin/replay.py",
             "backend/twin/replay_stream.py",
             "backend/twin/replay_metrics.py",
+            "backend/twin/load_timing.py",
             "scripts/replay_experiment.py",
             "config/replay-protocol.json",
         ]:
