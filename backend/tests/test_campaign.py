@@ -103,6 +103,8 @@ def test_execution_records_failures_and_never_repeats_trials(prepared, monkeypat
 
     monkeypatch.setattr(runner, "run", run)
     digest = sha256(path)
+    with pytest.raises(ValueError, match="successful admission"):
+        runner.execute(path, digest, "calibration", 1)
     with pytest.raises(ValueError, match="calibration schedule"):
         runner.execute(path, digest, "tuning", 1)
     runner.execute(path, digest, "admission", 2)
@@ -111,6 +113,8 @@ def test_execution_records_failures_and_never_repeats_trials(prepared, monkeypat
     assert len(calls) == 2
     ledger = json.loads((path.parent / "execution.json").read_text())
     assert all(t["state"] == "failed" for t in ledger["trials"].values())
+    with pytest.raises(ValueError, match="successful admission"):
+        runner.execute(path, digest, "calibration", 1)
     store = Store(root / "storage/experiments/experiments.sqlite")
     assert not store.active()
     assert all(

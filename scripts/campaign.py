@@ -30,6 +30,12 @@ def execute(path, accepted_hash, stage, limit):
     )
     if ledger["campaign_sha256"] != accepted_hash:
         raise ValueError("Execution ledger belongs to another plan")
+    if stage == "calibration" and any(
+        ledger["trials"].get(t["id"], {}).get("state") != "completed"
+        for t in campaign["trials"]
+        if t["stage"] == "admission"
+    ):
+        raise ValueError("Complete successful admission for both profiles before calibration")
     if stage == "tuning" and any(
         t["id"] not in ledger["trials"]
         or ledger["trials"][t["id"]]["state"]
