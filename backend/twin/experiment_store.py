@@ -1,0 +1,293 @@
+"""SQLite ledger: atomic admission, idempotency, immutable events and bounded reads."""
+
+import base64
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from uuid import uuid4
+
+TERMINAL = {"completed", "cancelled", "failed", "interrupted"}
+
+
+def now():
+    return datetime.now(UTC).isoformat()
+
+
+class Conflict(Exception):
+    def __init__(self, code, message, status=409):
+        self.code, self.message, self.status = code, message, status
+        super().__init__(message)
+
+
+class Store:
+    def __init__(self, path):
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as db:
+            db.executescript("""
+                PRAGMA journal_mode=WAL;
+                CREATE TABLE IF NOT EXISTS previews (
+                    id TEXT PRIMARY KEY, actor TEXT NOT NULL, manifest TEXT NOT NULL,
+                    digest TEXT NOT NULL, created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS experiments (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL,
+                    actor TEXT NOT NULL, input TEXT NOT NULL, manifest TEXT NOT NULL,
+                    state TEXT NOT NULL, phase TEXT NOT NULL, stop_requested INTEGER DEFAULT 0,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+                    result TEXT, reason TEXT);
+                CREATE UNIQUE INDEX IF NOT EXISTS one_active ON experiments((1))
+                    WHERE state NOT IN ('completed','cancelled','failed','interrupted');
+                CREATE TABLE IF NOT EXISTS operations (
+                    id TEXT PRIMARY KEY, actor TEXT NOT NULL, kind TEXT NOT NULL,
+                    key TEXT NOT NULL, input TEXT NOT NULL, experiment_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL, UNIQUE(actor,kind,key));
+                CREATE TABLE IF NOT EXISTS events (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT, experiment_id TEXT NOT NULL,
+                    source_row INTEGER NOT NULL, body TEXT NOT NULL,
+                    UNIQUE(experiment_id,source_row));
+                CREATE TABLE IF NOT EXISTS activity (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL,
+                    experiment_id TEXT, action TEXT NOT NULL, detail TEXT NOT NULL,
+                    created_at TEXT NOT NULL);
+                PRAGMA user_version=1;
+            """)
+
+    @contextmanager
+    def connect(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA synchronous=FULL")
+        try:
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def log(self, db, actor, run_id, action, detail):
+        db.execute(
+            "INSERT INTO activity(actor,experiment_id,action,detail,created_at) VALUES(?,?,?,?,?)",
+            (actor, run_id, action, detail, now()),
+        )
+
+    def reject(self, actor, code, run_id=None):
+        with self.connect() as db:
+            self.log(db, actor, run_id, "rejected", code)
+
+    def preview(self, actor, manifest, digest):
+        id = str(uuid4())
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO previews VALUES(?,?,?,?,?)",
+                (id, actor, json.dumps(manifest), digest, now()),
+            )
+            self.log(db, actor, None, "load_prepared", id)
+        return {"id": id, "manifest": manifest, "manifest_sha256": digest}
+
+    def accept(self, actor, key, payload, validate):
+        canonical = json.dumps(payload, sort_keys=True)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = self._repeated(db, actor, "experiment", key, canonical)
+            if old:
+                return old
+            if db.execute(
+                "SELECT 1 FROM experiments WHERE state NOT IN "
+                "('completed','cancelled','failed','interrupted')"
+            ).fetchone():
+                raise Conflict(
+                    "service_busy", "Hay un experimento activo o pendiente de reconciliación"
+                )
+            preview = db.execute(
+                "SELECT * FROM previews WHERE id=? AND actor=?", (payload["preview_id"], actor)
+            ).fetchone()
+            if not preview:
+                raise Conflict(
+                    "preview_not_found", "Prepara la carga con tu sesión antes de iniciar", 404
+                )
+            manifest = json.loads(preview["manifest"])
+            validate(manifest, preview["digest"])
+            id, stamp = str(uuid4()), now()
+            db.execute(
+                "INSERT INTO "
+                "experiments(id,actor,input,manifest,state,phase,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (id, actor, canonical, preview["manifest"], "accepted", "accepted", stamp, stamp),
+            )
+            db.execute(
+                "INSERT INTO operations VALUES(?,?,?,?,?,?,?)",
+                (id, actor, "experiment", key, canonical, id, stamp),
+            )
+            self.log(db, actor, id, "accepted", "experiment")
+            return id
+
+    def _repeated(self, db, actor, kind, key, canonical):
+        old = db.execute(
+            "SELECT id,input FROM operations WHERE actor=? AND kind=? AND key=?", (actor, kind, key)
+        ).fetchone()
+        if old and old["input"] != canonical:
+            raise Conflict("idempotency_conflict", "La clave ya está asociada a otros parámetros")
+        return old["id"] if old else None
+
+    def stop(self, actor, key, run_id):
+        canonical = json.dumps({"experiment_id": run_id}, sort_keys=True)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = self._repeated(db, actor, "experiment_stop", key, canonical)
+            if old:
+                return old
+            row = db.execute("SELECT state FROM experiments WHERE id=?", (run_id,)).fetchone()
+            if not row:
+                raise Conflict("not_found", "Experimento inexistente", 404)
+            id, stamp = str(uuid4()), now()
+            db.execute(
+                "INSERT INTO operations VALUES(?,?,?,?,?,?,?)",
+                (id, actor, "experiment_stop", key, canonical, run_id, stamp),
+            )
+            if row["state"] not in TERMINAL:
+                db.execute(
+                    "UPDATE experiments SET stop_requested=1,state=CASE WHEN "
+                    "state='awaiting_reconciliation' THEN state ELSE 'stopping' "
+                    "END,updated_at=? WHERE id=?",
+                    (stamp, run_id),
+                )
+            self.log(db, actor, run_id, "stop_requested", id)
+            return id
+
+    def get(self, id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM experiments WHERE id=?", (id,)).fetchone()
+            if not row:
+                raise Conflict("not_found", "Experimento inexistente", 404)
+            value = dict(row)
+            for key in ("input", "manifest", "result"):
+                value[key] = json.loads(value[key]) if value[key] else None
+            value["resolved"] = db.execute(
+                "SELECT COUNT(*) FROM events WHERE experiment_id=?", (id,)
+            ).fetchone()[0]
+            return value
+
+    def operation(self, id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM operations WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise Conflict("not_found", "Operación inexistente", 404)
+        run = self.get(row["experiment_id"])
+        state = run["state"]
+        if row["kind"] == "experiment_stop" and state in TERMINAL:
+            state = "completed"
+        return dict(
+            schema_version="1",
+            id=id,
+            kind=row["kind"],
+            actor_id=row["actor"],
+            idempotency_key=row["key"],
+            state=state,
+            created_at=row["created_at"],
+            updated_at=run["updated_at"],
+            experiment_id=run["id"],
+            scenario_id=None,
+            error=None,
+        )
+
+    def phase(self, id, phase):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT state,actor,phase,stop_requested FROM experiments WHERE id=?", (id,)
+            ).fetchone()
+            if row["state"] in TERMINAL or row["phase"] == phase:
+                return
+            state = (
+                "draining"
+                if phase == "draining"
+                else ("stopping" if row["stop_requested"] else "running")
+            )
+            db.execute(
+                "UPDATE experiments SET state=?,phase=?,updated_at=? WHERE id=?",
+                (state, phase, now(), id),
+            )
+            self.log(db, row["actor"], id, "phase", phase)
+
+    def finish(self, id, state, reason, result=None):
+        assert state in TERMINAL | {"awaiting_reconciliation"}
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT state,actor FROM experiments WHERE id=?", (id,)).fetchone()
+            if row["state"] in TERMINAL:
+                return
+            if row["state"] == state:
+                return
+            db.execute(
+                "UPDATE experiments SET state=?,phase=?,reason=?,result=?,updated_at=? WHERE id=?",
+                (state, state, reason, json.dumps(result) if result else None, now(), id),
+            )
+            self.log(db, row["actor"], id, state, reason)
+
+    def event(self, id, event):
+        body = json.dumps(event, sort_keys=True)
+        with self.connect() as db:
+            previous = db.execute(
+                "SELECT body FROM events WHERE experiment_id=? AND source_row=?",
+                (id, event["source_row"]),
+            ).fetchone()
+            if previous and previous["body"] != body:
+                raise RuntimeError("Immutable request event changed")
+            db.execute(
+                "INSERT OR IGNORE INTO events(experiment_id,source_row,body) VALUES(?,?,?)",
+                (id, event["source_row"], body),
+            )
+
+    def active(self):
+        with self.connect() as db:
+            return [
+                dict(r)
+                for r in db.execute(
+                    "SELECT id,state FROM experiments WHERE state NOT IN "
+                    "('completed','cancelled','failed','interrupted')"
+                )
+            ]
+
+    def page(self, table, limit=50, cursor=None, run_id=None):
+        assert table in {"experiments", "events", "activity"}
+        if not 1 <= limit <= 200:
+            raise Conflict("invalid_request", "Límite inválido", 422)
+        after = 2**63 - 1
+        if cursor:
+            try:
+                value = json.loads(base64.urlsafe_b64decode(cursor))
+                if (
+                    value[:2] != [table, run_id]
+                    or type(value[2]) is not int
+                    or not 0 < value[2] < 2**63
+                ):
+                    raise ValueError()
+                after = value[2]
+            except (ValueError, TypeError, IndexError):
+                raise Conflict("invalid_cursor", "Cursor incompatible", 422) from None
+        query = f"SELECT * FROM {table} WHERE seq<?"
+        args = [after]
+        if run_id:
+            query += " AND experiment_id=?"
+            args.append(run_id)
+        with self.connect() as db:
+            rows = [
+                dict(r)
+                for r in db.execute(query + " ORDER BY seq DESC LIMIT ?", (*args, limit + 1))
+            ]
+        next_cursor = (
+            base64.urlsafe_b64encode(
+                json.dumps([table, run_id, rows[limit - 1]["seq"]]).encode()
+            ).decode()
+            if len(rows) > limit
+            else None
+        )
+        items = rows[:limit]
+        if table == "events":
+            items = [json.loads(r["body"]) for r in items]
+        if table == "experiments":
+            items = [self.get(r["id"]) for r in items]
+        return {"items": items, "next_cursor": next_cursor}
