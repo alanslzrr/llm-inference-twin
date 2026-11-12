@@ -137,7 +137,14 @@ class Coordinator:
                         payload["accepted_exclusions_sha256"],
                     )
 
-                id = self.store.accept(actor, key, payload, validate)
+                try:
+                    id = self.store.accept(actor, key, payload, validate)
+                except (OSError, ValueError, KeyError):
+                    raise Conflict(
+                        "load_changed",
+                        "La carga cambió o no está disponible; vuelve a prepararla",
+                        503,
+                    ) from None
                 try:
                     self.launcher(id, lease.fileno())
                 except Exception:

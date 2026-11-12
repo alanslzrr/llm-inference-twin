@@ -66,3 +66,12 @@ def test_spawn_failure_and_exclusion_rejection_are_safe(tmp_path, monkeypatch):
     assert run["state"] == "failed"
     with acquire(coord.lease):
         pass
+
+
+def test_missing_prepared_file_rejects_before_admission(tmp_path, monkeypatch):
+    coord, body = setup(tmp_path, monkeypatch, lambda *_: pytest.fail("must not launch"))
+    (coord.load / "manifest.json").unlink()
+    with pytest.raises(Conflict) as error:
+        coord.submit("operator", str(uuid4()), body)
+    assert error.value.code == "load_changed"
+    assert coord.store.active() == []
