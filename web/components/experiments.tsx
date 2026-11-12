@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowClockwise } from "@phosphor-icons/react";
 import type { components } from "../lib/api.generated";
 
 type Experiment = components["schemas"]["Experiment"];
@@ -273,6 +274,7 @@ export function Experiments() {
           disabled={busy}
           onClick={() => void action(() => refresh())}
         >
+          <ArrowClockwise size={17} aria-hidden />
           Actualizar
         </button>
       </div>
