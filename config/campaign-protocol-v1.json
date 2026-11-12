@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "campaign": "cp08-v1",
+  "load_plan": "config/campaign-loads-v1.json",
+  "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "replay_protocol": "config/replay-protocol.json",
+  "profiles": [
+    "serial",
+    "concurrent"
+  ],
+  "window_seconds": 300,
+  "minimum_window_samples": 100,
+  "repetitions": {
+    "admission": 1,
+    "calibration": 2,
+    "tuning": 1
+  },
+  "regimes": [
+    "low",
+    "medium",
+    "high",
+    "high-low"
+  ],
+  "regime_labels": "Intended relative levels; saturation classification requires measurements",
+  "order_seed": 23,
+  "cooldown_seconds": 15,
+  "error_limits": {
+    "p95_ttft_ms": 0.15,
+    "completed_requests_per_second": 0.1
+  },
+  "minimum_tuning_coverage": 0.8,
+  "minimum_replicate_runs": 2,
+  "feature_names": [
+    "arrival_rate",
+    "mean_input_tokens",
+    "p95_input_tokens",
+    "mean_output_tokens",
+    "p95_output_tokens",
+    "arrival_cv",
+    "initial_outstanding"
+  ],
+  "candidate_radii": [
+    0.25,
+    0.5,
+    1.0
+  ],
+  "domain_margin_fraction": 0.05,
+  "causal_history_seconds": 300,
+  "minimum_completed_outputs": 30,
+  "test_policy": "Never execute test during CP-08; freeze artifact before final test",
+  "invalid_policy": "Retain all attempts; invalid runs and insufficient windows never fit; no automatic reruns",
+  "execution_gate": "Reviewed campaign manifest hash; one explicitly selected stage per invocation"
+}

@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "purpose": "CP-08 campaign v1; preflight followed by paired replicated calibration and chronological tuning; test reserved",
+  "source_start": "2024-05-12T00:00:00Z",
+  "source_end": "2024-05-19T00:00:00Z",
+  "max_model_len": 2048,
+  "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "seed": 17,
+  "limits": {
+    "max_requests_per_load": 3000,
+    "max_duration_seconds": 1800
+  },
+  "partitions": [
+    {
+      "name": "calibration",
+      "start": "2024-05-12T00:00:00Z",
+      "end": "2024-05-16T00:00:00Z"
+    },
+    {
+      "name": "tuning",
+      "start": "2024-05-16T00:00:00Z",
+      "end": "2024-05-17T00:00:00Z"
+    },
+    {
+      "name": "test",
+      "start": "2024-05-17T00:00:00Z",
+      "end": "2024-05-19T00:00:00Z"
+    }
+  ],
+  "loads": [
+    {
+      "name": "admission-low",
+      "partition": "calibration",
+      "start": "2024-05-12T00:00:30Z",
+      "end": "2024-05-12T00:00:37Z",
+      "time_scale": 0.023333333333333334
+    },
+    {
+      "name": "calibration-low",
+      "partition": "calibration",
+      "start": "2024-05-12T00:01:00Z",
+      "end": "2024-05-12T00:01:14Z",
+      "time_scale": 0.023333333333333334
+    },
+    {
+      "name": "calibration-medium",
+      "partition": "calibration",
+      "start": "2024-05-12T00:02:00Z",
+      "end": "2024-05-12T00:02:24Z",
+      "time_scale": 0.04
+    },
+    {
+      "name": "calibration-high",
+      "partition": "calibration",
+      "start": "2024-05-12T00:03:00Z",
+      "end": "2024-05-12T00:03:48Z",
+      "time_scale": 0.08
+    },
+    {
+      "name": "calibration-high-low",
+      "partition": "calibration",
+      "start": "2024-05-12T00:04:00Z",
+      "end": "2024-05-12T00:04:31Z",
+      "time_scale": 0.051666666666666666,
+      "segments": [
+        {
+          "start": "2024-05-12T00:04:00Z",
+          "end": "2024-05-12T00:04:24Z",
+          "time_scale": 0.08
+        },
+        {
+          "start": "2024-05-12T00:04:24Z",
+          "end": "2024-05-12T00:04:31Z",
+          "time_scale": 0.023333333333333334
+        }
+      ]
+    },
+    {
+      "name": "tuning-low",
+      "partition": "tuning",
+      "start": "2024-05-16T00:01:00Z",
+      "end": "2024-05-16T00:01:14Z",
+      "time_scale": 0.023333333333333334
+    },
+    {
+      "name": "tuning-medium",
+      "partition": "tuning",
+      "start": "2024-05-16T00:02:00Z",
+      "end": "2024-05-16T00:02:24Z",
+      "time_scale": 0.04
+    },
+    {
+      "name": "tuning-high",
+      "partition": "tuning",
+      "start": "2024-05-16T00:03:00Z",
+      "end": "2024-05-16T00:03:48Z",
+      "time_scale": 0.08
+    },
+    {
+      "name": "tuning-high-low",
+      "partition": "tuning",
+      "start": "2024-05-16T00:04:00Z",
+      "end": "2024-05-16T00:04:31Z",
+      "time_scale": 0.051666666666666666,
+      "segments": [
+        {
+          "start": "2024-05-16T00:04:00Z",
+          "end": "2024-05-16T00:04:24Z",
+          "time_scale": 0.08
+        },
+        {
+          "start": "2024-05-16T00:04:24Z",
+          "end": "2024-05-16T00:04:31Z",
+          "time_scale": 0.023333333333333334
+        }
+      ]
+    }
+  ]
+}
