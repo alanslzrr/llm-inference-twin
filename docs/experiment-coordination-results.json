@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "checkpoint": "CP-06",
+  "validated_on": "2026-11-12",
+  "scope": "Coordination, persistence, authorization and recovery; no calibration claim",
+  "validation": {
+    "pytest_passed": 117,
+    "browser_tests_passed": 10,
+    "native_integration_passed": 1,
+    "native_integration_resume": "The final test reused completed03785c8a-16fa-451a-b4f2-d75435eae021 after the sequential startup fix, then ran a new stopped experiment. Both unsuccessful attempts remain recorded.",
+    "sqlite_integrity": "ok",
+    "audit": "Stored events equal replay artifacts; raw engine counters match completed requests; one accepted operation per experiment; no duplicate runs on retries or restart"
+  },
+  "runs": [
+    {
+      "id": "250568ff-78a1-48b0-8593-706364068071",
+      "state": "failed",
+      "profile": "serial",
+      "speed_multiplier": 2.0,
+      "states": {
+        "completed": 60,
+        "not_sent": 19,
+        "incomplete": 3
+      },
+      "summary": {
+        "requests": 82,
+        "emitted": 63,
+        "completed": 60,
+        "states": {
+          "completed": 60,
+          "incomplete": 3,
+          "not_sent": 19
+        },
+        "p95_emission_delay_ms": 1.42525,
+        "max_emission_delay_ms": 6.005417,
+        "observed_p95_ttft_ms": 12186.816167,
+        "valid_replay": false,
+        "invalid_reasons": [
+          "requests_not_emitted",
+          "unsuccessful_requests",
+          "resource_or_operator_abort",
+          "engine_verification_failed"
+        ],
+        "elapsed_seconds": 193.868496208,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "provisional",
+            "sample_count": 63,
+            "pending": 0,
+            "failures": 3,
+            "missing_first_output": 3,
+            "observed_p95_ttft_ms": 12186.816167,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.0,
+            "completion_count": 60,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 193.868496208,
+            "partial_completion_rate": 0.3094881384731352,
+            "evaluable": false,
+            "reasons": [
+              "invalid_replay",
+              "window_open_or_pending",
+              "insufficient_sample",
+              "missing_first_output",
+              "failed_or_censored_requests"
+            ]
+          }
+        ]
+      },
+      "counter_check": null,
+      "port_released": true,
+      "server_drained": null,
+      "resource_guard": [
+        "resource_guard"
+      ],
+      "peak_swap_growth_mib": 1539.94,
+      "minimum_free_percent": 23,
+      "activity": [
+        {
+          "seq": 3,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "accepted",
+          "detail": "experiment",
+          "created_at": "2026-11-12T08:02:35.923220+00:00"
+        },
+        {
+          "seq": 5,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "phase",
+          "detail": "preparing",
+          "created_at": "2026-11-12T08:02:36.218873+00:00"
+        },
+        {
+          "seq": 6,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "phase",
+          "detail": "starting",
+          "created_at": "2026-11-12T08:02:55.786631+00:00"
+        },
+        {
+          "seq": 7,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "phase",
+          "detail": "warming",
+          "created_at": "2026-11-12T08:03:49.635888+00:00"
+        },
+        {
+          "seq": 8,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "phase",
+          "detail": "replaying",
+          "created_at": "2026-11-12T08:03:51.220843+00:00"
+        },
+        {
+          "seq": 9,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "phase",
+          "detail": "draining",
+          "created_at": "2026-11-12T08:07:05.305318+00:00"
+        },
+        {
+          "seq": 10,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "250568ff-78a1-48b0-8593-706364068071",
+          "action": "failed",
+          "detail": "Replay invalid or engine verification failed; inspect retained evidence",
+          "created_at": "2026-11-12T08:07:05.320935+00:00"
+        }
+      ],
+      "hashes": {
+        "run.json": "312f7b270a730a528d7c6f7d3b881a750f5c3079bb3ac48ad1e9a54c489e38eb",
+        "events.jsonl": "5f59eaf892a55d95e79cdb3b83f0c9bd6c4db37aca7e1bc15f9d683edddac1cd",
+        "resources.json": "a7bbcc86e5f5022884325dede294f08cf7c68d8736d3aec8c33434e2221f8441"
+      }
+    },
+    {
+      "id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+      "state": "completed",
+      "profile": "serial",
+      "speed_multiplier": 2.0,
+      "states": {
+        "completed": 82
+      },
+      "summary": {
+        "requests": 82,
+        "emitted": 82,
+        "completed": 82,
+        "states": {
+          "completed": 82
+        },
+        "p95_emission_delay_ms": 1.327958,
+        "max_emission_delay_ms": 1.525958,
+        "observed_p95_ttft_ms": 20463.467917,
+        "valid_replay": true,
+        "invalid_reasons": [],
+        "elapsed_seconds": 259.438843,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "provisional",
+            "sample_count": 82,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 20463.467917,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.0,
+            "completion_count": 82,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 259.438843,
+            "partial_completion_rate": 0.3160667811026277,
+            "evaluable": false,
+            "reasons": [
+              "window_open_or_pending",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 82,
+          "observed": 82.0,
+          "matches": true
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 63860,
+          "observed": 63860.0,
+          "matches": true
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3478,
+          "observed": 3478.0,
+          "matches": true
+        }
+      },
+      "port_released": true,
+      "server_drained": true,
+      "resource_guard": [],
+      "peak_swap_growth_mib": 521.4400000000005,
+      "minimum_free_percent": 23,
+      "activity": [
+        {
+          "seq": 12,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "accepted",
+          "detail": "experiment",
+          "created_at": "2026-11-12T08:11:08.992840+00:00"
+        },
+        {
+          "seq": 14,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "phase",
+          "detail": "preparing",
+          "created_at": "2026-11-12T08:11:09.245770+00:00"
+        },
+        {
+          "seq": 15,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "phase",
+          "detail": "starting",
+          "created_at": "2026-11-12T08:11:21.016586+00:00"
+        },
+        {
+          "seq": 16,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "phase",
+          "detail": "warming",
+          "created_at": "2026-11-12T08:11:58.194190+00:00"
+        },
+        {
+          "seq": 17,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "phase",
+          "detail": "replaying",
+          "created_at": "2026-11-12T08:11:59.755826+00:00"
+        },
+        {
+          "seq": 18,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "phase",
+          "detail": "draining",
+          "created_at": "2026-11-12T08:16:19.424598+00:00"
+        },
+        {
+          "seq": 19,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "03785c8a-16fa-451a-b4f2-d75435eae021",
+          "action": "completed",
+          "detail": "Replay and engine counters verified",
+          "created_at": "2026-11-12T08:16:19.938118+00:00"
+        }
+      ],
+      "hashes": {
+        "run.json": "ed2c47ebe14e55d11cfd9929fc284bc7bd9c735a30f19c7bb8fc92b0d2a18ab0",
+        "events.jsonl": "d0bff51fe0d9f80e4e7602e43096f5e0cc1ba8c84d1d5711084b54f1427922b2",
+        "resources.json": "d3c4aafd92079e43e5d136d5ca13b41457077dd16cd439b1ebb85de5a18d0d1f"
+      }
+    },
+    {
+      "id": "d7039b9e-e1fd-4e09-a343-a137847cd296",
+      "state": "interrupted",
+      "failure": "OSError: [Errno 48] Address already in use",
+      "event_count": 0
+    },
+    {
+      "id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+      "state": "cancelled",
+      "profile": "serial",
+      "speed_multiplier": 1.0,
+      "states": {
+        "completed": 4,
+        "not_sent": 78
+      },
+      "summary": {
+        "requests": 82,
+        "emitted": 4,
+        "completed": 4,
+        "states": {
+          "completed": 4,
+          "not_sent": 78
+        },
+        "p95_emission_delay_ms": 4.759583,
+        "max_emission_delay_ms": 4.759583,
+        "observed_p95_ttft_ms": 6271.29475,
+        "valid_replay": false,
+        "invalid_reasons": [
+          "requests_not_emitted",
+          "unsuccessful_requests",
+          "resource_or_operator_abort",
+          "engine_verification_failed"
+        ],
+        "elapsed_seconds": 22.202818375,
+        "windows": [
+          {
+            "index": 0,
+            "start_offset_s": 0,
+            "end_offset_s": 300,
+            "status": "provisional",
+            "sample_count": 4,
+            "pending": 0,
+            "failures": 0,
+            "missing_first_output": 0,
+            "observed_p95_ttft_ms": 6271.29475,
+            "p95_ttft_ms": null,
+            "first_output_within_800ms_fraction": 0.0,
+            "completion_count": 4,
+            "completed_requests_per_second": null,
+            "output_tokens_per_second": null,
+            "observed_seconds": 22.202818375,
+            "partial_completion_rate": 0.18015730852007206,
+            "evaluable": false,
+            "reasons": [
+              "invalid_replay",
+              "window_open_or_pending",
+              "insufficient_sample"
+            ]
+          }
+        ]
+      },
+      "counter_check": {
+        "vllm:request_success_total": {
+          "expected": 82,
+          "observed": 4.0,
+          "matches": false
+        },
+        "vllm:prompt_tokens_total": {
+          "expected": 63860,
+          "observed": 4467.0,
+          "matches": false
+        },
+        "vllm:generation_tokens_total": {
+          "expected": 3478,
+          "observed": 47.0,
+          "matches": false
+        }
+      },
+      "port_released": true,
+      "server_drained": true,
+      "resource_guard": [],
+      "peak_swap_growth_mib": 0.0,
+      "minimum_free_percent": 30,
+      "activity": [
+        {
+          "seq": 26,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "accepted",
+          "detail": "experiment",
+          "created_at": "2026-11-12T08:19:32.310581+00:00"
+        },
+        {
+          "seq": 27,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "phase",
+          "detail": "preparing",
+          "created_at": "2026-11-12T08:19:32.470516+00:00"
+        },
+        {
+          "seq": 28,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "phase",
+          "detail": "starting",
+          "created_at": "2026-11-12T08:19:44.161344+00:00"
+        },
+        {
+          "seq": 29,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "phase",
+          "detail": "warming",
+          "created_at": "2026-11-12T08:20:23.391343+00:00"
+        },
+        {
+          "seq": 30,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "phase",
+          "detail": "replaying",
+          "created_at": "2026-11-12T08:20:24.595352+00:00"
+        },
+        {
+          "seq": 31,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "stop_requested",
+          "detail": "b4fca236-2191-48bc-822e-83f62328b136",
+          "created_at": "2026-11-12T08:20:45.259030+00:00"
+        },
+        {
+          "seq": 32,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "phase",
+          "detail": "draining",
+          "created_at": "2026-11-12T08:20:47.017209+00:00"
+        },
+        {
+          "seq": 33,
+          "actor": "DcJnJAe1CeRuNVOTyTzw2MZP9e5YRJUN",
+          "experiment_id": "f92fb1da-b8cb-46d7-82fa-2768e9d4e178",
+          "action": "cancelled",
+          "detail": "Admissions stopped; emitted requests resolved and engine released",
+          "created_at": "2026-11-12T08:20:47.300350+00:00"
+        }
+      ],
+      "hashes": {
+        "run.json": "8094f3958d7e32c0af6e7b1fa9e9d58df577b4d9fce62db865b5652aab043b7e",
+        "events.jsonl": "80233ef4ee8660c3b4ae5144fa994ac7da4bf44c23c45979b146b0d299da4f44",
+        "resources.json": "009e643f9a294fec53baf8a55eac8ecb5d76c362c8fc2f791457c27c259e01b6"
+      }
+    }
+  ]
+}
