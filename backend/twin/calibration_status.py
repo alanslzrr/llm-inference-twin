@@ -10,6 +10,14 @@ from twin.contracts import Contract
 from twin.experiment_coordinator import ROOT
 from twin.traces import sha256
 
+IMPLEMENTATION = (
+    "backend/twin/calibration_features.py",
+    "backend/twin/calibration_model.py",
+    "backend/twin/calibration_dataset.py",
+    "scripts/calibrate_profiles.py",
+    "config/calibration-reference.json",
+)
+
 
 class CalibrationStatus(Contract):
     status: str
@@ -58,7 +66,7 @@ def status():
         folder = (ROOT / report["artifact_directory"]).resolve()
         if not folder.is_relative_to(base):
             raise ValueError("Artifact directory outside calibration storage")
-        for name in ("dataset.json", "candidate.json", "evaluation.json", "persistence.json"):
+        for name in ("dataset.json", "candidate.json", "evaluation.json"):
             if sha256(folder / name) != report["artifacts"][name]:
                 raise ValueError("Artifact hash mismatch")
         candidate = json.loads((folder / "candidate.json").read_text())
@@ -68,21 +76,14 @@ def status():
             ROOT / "config/inference-selection.json"
         ):
             raise ValueError("Model selection changed")
-        for name, digest in report["implementation_sha256"].items():
-            if (
-                name
-                not in (
-                    "backend/twin/calibration_features.py",
-                    "backend/twin/calibration_model.py",
-                    "backend/twin/calibration_dataset.py",
-                    "scripts/calibrate_profiles.py",
-                )
-                or sha256(ROOT / name) != digest
-            ):
-                raise ValueError("Calibration implementation changed")
-        if (
-            report["calibrated"]
-            and sha256(folder / "frozen.json") != report["artifacts"]["frozen.json"]
+        implementation = report["implementation_sha256"]
+        if set(implementation) != set(IMPLEMENTATION) or any(
+            sha256(ROOT / name) != digest for name, digest in implementation.items()
+        ):
+            raise ValueError("Calibration implementation changed")
+        if report["calibrated"] and (
+            sha256(folder / "frozen.json") != report["artifacts"]["frozen.json"]
+            or json.loads((folder / "frozen.json").read_text())["model"] != candidate
         ):
             raise ValueError("Frozen model missing or changed")
         for key in result:

@@ -1,4 +1,4 @@
-"""Fit a train-only table, evaluate tuning, and optionally freeze an accepted model."""
+"""Fit the scheduler reference on calibration, evaluate tuning, optionally freeze it."""
 
 import argparse
 import json
@@ -10,10 +10,24 @@ from common import ROOT
 
 sys.path.insert(0, str(ROOT / "backend"))
 from twin.calibration_dataset import collect  # noqa: E402
-from twin.calibration_model import assess, fit, select  # noqa: E402
-from twin.campaign import verify_campaign  # noqa: E402
+from twin.calibration_model import fit, select  # noqa: E402
+from twin.calibration_status import IMPLEMENTATION  # noqa: E402
+from twin.campaign import spent, verify_campaign  # noqa: E402
 from twin.trace_preparation import write_json  # noqa: E402
 from twin.traces import sha256  # noqa: E402
+
+
+def reference():
+    spec = json.loads((ROOT / "config/calibration-reference.json").read_text())
+    selection = json.loads((ROOT / "config/inference-selection.json").read_text())
+    if spec["max_num_batched_tokens"] != selection["configuration"][
+        "max_num_batched_tokens"
+    ] or any(
+        spec["max_num_seqs"][name] != profile["max_num_seqs"]
+        for name, profile in selection["profiles"].items()
+    ):
+        raise ValueError("Reference scheduler differs from the selected engine configuration")
+    return spec
 
 
 def calibrate(campaign_path, output, freeze=False):
@@ -25,9 +39,15 @@ def calibrate(campaign_path, output, freeze=False):
         if ledger_path.exists()
         else {"campaign_sha256": digest, "trials": {}}
     )
-    rows, provenance = collect(campaign, ledger, digest)
-    model = fit(rows, campaign["protocol"], {"campaign_sha256": digest, "runs": provenance})
-    evaluation = select(model, rows)
+    rows, provenance, runs = collect(campaign, ledger, digest)
+    model = fit(
+        rows,
+        runs,
+        campaign["protocol"],
+        reference(),
+        {"campaign_sha256": digest, "runs": provenance},
+    )
+    evaluation = select(model, rows, runs)
     executed = set(ledger["trials"])
     missing = [
         t["id"]
@@ -35,12 +55,13 @@ def calibrate(campaign_path, output, freeze=False):
         if t["stage"] in ("calibration", "tuning")
         and (
             t["id"] not in executed
+            or not spent(ledger["trials"][t["id"]])
             or ledger["trials"][t["id"]]["state"]
             not in ("completed", "failed", "cancelled", "interrupted")
         )
     ]
     if missing:
-        evaluation.update(status="campaign_incomplete", calibrated=False, selected_radius=None)
+        evaluation.update(status="campaign_incomplete", calibrated=False)
     if freeze and not evaluation["calibrated"]:
         raise ValueError("Cannot freeze: incomplete campaign or validation thresholds not met")
     if output.exists():
@@ -49,25 +70,11 @@ def calibrate(campaign_path, output, freeze=False):
     write_json(output / "dataset.json", {"rows": rows, "provenance": provenance})
     write_json(output / "candidate.json", model)
     write_json(output / "evaluation.json", evaluation)
-    baseline = {
-        profile: assess(model, [r for r in rows if r["profile"] == profile], 1, "persistence")
-        for profile in campaign["protocol"]["profiles"]
-    }
-    write_json(output / "persistence.json", baseline)
-    snapshot = {
-        name: sha256(ROOT / name)
-        for name in [
-            "backend/twin/calibration_features.py",
-            "backend/twin/calibration_model.py",
-            "backend/twin/calibration_dataset.py",
-            "scripts/calibrate_profiles.py",
-        ]
-    }
+    snapshot = {name: sha256(ROOT / name) for name in IMPLEMENTATION}
     frozen = None
     if freeze:
         frozen = {
             "model": model,
-            "selected_radius": evaluation["selected_radius"],
             "evaluation_sha256": sha256(output / "evaluation.json"),
             "dataset_sha256": sha256(output / "dataset.json"),
             "implementation_sha256": snapshot,
@@ -108,12 +115,13 @@ def calibrate(campaign_path, output, freeze=False):
             "evaluable": sum(r["evaluable"] for r in rows),
         },
         "error_limits": campaign["protocol"]["error_limits"],
-        "selected_radius": evaluation["selected_radius"],
         "minimum_coverage": campaign["protocol"]["minimum_tuning_coverage"],
         "test_reserved": True,
         "candidate_evaluations": [
-            {k: c[k] for k in ("radius", "accepted")}
-            | {
+            {
+                "profile": e["profile"],
+                "accepted": e["accepted"],
+                "parameters": e["parameters"],
                 "metrics": [
                     {
                         k: r[k]
@@ -126,23 +134,23 @@ def calibrate(campaign_path, output, freeze=False):
                             "passes",
                         )
                     }
-                    for r in c["reports"]
-                ]
+                    for r in e["reports"]
+                ],
             }
-            for c in evaluation["candidates"]
+            for e in evaluation["profiles"]
         ],
         "artifacts": {
             name: sha256(output / name)
-            for name in ["dataset.json", "candidate.json", "evaluation.json", "persistence.json"]
+            for name in ["dataset.json", "candidate.json", "evaluation.json"]
             + (["frozen.json"] if frozen else [])
         },
         "artifact_directory": str(output.resolve().relative_to(ROOT)),
         "implementation_sha256": snapshot,
         "limitations": [
             "No final test performed",
-            "Completed-only output estimates can be biased by outstanding long requests",
+            "Causal forecasts estimate open requests with the mean of completed outputs",
             "First window initializes history; causal evaluation starts at the next boundary",
-            "Regime names are planned relative levels, not proven saturation classifications",
+            "Regime names are planned occupancy levels, not proven saturation classifications",
         ],
     }
     write_json(output / "status.json", status)
