@@ -38,8 +38,12 @@ class CalibrationStatus(Contract):
     test_reserved: bool
 
 
+def storage():
+    return Path(os.getenv("TWIN_CALIBRATION_STORAGE", str(ROOT / "storage/calibration"))).resolve()
+
+
 def status():
-    base = Path(os.getenv("TWIN_CALIBRATION_STORAGE", str(ROOT / "storage/calibration"))).resolve()
+    base = storage()
     result = {
         "status": "not_prepared",
         "calibrated": False,
@@ -99,3 +103,11 @@ def status():
         )
         result["calibrated"] = False
         return result
+
+
+def frozen_model():
+    """The frozen reference, only while its published evidence still verifies."""
+    if not status()["calibrated"]:
+        return None
+    report = json.loads((storage() / "status.json").read_text())
+    return json.loads((ROOT / report["artifact_directory"] / "frozen.json").read_text())["model"]
