@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "method": "Step-level simulation of the engine scheduler: each step decodes one token per running sequence and fills the remaining token budget with FIFO prefill chunks",
+  "step_cost": "step_seconds + prefill_seconds_per_token * prefill tokens in the step",
+  "max_num_batched_tokens": 512,
+  "max_num_seqs": {
+    "serial": 1,
+    "concurrent": 4
+  },
+  "grid": {
+    "step_seconds": [
+      0.005,
+      0.01,
+      0.02,
+      0.03,
+      0.04
+    ],
+    "prefill_seconds_per_token": [
+      0.0015,
+      0.0018,
+      0.0021,
+      0.0024,
+      0.0027
+    ]
+  },
+  "objective": "Minimise the maximum absolute log ratio between simulated and observed P95 TTFT over evaluable calibration windows; ties keep the first grid point",
+  "initial_state": "Warm engine with an empty queue at the start of each replay"
+}
