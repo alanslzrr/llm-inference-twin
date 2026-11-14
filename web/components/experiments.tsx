@@ -55,6 +55,8 @@ const loads = [
   ["tuning-medium", "Ajuste · media"],
   ["tuning-high", "Ajuste · alta"],
   ["tuning-high-low", "Ajuste · alta→baja"],
+  ["test-day2-medium", "Test · política en vivo · media"],
+  ["test-day2-high-low", "Test · política en vivo · alta→baja"],
 ].map(([value, label]) => ({ value, label }));
 const messages: Record<string, string> = {
   service_busy: "El motor está ocupado o pendiente de reconciliar.",

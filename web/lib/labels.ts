@@ -33,6 +33,7 @@ export const actions: Record<string, string> = {
   profile_change_cancelled: "Cambio cancelado",
   profile_change_failed: "Cambio fallido",
   profile_change_interrupted: "Cambio interrumpido",
+  twin_forecast: "Previsión del gemelo",
 };
 export const terminal = new Set([
   "completed",
