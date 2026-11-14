@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import time
 from pathlib import Path
 from threading import Event
 
@@ -237,3 +238,79 @@ def test_tuning_is_explicit_and_test_cannot_be_enabled(tmp_path):
             load_prepared(directory, tmp_path / "selection", "hash")
     with pytest.raises(ValueError, match="holdouts"):
         load_prepared(directory, tmp_path / "selection", "hash", allowed_partitions=("test",))
+
+
+class Switch:
+    """Pause requested by the first request; `outcome` decides how the change ends."""
+
+    def __init__(self, outcome, drain_seconds=1):
+        self.outcome, self.drain_seconds = outcome, drain_seconds
+        self.wanted, self.calls = Event(), []
+
+    def requested(self):
+        return self.wanted.is_set()
+
+    def apply(self, drained):
+        self.wanted.clear()
+        self.calls.append(drained)
+        if self.outcome == "fail":
+            raise RuntimeError("engine did not start")
+        time.sleep(0.06)
+        return self.outcome == "change" and drained
+
+
+def paused_replay(switch, delay=0.0):
+    async def run():
+        async def handler(request):
+            switch.wanted.set()
+            await asyncio.sleep(delay)
+            return response()
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await replay(
+                records(),
+                [[1, 2], [3, 4]],
+                50_000_000,
+                "http://test",
+                "m",
+                client=client,
+                timeout_s=1,
+                max_limit_ms=500,
+                window_seconds=1,
+                minimum_samples=1,
+                pause=switch,
+            )
+
+    return asyncio.run(run())
+
+
+def test_pause_drains_then_rebases_the_remaining_schedule():
+    switch = Switch("change")
+    result = paused_replay(switch)
+    a, b = result["events"]
+    (pause,) = result["pauses"]
+    assert switch.calls == [True] and pause["engine_changed"] and pause["drained"]
+    assert a["finished_ns"] <= pause["paused_ns"] + 50_000_000 < b["sent_ns"]
+    # The second arrival keeps its 20 ms spacing on the resumed clock.
+    assert b["scheduled_ns"] - a["scheduled_ns"] == 20_000_000 + (
+        pause["resumed_ns"] - pause["paused_ns"]
+    )
+    assert b["scheduled_offset_ns"] == 20_000_000
+    assert result["summary"]["valid_replay"]
+    assert [w["segment"] for w in result["summary"]["windows"]] == [0, 1]
+    assert "cut_by_pause" in result["summary"]["windows"][0]["reasons"]
+
+
+def test_drain_timeout_keeps_the_engine_and_the_active_request():
+    switch = Switch("change", drain_seconds=0.01)
+    result = paused_replay(switch, delay=0.05)
+    assert switch.calls == [False] and not result["pauses"][0]["engine_changed"]
+    assert all(e["state"] == "completed" for e in result["events"])
+
+
+def test_failed_change_keeps_admissions_stopped():
+    result = paused_replay(Switch("fail"))
+    a, b = result["events"]
+    assert a["state"] == "completed"
+    assert b["state"] == "not_sent" and b["error"].startswith("profile_change_failed")
+    assert not result["summary"]["valid_replay"]

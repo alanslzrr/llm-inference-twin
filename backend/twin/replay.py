@@ -119,7 +119,10 @@ async def replay(
     abort=None,
     on_event=None,
     client=None,
+    pause=None,
 ):
+    """`pause` holds admissions on request: `requested()`, `drain_seconds` and a blocking
+    `apply(drained)` that returns once the engine can resume, or raises to stop admissions."""
     speed = Decimal(str(speed_multiplier))
     if (
         not speed.is_finite()
@@ -180,7 +183,7 @@ async def replay(
                 "error": None,
             }
         )
-    tasks, active, issues = [], set(), []
+    tasks, active, issues, pauses = [], set(), [], []
     max_active = 0
 
     async def execute(index):
@@ -200,19 +203,63 @@ async def replay(
             if on_event:
                 on_event(events[index])
 
+    def held():
+        return bool(pause and pause.requested() and not issues and not (abort and abort.is_set()))
+
+    async def hold(index):
+        """Stop admissions, let emitted requests finish, then rebase the remaining schedule."""
+        paused = time.monotonic_ns()
+        pending = {task for task in active if not task.done()}
+        _, left = await asyncio.wait(pending, timeout=pause.drain_seconds) if pending else ((), ())
+        try:
+            changed = await asyncio.to_thread(pause.apply, not left)
+        except Exception as exc:
+            issues.append(f"profile_change_failed: {exc}")
+            changed = None
+        resumed = time.monotonic_ns()
+        shift = resumed - paused
+        deferred = sum(e["scheduled_ns"] < resumed for e in events[index:])
+        for e in events[index:]:
+            e["scheduled_ns"] += shift
+            e["scheduled_at"] = (
+                anchor_utc + timedelta(microseconds=(e["scheduled_ns"] - anchor_ns) / 1000)
+            ).isoformat()
+        pauses.append(
+            {
+                "paused_ns": paused,
+                "resumed_ns": resumed,
+                "next_index": index,
+                "in_flight_at_pause": len(pending),
+                "drained": not left,
+                "engine_changed": bool(changed),
+                "deferred_arrivals": deferred,
+            }
+        )
+
     try:
-        for index, event in enumerate(events):
-            while time.monotonic_ns() < event["scheduled_ns"] and not (abort and abort.is_set()):
+        index = 0
+        while index < len(events):
+            event = events[index]
+            while (
+                time.monotonic_ns() < event["scheduled_ns"]
+                and not issues
+                and not (abort and abort.is_set())
+                and not held()
+            ):
                 await asyncio.sleep(
                     min(0.1, max(0, (event["scheduled_ns"] - time.monotonic_ns()) / 1e9))
                 )
+            if held():
+                await hold(index)
+                continue
             active = {task for task in active if not task.done()}
-            if abort and abort.is_set():
-                issues.append("resource_or_operator_abort")
-            if len(active) >= max_in_flight:
-                issues.append("in_flight_limit")
-            if (time.monotonic_ns() - event["scheduled_ns"]) / 1e6 > max_limit_ms:
-                issues.append("scheduler_late")
+            if not issues:  # a failed profile change already stopped admissions
+                if abort and abort.is_set():
+                    issues.append("resource_or_operator_abort")
+                if len(active) >= max_in_flight:
+                    issues.append("in_flight_limit")
+                if (time.monotonic_ns() - event["scheduled_ns"]) / 1e6 > max_limit_ms:
+                    issues.append("scheduler_late")
             if issues:
                 for remaining in events[index:]:
                     remaining.update(state="not_sent", error=issues[-1])
@@ -223,17 +270,17 @@ async def replay(
             tasks.append(task)
             active.add(task)
             max_active = max(max_active, len(active))
+            index += 1
             # Give each due task a chance to start; never wait for its completion.
             await asyncio.sleep(0)
         outcomes = await asyncio.gather(*tasks, return_exceptions=True)
         if any(isinstance(value, BaseException) for value in outcomes):
             issues.append("request_task_error")
-        while (
-            time.monotonic_ns() < start_ns + scaled_duration
-            and not issues
-            and not (abort and abort.is_set())
-        ):
-            await asyncio.sleep(min(0.1, (start_ns + scaled_duration - time.monotonic_ns()) / 1e9))
+        finish_ns = (
+            start_ns + scaled_duration + sum(p["resumed_ns"] - p["paused_ns"] for p in pauses)
+        )
+        while time.monotonic_ns() < finish_ns and not issues and not (abort and abort.is_set()):
+            await asyncio.sleep(min(0.1, (finish_ns - time.monotonic_ns()) / 1e9))
         if abort and abort.is_set() and "resource_or_operator_abort" not in issues:
             issues.append("resource_or_operator_abort")
     finally:
@@ -250,7 +297,14 @@ async def replay(
             await client.aclose()
     end_ns = time.monotonic_ns()
     summary = summarize(
-        events, start_ns, end_ns, p95_limit_ms, max_limit_ms, window_seconds, minimum_samples
+        events,
+        start_ns,
+        end_ns,
+        p95_limit_ms,
+        max_limit_ms,
+        window_seconds,
+        minimum_samples,
+        pauses,
     )
     summary["invalid_reasons"] += issues
     summary["valid_replay"] = not summary["invalid_reasons"]
@@ -267,6 +321,7 @@ async def replay(
         "duration_ns": scaled_duration,
         "speed_multiplier": str(speed),
         "max_client_in_flight": max_active,
+        "pauses": pauses,
         "events": events,
         "summary": summary,
     }
