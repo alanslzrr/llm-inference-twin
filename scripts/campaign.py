@@ -13,7 +13,7 @@ from common import ROOT
 from replay_experiment import run
 
 sys.path.insert(0, str(ROOT / "backend"))
-from twin.campaign import build_campaign, verify_campaign  # noqa: E402
+from twin.campaign import build_campaign, spent, verify_campaign  # noqa: E402
 from twin.experiment_coordinator import LEASE, acquire, port_free  # noqa: E402
 from twin.experiment_store import Store  # noqa: E402
 from twin.trace_preparation import write_json  # noqa: E402
@@ -38,6 +38,7 @@ def execute(path, accepted_hash, stage, limit):
         raise ValueError("Complete successful admission for both profiles before calibration")
     if stage == "tuning" and any(
         t["id"] not in ledger["trials"]
+        or not spent(ledger["trials"][t["id"]])
         or ledger["trials"][t["id"]]["state"]
         not in ("completed", "failed", "cancelled", "interrupted")
         for t in campaign["trials"]
@@ -56,10 +57,16 @@ def execute(path, accepted_hash, stage, limit):
         if store.active() or not port_free():
             raise RuntimeError("Service busy or awaiting reconciliation")
         for trial in campaign["trials"]:
-            if trial["stage"] != stage or trial["id"] in ledger["trials"]:
+            previous = ledger["trials"].get(trial["id"])
+            if trial["stage"] != stage or (previous and spent(previous)):
                 continue
             if count >= limit:
                 break
+            if previous:  # retained, but a start that sent nothing never uses up the trial
+                ledger.setdefault("unstarted_attempts", []).append(previous)
+            attempt = sum(
+                a["trial"]["id"] == trial["id"] for a in ledger.get("unstarted_attempts", [])
+            )
             verify_campaign(path, accepted_hash)
             load = campaign["loads"][trial["load"]]
             directory = ROOT / load["directory"]
@@ -74,7 +81,12 @@ def execute(path, accepted_hash, stage, limit):
                 "campaign_sha256": accepted_hash,
                 "trial_id": trial["id"],
             }
-            key = str(uuid5(NAMESPACE_URL, accepted_hash + ":" + trial["id"]))
+            key = str(
+                uuid5(
+                    NAMESPACE_URL,
+                    accepted_hash + ":" + trial["id"] + (f":{attempt}" if attempt else ""),
+                )
+            )
             id = store.accept(actor, key, payload, lambda *_: None)
             entry = ledger["trials"][trial["id"]] = {
                 "run_id": id,

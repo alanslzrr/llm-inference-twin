@@ -3,10 +3,79 @@
 import json
 import random
 
+from twin.calibration_features import load_features
+from twin.calibration_model import domain, outside
 from twin.experiment_coordinator import ROOT
 from twin.load_timing import timeline
 from twin.replay import load_prepared
 from twin.traces import sha256
+
+
+def planned_windows(records, duration_ns, protocol):
+    """Known-schedule load per window; the engine state is unknown before measuring."""
+    width = protocol["window_seconds"]
+    cost = protocol["planned_utilization"]
+    result = []
+    for index in range(duration_ns // (width * 10**9)):
+        left = index * width * 10**9
+        rows = [r for r in records if left <= r["scheduled_offset_ns"] < left + width * 10**9]
+        features = load_features(
+            [(r["scheduled_offset_ns"] - left) / 1e9 for r in rows],
+            [r["input_tokens"] for r in rows],
+            [r["output_tokens"] for r in rows],
+            None,
+            width,
+        )
+        if features:
+            del features["initial_outstanding"]
+        result.append(
+            {
+                "index": index,
+                "arrivals": len(rows),
+                "features": features,
+                "utilization": cost["seconds_per_input_token"] * features["input_tokens_per_second"]
+                + cost["seconds_per_output_token"] * features["output_tokens_per_second"]
+                if features
+                else None,
+            }
+        )
+    return result
+
+
+def review_design(loads, protocol):
+    """Reject plans without evaluable windows or with tuning load outside planned calibration.
+
+    Pending requests at a window boundary are only known after measuring, so the fitted domain
+    may still abstain on that feature.
+    """
+    issues = []
+    for name, load in loads.items():
+        for window in load["planned_windows"]:
+            label = f"{name}[{window['index']}]"
+            if window["arrivals"] < protocol["minimum_window_samples"]:
+                issues.append(f"{label}: {window['arrivals']} planned arrivals")
+            elif window["utilization"] > protocol["planned_utilization"]["maximum"]:
+                issues.append(f"{label}: planned utilization {window['utilization']:.2f}")
+    fitted = [
+        w["features"]
+        for name, load in loads.items()
+        if name.startswith("calibration-")
+        for w in load["planned_windows"]
+        if w["features"]
+    ]
+    if fitted:
+        bounds, scales = domain(fitted)
+        for name, load in loads.items():
+            for window in load["planned_windows"]:
+                if not name.startswith("tuning-") or not window["features"]:
+                    continue
+                keys = outside(
+                    window["features"], bounds, scales, protocol["domain_margin_fraction"]
+                )
+                if keys:
+                    issues.append(f"{name}[{window['index']}]: outside calibration {keys}")
+    if not fitted or issues:
+        raise ValueError("Campaign design cannot meet its own criteria: " + "; ".join(issues))
 
 
 def build_campaign(prepared, protocol_path, output):
@@ -38,11 +107,6 @@ def build_campaign(prepared, protocol_path, output):
         )
         if manifest != summary["loads"][spec["name"]] or manifest["load"] != spec:
             raise ValueError("Prepared manifest differs from reviewed source plan")
-        width = protocol["window_seconds"] * 10**9
-        counts = [
-            sum(i * width <= r["scheduled_offset_ns"] < (i + 1) * width for r in records)
-            for i in range(manifest["duration_ns"] // width)
-        ]
         loads[spec["name"]] = {
             "directory": str(directory.resolve().relative_to(ROOT)),
             "manifest_sha256": sha256(directory / "manifest.json"),
@@ -50,12 +114,10 @@ def build_campaign(prepared, protocol_path, output):
             "partition": spec["partition"],
             "duration_seconds": manifest["duration_ns"] / 1e9,
             "population": manifest["population"],
-            "planned_window_counts": counts,
-            "windows_with_enough_planned_arrivals": sum(
-                n >= protocol["minimum_window_samples"] for n in counts
-            ),
+            "planned_windows": planned_windows(records, manifest["duration_ns"], protocol),
             "timeline": [list(segment) for segment in timeline(spec)[0]],
         }
+    review_design(loads, protocol)
     trials = []
     rng = random.Random(protocol["order_seed"])
     for stage in ("admission", "calibration", "tuning"):
@@ -97,6 +159,15 @@ def build_campaign(prepared, protocol_path, output):
     with output.open("x") as f:
         f.write(json.dumps(record, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
     return record
+
+
+def spent(entry):
+    """A trial is used once its replay opens; an engine that never became ready measured nothing.
+
+    A run still in progress holds the experiment reservation, so execution refuses to start
+    before reconciliation; an accepted entry without events is then safe to attempt again.
+    """
+    return (ROOT / "storage/experiments/runs" / entry["run_id"] / "events.jsonl").exists()
 
 
 def verify_campaign(path, accepted_hash):
