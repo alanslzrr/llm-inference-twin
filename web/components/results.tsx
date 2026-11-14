@@ -171,7 +171,9 @@ export function Results({
               >
                 <table>
                   <caption>
-                    Fuente: resumen persistido del replay · ventanas de 300 s
+                    Fuente: resumen persistido del replay · ventanas de{" "}
+                    {data.items[0].end_offset_s - data.items[0].start_offset_s}{" "}
+                    s
                   </caption>
                   <thead>
                     <tr>
