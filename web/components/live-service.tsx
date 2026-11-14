@@ -9,10 +9,15 @@ import {
   date,
   type Observation,
 } from "../lib/observation";
+import { ProfileControl } from "./profile-change";
 
 export function LiveService({ full = false }: { full?: boolean }) {
   const { data, error, age, refresh } =
     useRead<Observation>("/api/observation");
+  const calibration = useRead<{
+    calibrated: boolean;
+    profiles: Record<string, unknown>;
+  }>(full ? "/api/calibration" : null, 0);
   const [node, setNode] = useState("service");
   const link = useContextLink();
   const stale =
@@ -140,9 +145,7 @@ export function LiveService({ full = false }: { full?: boolean }) {
               >
                 Ver experimentos
               </Link>
-              <Link href={link("/gemelo")}>
-                Gemelo · pendiente de calibración
-              </Link>
+              <Link href={link("/gemelo")}>Ver el gemelo</Link>
             </div>
           </section>
           <div
@@ -211,8 +214,7 @@ export function LiveService({ full = false }: { full?: boolean }) {
               >
                 <table>
                   <caption>
-                    Perfiles aptos para ensayos de piloto; capacidad sostenida
-                    pendiente de validar
+                    Perfiles aptos y su calibración en la referencia congelada
                   </caption>
                   <thead>
                     <tr>
@@ -228,9 +230,10 @@ export function LiveService({ full = false }: { full?: boolean }) {
                           <th>{name}</th>
                           <td>{profile.max_num_seqs}</td>
                           <td>
-                            {profile.calibrated
+                            {calibration.data?.calibrated &&
+                            name in calibration.data.profiles
                               ? "Calibrado"
-                              : "Pendiente · CP-08"}
+                              : "Sin calibración vigente"}
                           </td>
                         </tr>
                       ),
@@ -238,6 +241,14 @@ export function LiveService({ full = false }: { full?: boolean }) {
                   </tbody>
                 </table>
               </div>
+              <ProfileControl
+                experimentId={error || stale ? null : data.active_experiment_id}
+                effective={
+                  error || stale ? null : data.engine.effective_profile
+                }
+                pendingId={data.pending_change_id}
+                profiles={Object.keys(data.selection.profiles)}
+              />
             </section>
           )}
         </>
