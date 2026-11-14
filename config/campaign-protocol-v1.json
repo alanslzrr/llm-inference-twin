@@ -8,7 +8,7 @@
     "serial",
     "concurrent"
   ],
-  "window_seconds": 300,
+  "window_seconds": 600,
   "minimum_window_samples": 100,
   "repetitions": {
     "admission": 1,
@@ -21,7 +21,7 @@
     "high",
     "high-low"
   ],
-  "regime_labels": "Intended relative levels; saturation classification requires measurements",
+  "regime_labels": "Planned utilization levels below the serial capacity seen in admission; measurements classify the regime",
   "order_seed": 23,
   "cooldown_seconds": 15,
   "error_limits": {
@@ -29,14 +29,12 @@
     "completed_requests_per_second": 0.1
   },
   "minimum_tuning_coverage": 0.8,
+  "freeze_gate": "Known-load (oracle) coverage and error limits per profile; causal forecast and persistence baseline are reported, never gating",
   "minimum_replicate_runs": 2,
   "feature_names": [
     "arrival_rate",
-    "mean_input_tokens",
-    "p95_input_tokens",
-    "mean_output_tokens",
-    "p95_output_tokens",
-    "arrival_cv",
+    "input_tokens_per_second",
+    "output_tokens_per_second",
     "initial_outstanding"
   ],
   "candidate_radii": [
@@ -45,7 +43,13 @@
     1.0
   ],
   "domain_margin_fraction": 0.05,
-  "causal_history_seconds": 300,
+  "planned_utilization": {
+    "seconds_per_input_token": 0.002259,
+    "seconds_per_output_token": 0.02015,
+    "maximum": 0.85,
+    "source": "Least-squares serial service time from an admission run; planning bound only, never a prediction"
+  },
+  "causal_history_seconds": 600,
   "minimum_completed_outputs": 30,
   "test_policy": "Never execute test during CP-08; freeze artifact before final test",
   "invalid_policy": "Retain all attempts; invalid runs and insufficient windows never fit; no automatic reruns",

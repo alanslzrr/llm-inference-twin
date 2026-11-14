@@ -6,7 +6,7 @@
   "p95_emission_delay_limit_ms": 20,
   "max_emission_delay_limit_ms": 100,
   "minimum_window_samples": 100,
-  "window_seconds": 300,
+  "window_seconds": 600,
   "max_swap_growth_mib": 1536,
   "minimum_free_memory_percent": 10,
   "allowed_token_id_min": 1000,
