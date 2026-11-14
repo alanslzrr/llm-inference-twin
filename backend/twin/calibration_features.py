@@ -1,17 +1,14 @@
 """As-of features for causal forecasts, and explicitly separate future-load oracle features."""
 
 import math
-from statistics import mean, pstdev
 
 from twin.replay_metrics import percentile95
 
+# Only quantities the campaign varies by design; slice-level token noise is not a domain axis.
 FEATURES = (
     "arrival_rate",
-    "mean_input_tokens",
-    "p95_input_tokens",
-    "mean_output_tokens",
-    "p95_output_tokens",
-    "arrival_cv",
+    "input_tokens_per_second",
+    "output_tokens_per_second",
     "initial_outstanding",
 )
 
@@ -19,21 +16,17 @@ FEATURES = (
 def load_features(arrivals, inputs, outputs, outstanding, seconds=300):
     if not arrivals or not inputs or not outputs:
         return None
-    buckets = [0] * 10
-    for offset in arrivals:
-        if not 0 <= offset < seconds:
-            raise ValueError("Arrival outside feature interval")
-        buckets[min(9, int(offset / seconds * 10))] += 1
+    if any(not 0 <= offset < seconds for offset in arrivals):
+        raise ValueError("Arrival outside feature interval")
+    rate = len(arrivals) / seconds
+    # Token rates use per-request means so causal inputs may come from completed requests only.
     return dict(
         zip(
             FEATURES,
             [
-                len(arrivals) / seconds,
-                mean(inputs),
-                percentile95(inputs),
-                mean(outputs),
-                percentile95(outputs),
-                pstdev(buckets) / mean(buckets),
+                rate,
+                rate * sum(inputs) / len(inputs),
+                rate * sum(outputs) / len(outputs),
                 outstanding,
             ],
             strict=True,
