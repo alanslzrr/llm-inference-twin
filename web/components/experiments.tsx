@@ -20,8 +20,20 @@ type Preview = {
     };
     artifacts: { "exclusions.jsonl": { sha256: string } };
     duration_ns: number;
+    load: { name: string; partition: string; start: string; end: string };
   };
 };
+const loads: [string, string][] = [
+  ["calibration-smoke", "Prueba breve · 500 s"],
+  ["calibration-low", "Calibración · baja"],
+  ["calibration-medium", "Calibración · media"],
+  ["calibration-high", "Calibración · alta"],
+  ["calibration-high-low", "Calibración · alta→baja"],
+  ["tuning-low", "Ajuste · baja"],
+  ["tuning-medium", "Ajuste · media"],
+  ["tuning-high", "Ajuste · alta"],
+  ["tuning-high-low", "Ajuste · alta→baja"],
+];
 type Pending = {
   key: string;
   body: {
@@ -49,6 +61,7 @@ const labels: Record<string, string> = {
   starting: "Arrancando motor",
   warming: "Calentando",
   replaying: "Reproduciendo carga",
+  changing_profile: "Cambiando de perfil",
 };
 const messages: Record<string, string> = {
   service_busy:
@@ -115,6 +128,7 @@ export function Experiments() {
   const [runFilter, setRunFilter] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  const [load, setLoad] = useState("calibration-smoke");
   const [profile, setProfile] = useState("serial");
   const [speed, setSpeed] = useState(1);
   const [runs, setRuns] = useState<Experiment[]>([]);
@@ -297,19 +311,38 @@ export function Experiments() {
         >
           <h2 id="prepare-title">Preparar carga</h2>
           <p>
-            Conversation · calibración · 12 mayo 2024, 00:00:00–00:00:05 UTC.
+            Cargas revisadas de calibración y ajuste. El test final permanece
+            reservado.
           </p>
-          <p>
-            Solo está habilitado el segmento inicial validado. Ajuste y test
-            permanecen reservados.
-          </p>
+          <div className="load-field">
+            <label htmlFor="load-name">Carga</label>
+            <select
+              id="load-name"
+              value={load}
+              disabled={busy || !!pending}
+              onChange={(e) => {
+                setLoad(e.target.value);
+                setPreview(null);
+                setConfirmed(false);
+              }}
+            >
+              {loads.map(([name, label]) => (
+                <option key={name} value={name}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             className="button secondary"
             disabled={busy || !!pending}
             onClick={() =>
               void action(async () => {
                 setPreview(
-                  await api<Preview>("/api/loads/preview", mutation({})),
+                  await api<Preview>(
+                    "/api/loads/preview",
+                    mutation({ load_name: load }),
+                  ),
                 );
                 setConfirmed(false);
               })
@@ -319,6 +352,10 @@ export function Experiments() {
           </button>
           {preview && (
             <div className="experiment-review">
+              <p>
+                Conversation · {preview.manifest.load.partition} ·{" "}
+                {preview.manifest.load.start}–{preview.manifest.load.end}.
+              </p>
               <h3>Exclusiones de la carga</h3>
               <p>
                 <strong>
@@ -351,9 +388,17 @@ export function Experiments() {
                   disabled={!!pending}
                   onChange={(e) => setSpeed(Number(e.target.value))}
                 >
-                  <option value={1}>Base · 500 segundos</option>
-                  <option value={2}>Doble · 250 segundos</option>
-                  <option value={4}>Cuádruple · 125 segundos</option>
+                  {[
+                    [1, "Base"],
+                    [2, "Doble"],
+                    [4, "Cuádruple"],
+                  ].map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label} ·{" "}
+                      {preview.manifest.duration_ns / 1e9 / Number(value)}{" "}
+                      segundos
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="check-label">
@@ -363,7 +408,9 @@ export function Experiments() {
                   disabled={!!pending}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                He revisado y acepto las 50 exclusiones de esta carga.
+                He revisado y acepto las{" "}
+                {preview.manifest.population.excluded.requests} exclusiones de
+                esta carga.
               </label>
             </div>
           )}

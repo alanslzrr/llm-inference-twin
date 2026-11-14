@@ -80,6 +80,12 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 "failed",
                 "interrupted",
                 "rejected",
+                "profile_change_requested",
+                "profile_change_phase",
+                "profile_change_completed",
+                "profile_change_cancelled",
+                "profile_change_failed",
+                "profile_change_interrupted",
               ].map((x) => (
                 <option key={x}>{x}</option>
               ))}
