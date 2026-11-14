@@ -1,0 +1,7 @@
+{
+  "drain_timeout_seconds": 90,
+  "drain_source": "Worst observed time to empty the client queue after any send in the 26 CP-08 trials: 32.2 s serial, 56.0 s concurrent",
+  "readiness_timeout_seconds": 360,
+  "port_release_seconds": 30,
+  "verified_engine_arguments": ["max_num_seqs", "max_num_batched_tokens", "max_model_len"]
+}
