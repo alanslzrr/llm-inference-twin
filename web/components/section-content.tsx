@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
 import { ArrowClockwise } from "@phosphor-icons/react";
-import { date, number, useContextLink, useRead } from "../lib/observation";
+import {
+  date,
+  number,
+  useContextLink,
+  useRead,
+  type Observation,
+} from "../lib/observation";
+import { Scenarios } from "./scenarios";
 type Report = {
   status: string;
   calibrated: boolean;
@@ -62,16 +69,14 @@ const labels: Record<string, string> = {
 export function SectionContent() {
   const link = useContextLink();
   const { data, error, refresh } = useRead<Report>("/api/calibration");
+  const observation = useRead<Observation>("/api/observation");
   return (
     <>
       <div className="page-heading">
         <div>
           <p className="eyebrow">MODELO EMPÍRICO</p>
           <h1>Gemelo</h1>
-          <p>
-            Campaña experimental, suficiencia de los datos y validación de
-            perfiles.
-          </p>
+          <p>Campaña experimental, validación de perfiles y escenarios.</p>
         </div>
         <button className="button secondary" onClick={refresh}>
           <ArrowClockwise size={17} aria-hidden />
@@ -99,7 +104,7 @@ export function SectionContent() {
           <>
             <p>
               {data.calibrated && !error
-                ? "La referencia está congelada para la evaluación final. Todavía no se ha validado con el test reservado."
+                ? "Referencia congelada."
                 : "Perfiles pendientes de calibración validada. No hay predicciones habilitadas."}
             </p>
             {data.reason && <p>{data.reason}</p>}
@@ -327,11 +332,19 @@ export function SectionContent() {
           <Link href={link("/resumen")}>Volver al resumen</Link>
           <Link href={link("/experimentos")}>Ver mediciones</Link>
         </div>
-        <p className="section-note">
-          Los escenarios y recomendaciones se incorporarán tras delimitar el
-          dominio válido. Aplicar un perfil requerirá tu autorización explícita.
-        </p>
       </section>
+      {data?.calibrated && !error ? (
+        <Scenarios
+          profile={observation.data?.engine.effective_profile ?? null}
+        />
+      ) : (
+        <p className="section-note">
+          Los escenarios necesitan una referencia congelada.
+        </p>
+      )}
+      <p className="section-note">
+        Aplicar un perfil requerirá tu autorización explícita.
+      </p>
     </>
   );
 }

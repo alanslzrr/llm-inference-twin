@@ -1386,6 +1386,14 @@ button:active:not(:disabled) {
   max-width: 100%;
   font: inherit;
 }
+/* Long load descriptions wrap inside the form instead of widening the page. */
+.scenario-form label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.scenario-history .text-link {
+  white-space: normal;
+  text-align: left;
+}
 .live-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
