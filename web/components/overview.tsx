@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Results } from "./results";
 import { EngineSignals, EngineStatus, RefreshButton } from "./engine";
+import { NextWindow } from "./forecast";
 import { PageHeader, Panel } from "./page";
 import { EmptyState } from "./ui/empty-state";
 import { Select } from "./ui/select";
@@ -59,6 +60,13 @@ export function Overview() {
         }
       />
       <EngineSignals live={live} />
+      {live.current && live.data?.active_experiment_id && (
+        <NextWindow
+          experimentId={live.data.active_experiment_id}
+          effective={live.data.engine.effective_profile}
+          standalone
+        />
+      )}
       {runs.error && (
         <p role="alert" className="form-error">
           No se pudo leer el historial.
