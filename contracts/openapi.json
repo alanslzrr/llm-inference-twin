@@ -359,6 +359,80 @@
         "title": "Experiment",
         "type": "object"
       },
+      "Forecast": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_profile": {
+            "title": "Current Profile",
+            "type": "string"
+          },
+          "experiment_id": {
+            "format": "uuid",
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "features": {
+            "additionalProperties": true,
+            "title": "Features",
+            "type": "object"
+          },
+          "horizon_end_s": {
+            "title": "Horizon End S",
+            "type": "number"
+          },
+          "horizon_start_s": {
+            "title": "Horizon Start S",
+            "type": "number"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "profiles": {
+            "additionalProperties": true,
+            "title": "Profiles",
+            "type": "object"
+          },
+          "recommendation": {
+            "additionalProperties": true,
+            "title": "Recommendation",
+            "type": "object"
+          },
+          "segment": {
+            "title": "Segment",
+            "type": "integer"
+          },
+          "slo_p95_ttft_ms": {
+            "title": "Slo P95 Ttft Ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "created_at",
+          "model_version",
+          "segment",
+          "index",
+          "horizon_start_s",
+          "horizon_end_s",
+          "current_profile",
+          "slo_p95_ttft_ms",
+          "features",
+          "profiles",
+          "recommendation"
+        ],
+        "title": "Forecast",
+        "type": "object"
+      },
       "Health": {
         "additionalProperties": false,
         "properties": {
@@ -850,7 +924,9 @@
               "tuning-low",
               "tuning-medium",
               "tuning-high",
-              "tuning-high-low"
+              "tuning-high-low",
+              "test-day2-medium",
+              "test-day2-high-low"
             ],
             "title": "Load Name",
             "type": "string"
@@ -875,6 +951,17 @@
             "format": "uuid",
             "title": "Experiment Id",
             "type": "string"
+          },
+          "forecast_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Index"
           },
           "id": {
             "format": "uuid",
@@ -950,6 +1037,7 @@
           "actor",
           "experiment_id",
           "scenario_id",
+          "forecast_index",
           "previous",
           "profile",
           "state",
@@ -969,6 +1057,18 @@
             "format": "uuid",
             "title": "Experiment Id",
             "type": "string"
+          },
+          "forecast_index": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forecast Index"
           },
           "profile": {
             "enum": [
@@ -2306,6 +2406,105 @@
           }
         ],
         "summary": "Detail"
+      }
+    },
+    "/api/v1/experiments/{id}/forecasts": {
+      "get": {
+        "operationId": "forecasts_api_v1_experiments__id__forecasts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-actor-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-zA-Z0-9_-]{1,200}$",
+              "title": "X-Actor-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Forecast"
+                  },
+                  "title": "Response Forecasts Api V1 Experiments  Id  Forecasts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forecasts"
       }
     },
     "/api/v1/experiments/{id}/requests": {

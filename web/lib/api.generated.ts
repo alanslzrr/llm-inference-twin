@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/experiments/{id}/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Forecasts */
+        get: operations["forecasts_api_v1_experiments__id__forecasts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments/{id}/requests": {
         parameters: {
             query?: never;
@@ -472,6 +489,45 @@ export interface components {
              */
             updated_at: string;
         };
+        /** Forecast */
+        Forecast: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Current Profile */
+            current_profile: string;
+            /**
+             * Experiment Id
+             * Format: uuid
+             */
+            experiment_id: string;
+            /** Features */
+            features: {
+                [key: string]: unknown;
+            };
+            /** Horizon End S */
+            horizon_end_s: number;
+            /** Horizon Start S */
+            horizon_start_s: number;
+            /** Index */
+            index: number;
+            /** Model Version */
+            model_version: string;
+            /** Profiles */
+            profiles: {
+                [key: string]: unknown;
+            };
+            /** Recommendation */
+            recommendation: {
+                [key: string]: unknown;
+            };
+            /** Segment */
+            segment: number;
+            /** Slo P95 Ttft Ms */
+            slo_p95_ttft_ms: number;
+        };
         /** Health */
         Health: {
             /**
@@ -688,7 +744,7 @@ export interface components {
              * @default calibration-smoke
              * @enum {string}
              */
-            load_name: "calibration-smoke" | "calibration-low" | "calibration-medium" | "calibration-high" | "calibration-high-low" | "tuning-low" | "tuning-medium" | "tuning-high" | "tuning-high-low";
+            load_name: "calibration-smoke" | "calibration-low" | "calibration-medium" | "calibration-high" | "calibration-high-low" | "tuning-low" | "tuning-medium" | "tuning-high" | "tuning-high-low" | "test-day2-medium" | "test-day2-high-low";
         };
         /** ProfileChange */
         ProfileChange: {
@@ -704,6 +760,8 @@ export interface components {
              * Format: uuid
              */
             experiment_id: string;
+            /** Forecast Index */
+            forecast_index: number | null;
             /**
              * Id
              * Format: uuid
@@ -739,6 +797,8 @@ export interface components {
              * Format: uuid
              */
             experiment_id: string;
+            /** Forecast Index */
+            forecast_index?: number | null;
             /**
              * Profile
              * @enum {string}
@@ -1363,6 +1423,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    forecasts_api_v1_experiments__id__forecasts_get: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-actor-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"][];
                 };
             };
             /** @description Unauthorized */
