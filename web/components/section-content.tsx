@@ -24,8 +24,9 @@ type Report = {
   error_limits: { p95_ttft_ms: number; completed_requests_per_second: number };
   minimum_coverage: number;
   candidate_evaluations: {
-    radius: number;
+    profile: string;
     accepted: boolean;
+    parameters: Record<string, number> | null;
     metrics: {
       mode: string;
       coverage: number;
@@ -138,7 +139,8 @@ export function SectionContent() {
                   <strong>{number(data.minimum_coverage * 100, 0)} %</strong>
                 </div>
                 <small>
-                  Por perfil y modo, entre las oportunidades de evaluación.
+                  Por perfil y con carga conocida, entre las oportunidades de
+                  evaluación.
                 </small>
               </section>
             </div>
@@ -180,9 +182,8 @@ export function SectionContent() {
               <section aria-label="Dominio medido">
                 <h3>Dominio observado por perfil</h3>
                 <p>
-                  Estos rangos describen la calibración. Una predicción exige
-                  además cercanía y soporte de al menos dos ejecuciones
-                  independientes.
+                  Estos rangos describen la calibración. Fuera de ellos, la
+                  referencia se abstiene.
                 </p>
                 {Object.entries(data.profiles).map(([profile, p]) => (
                   <details key={profile}>
@@ -193,11 +194,10 @@ export function SectionContent() {
                           <dt>
                             {{
                               arrival_rate: "Llegadas (solicitudes/s)",
-                              mean_input_tokens: "Entrada media (tokens)",
-                              p95_input_tokens: "P95 de entrada (tokens)",
-                              mean_output_tokens: "Salida media (tokens)",
-                              p95_output_tokens: "P95 de salida (tokens)",
-                              arrival_cv: "Variación de llegadas (coeficiente)",
+                              input_tokens_per_second:
+                                "Entrada ofrecida (tokens/s)",
+                              output_tokens_per_second:
+                                "Salida ofrecida (tokens/s)",
                               initial_outstanding:
                                 "Peticiones cliente pendientes",
                             }[key] ?? key}
@@ -222,9 +222,11 @@ export function SectionContent() {
               <>
                 <h3>Error y cobertura observados en ajuste</h3>
                 <p className="muted">
-                  Oráculo: carga futura conocida. Causal: información disponible
-                  en el instante de predecir. La primera ventana inicializa el
-                  historial causal.
+                  Simulación del planificador del motor con parámetros ajustados
+                  en calibración. Oráculo: carga futura conocida. Causal:
+                  información disponible en el instante de predecir.
+                  Persistencia: métricas de la ventana anterior. La primera
+                  ventana inicializa el historial.
                 </p>
                 <div
                   className="table-scroll"
@@ -235,7 +237,7 @@ export function SectionContent() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Radio normalizado</th>
+                        <th>Perfil</th>
                         <th>Modo</th>
                         <th>Ventanas predichas / evaluadas</th>
                         <th>Cobertura</th>
@@ -247,10 +249,16 @@ export function SectionContent() {
                     <tbody>
                       {data.candidate_evaluations.flatMap((c) =>
                         c.metrics.map((m) => (
-                          <tr key={`${c.radius}-${m.mode}`}>
-                            <th>{c.radius}</th>
+                          <tr key={`${c.profile}-${m.mode}`}>
+                            <th>{c.profile}</th>
                             <td>
-                              {m.mode === "oracle" ? "Oráculo" : "Causal"}
+                              {
+                                {
+                                  oracle: "Oráculo",
+                                  causal: "Causal",
+                                  persistence: "Persistencia",
+                                }[m.mode]
+                              }
                             </td>
                             <td>
                               {m.predicted_windows} / {m.total_windows}
@@ -272,11 +280,13 @@ export function SectionContent() {
                                 : `${number(m.errors.completed_requests_per_second.maximum * 100)} %`}
                             </td>
                             <td>
-                              {c.accepted
-                                ? "Superados por perfil"
-                                : m.total_windows
-                                  ? "No superados"
-                                  : "Pendientes"}
+                              {m.mode !== "oracle"
+                                ? "Informativo"
+                                : c.accepted
+                                  ? "Superados"
+                                  : m.total_windows
+                                    ? "No superados"
+                                    : "Pendientes"}
                             </td>
                           </tr>
                         )),
@@ -287,7 +297,9 @@ export function SectionContent() {
                 <p>
                   «—» indica que no hay un error medible. La abstención reduce
                   cobertura; no cuenta como predicción acertada. El modelo debe
-                  superar los criterios por separado para ambos perfiles.
+                  superar los criterios con carga conocida por separado para
+                  ambos perfiles; el pronóstico causal y la persistencia se
+                  publican sin decidir la congelación.
                 </p>
               </>
             )}
