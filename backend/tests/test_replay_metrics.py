@@ -54,3 +54,23 @@ def test_emission_and_unsent_requests_invalidate_replay():
     assert not result["valid_replay"] and "max_emission_delay" in result["invalid_reasons"]
     events.append({"state": "not_sent", "sent_ns": None})
     assert "requests_not_emitted" in summarize(events, 0, int(300e9))["invalid_reasons"]
+
+
+def test_window_cut_by_a_pause_counts_only_its_own_sends():
+    second = 10**9
+    events = [
+        {
+            "sent_ns": t * second,
+            "state": "completed",
+            "ttft_ms": 10,
+            "finished_ns": t * second + 1,
+            "emission_delay_ms": 0,
+            "usage": {"completion_tokens": 1},
+        }
+        for t in (1, 2, 5, 6)
+    ]
+    pauses = [{"paused_ns": 3 * second, "resumed_ns": 4 * second}]
+    summary = summarize(events, 0, 10 * second, window_seconds=10, minimum_samples=1, pauses=pauses)
+    cut, resumed = summary["windows"]
+    assert (cut["sample_count"], cut["reasons"]) == (2, ["cut_by_pause"])
+    assert resumed["sample_count"] == 2 and resumed["start_offset_s"] == 4

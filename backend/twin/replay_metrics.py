@@ -8,7 +8,10 @@ def percentile95(values):
     return values[math.ceil(0.95 * len(values)) - 1] if values else None
 
 
-def windows(events, start_ns, now_ns, width_s=300, minimum_samples=100, run_valid=True):
+def windows(
+    events, start_ns, now_ns, width_s=300, minimum_samples=100, run_valid=True, until_ns=None
+):
+    """`until_ns` closes send cohorts at a pause; completions still count where they land."""
     width_ns = int(width_s * 1e9)
     if width_ns <= 0 or minimum_samples <= 0 or now_ns < start_ns:
         raise ValueError("Invalid window parameters")
@@ -16,9 +19,8 @@ def windows(events, start_ns, now_ns, width_s=300, minimum_samples=100, run_vali
     result = []
     for index in range(count):
         left, right = start_ns + index * width_ns, start_ns + (index + 1) * width_ns
-        cohort = [
-            e for e in events if e.get("sent_ns") is not None and left <= e["sent_ns"] < right
-        ]
+        edge = right if until_ns is None else min(right, until_ns)
+        cohort = [e for e in events if e.get("sent_ns") is not None and left <= e["sent_ns"] < edge]
         pending = sum(e["state"] in ("pending", "running") for e in cohort)
         ended = now_ns >= right and pending == 0
         firsts = [e["ttft_ms"] for e in cohort if e.get("ttft_ms") is not None]
@@ -77,6 +79,31 @@ def windows(events, start_ns, now_ns, width_s=300, minimum_samples=100, run_vali
     return result
 
 
+def segmented(events, start_ns, end_ns, pauses, width_s, minimum_samples, run_valid):
+    """Windows restart after every pause; a window cut by a pause is never evaluable."""
+    bounds = [start_ns, *(n for p in pauses for n in (p["paused_ns"], p["resumed_ns"])), end_ns]
+    result = []
+    for segment, (left, right) in enumerate(zip(bounds[::2], bounds[1::2], strict=True)):
+        for window in windows(
+            events, left, max(left, right), width_s, minimum_samples, run_valid, right
+        ):
+            begin = (left - start_ns) / 1e9 + window["index"] * width_s
+            if segment < len(pauses) and "window_open_or_pending" in window["reasons"]:
+                window["reasons"].remove("window_open_or_pending")
+                window["reasons"].append("cut_by_pause")
+            result.append(
+                window
+                | {
+                    "index": len(result),
+                    "segment": segment,
+                    "segment_index": window["index"],
+                    "start_offset_s": begin,
+                    "end_offset_s": begin + width_s,
+                }
+            )
+    return result
+
+
 def summarize(
     events,
     start_ns,
@@ -85,6 +112,7 @@ def summarize(
     max_limit_ms=100,
     window_seconds=300,
     minimum_samples=100,
+    pauses=(),
 ):
     emitted = [e for e in events if e.get("sent_ns") is not None]
     delays = [e["emission_delay_ms"] for e in emitted]
@@ -114,7 +142,11 @@ def summarize(
         "valid_replay": not issues,
         "invalid_reasons": issues,
         "elapsed_seconds": max(0, end_ns - start_ns) / 1e9,
-        "windows": windows(
+        "windows": segmented(
+            events, start_ns, end_ns, pauses, window_seconds, minimum_samples, not issues
+        )
+        if pauses
+        else windows(
             events,
             start_ns,
             max(start_ns, end_ns),
