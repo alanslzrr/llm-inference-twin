@@ -64,7 +64,7 @@ OpenAPI se exporta desde código; no se publica un endpoint de documentación en
 
 ### Rutas de dominio por fase
 
-CP-06 implementa preparación revisada, experimentos, operaciones y actividad por ID. El [contrato de coordinación](coordinacion-experimentos.md) concreta entradas, estados y persistencia; OpenAPI contiene las rutas disponibles. CP-07 añade las ventanas y CP-09 los escenarios; los cambios de perfil siguen pendientes.
+CP-06 implementa preparación revisada, experimentos, operaciones y actividad por ID. El [contrato de coordinación](coordinacion-experimentos.md) concreta entradas, estados y persistencia; OpenAPI contiene las rutas disponibles. CP-07 añade las ventanas, CP-09 los escenarios y CP-10 los cambios de perfil.
 
 | Método y ruta interna | Entrada / respuesta | Checkpoint |
 |---|---|---|
@@ -78,8 +78,9 @@ CP-06 implementa preparación revisada, experimentos, operaciones y actividad po
 | `GET /api/v1/scenarios/sources` | → cargas registradas compatibles con la referencia | CP-09 implementado |
 | `POST /api/v1/scenarios` | carga registrada, cambio de llegadas, horizonte y perfil actual → estimación por perfil, evaluabilidad y recomendación | CP-09 implementado |
 | `GET /api/v1/scenarios`, `GET /api/v1/scenarios/{id}` | `limit` o UUID → escenarios guardados y vigencia | CP-09 implementado |
-| `POST /api/v1/profile-changes` | perfil, escenario opcional, actor y clave → 202 + `Operation` | CP-10 |
-| `GET /api/v1/operations/{id}` | UUID → `Operation` | CP-06 implementado; control en CP-10 |
+| `POST /api/v1/profile-changes` | experimento, perfil, escenario opcional, actor y clave → 202 + `Operation` | CP-10 implementado |
+| `GET /api/v1/profile-changes`, `GET /api/v1/profile-changes/{id}` | experimento opcional, `limit` o UUID → cambios con fases, resultado y evaluación | CP-10 implementado |
+| `GET /api/v1/operations/{id}` | UUID → `Operation` | CP-06 implementado; cambios de perfil desde CP-10 |
 | `GET /api/v1/activity` | ejecución opcional y cursor → página de eventos | CP-06 implementado; filtros/vista global en CP-07 |
 
 ### Reglas comunes
@@ -104,6 +105,7 @@ CP-06 implementa preparación revisada, experimentos, operaciones y actividad po
 | `storage/auth.sqlite` | Usuarios, cuentas, sesiones, límites de frecuencia y operadores autorizados desde CP-02. |
 | `storage/experiments/experiments.sqlite` | Operaciones, experimentos, revisiones de carga, eventos y actividad desde CP-06. |
 | `storage/scenarios/{uuid}.json` | Escenario, supuestos, versión de la referencia, estimaciones y recomendación desde CP-09. |
+| Tabla `changes` en SQLite | Cambios de perfil con actor, escenario, perfiles anterior/nuevo, fases, tiempos y evaluación posterior desde CP-10. |
 | `storage/experiments/runs/{uuid}/` | Manifiesto y agregados en `run.json`, peticiones en `events.jsonl`, recursos/métricas/snapshots desde CP-06. |
 | Tabla `activity` en SQLite | Historial transaccional de acciones, fases, actor y rechazos; sustituye el archivo JSONL propuesto. |
 | `data/`, `models/` | Trazas y derivados preparados en CP-04; pesos y manifiestos locales de candidatos verificados en CP-03. |

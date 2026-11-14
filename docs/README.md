@@ -17,3 +17,5 @@
 13. [Campaña y calibración](campana-y-calibracion.md): protocolo de CP-08, referencia del planificador, evaluación causal/oráculo y resultados de la campaña.
 
 14. [Escenarios y recomendaciones](escenarios-y-recomendaciones.md): cálculo, regla de recomendación y resultados de CP-09.
+
+15. [Cambio autorizado de perfil](cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
