@@ -256,3 +256,13 @@ Quería poder plantear qué ocurre ante más carga sin salir de lo que medí. Po
 Mantengo el objetivo de 800 ms aunque ningún perfil lo alcance. Con unos 2,1 ms por token de prefill y entradas de 1800–1900 tokens en el P95, la primera respuesta ronda los 4 s incluso con la cola vacía, así que prefiero mostrar el margen de cada perfil antes que rebajar el objetivo. Solo recomiendo cambiar cuando el perfil actual incumple y el otro reduce el peor P95 previsto en más de un 15 %, el error admitido del gemelo; por debajo de ese margen la diferencia no es concluyente y mantengo el perfil. Si algún perfil no es evaluable, no recomiendo.
 
 Con las cargas de ajuste, un +40 % durante cinco minutos lleva al perfil concurrente en los niveles bajo y medio, y en los altos la carga sale del dominio. El cálculo y los resultados están en [escenarios y recomendaciones](escenarios-y-recomendaciones.md).
+
+## KD-22. Cambio de perfil como pausa dentro del replay
+
+**CP-10 validado.**
+
+Quería que el cambio de perfil fuera una acción real sobre el servicio y no una simulación, pero sin que el reinicio contaminara la medición. Por eso lo aplico como una pausa dentro del experimento: detengo las llegadas, espero a que terminen las peticiones enviadas, reinicio el motor con el otro perfil y reanudo desplazando el resto del calendario. Así la ventana posterior empieza con la cola vacía, que es justo el estado que el gemelo sabe predecir, y el coste de la transición se mide por separado en lugar de esconderse en el P95.
+
+Doy la configuración por aplicada solo cuando el propio motor declara los argumentos esperados al arrancar, no porque el comando los incluya. Antes de aplicar vuelvo a validar la recomendación: si cambió la referencia o el perfil de partida, la rechazo. Fijé el límite de drenaje en 90 s a partir del peor caso de la campaña, 56 s, y si se supera cancelo el cambio y mantengo el perfil anterior.
+
+En las dos ejecuciones reales el gemelo acertó la primera ventana tras pasar a concurrente con un error del 0,05 % y del 0,15 %, y estimó que seguir en serial habría dejado el P95 un 34 % más alto. El cambio costó unos 52 s sin admitir llegadas, casi todo el arranque del motor. El detalle está en [cambio autorizado de perfil](cambio-de-perfil.md).
