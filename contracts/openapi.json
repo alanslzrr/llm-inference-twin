@@ -1052,7 +1052,7 @@
             "type": "string"
           },
           "window_seconds": {
-            "default": 300,
+            "default": 600,
             "exclusiveMinimum": 0,
             "title": "Window Seconds",
             "type": "integer"

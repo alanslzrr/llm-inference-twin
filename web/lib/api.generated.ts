@@ -691,7 +691,7 @@ export interface components {
             trace_sha256: string;
             /**
              * Window Seconds
-             * @default 300
+             * @default 600
              */
             window_seconds: number;
         };

@@ -122,7 +122,7 @@ class RunManifest(Contract):
     profile_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     core_version: str
     plugin_version: str
-    window_seconds: int = Field(default=300, gt=0)
+    window_seconds: int = Field(default=600, gt=0)
 
 
 class RequestEvent(Contract):
