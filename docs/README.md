@@ -14,4 +14,4 @@
 
 12. [Observación y resultados](observacion-y-resultados.md): estado actual, ventanas históricas, filtros, navegación contextual y evidencia de CP-07.
 
-13. [Campaña y calibración](campana-y-calibracion.md): protocolo de CP-08, tabla empírica, evaluación causal/oráculo, admisión validada y trabajo experimental pendiente.
+13. [Campaña y calibración](campana-y-calibracion.md): protocolo de CP-08, referencia del planificador, evaluación causal/oráculo y resultados de la campaña.
