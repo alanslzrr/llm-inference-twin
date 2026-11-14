@@ -3,9 +3,11 @@ import { access } from "./access";
 
 const uuid = "[0-9a-fA-F-]{36}";
 const read = new RegExp(
-  `^(experiments(?:/${uuid}(?:/windows|/requests(?:/[0-9]+)?)?)?|operations/${uuid}|activity|observation|calibration)$`,
+  `^(experiments(?:/${uuid}(?:/windows|/requests(?:/[0-9]+)?)?)?|operations/${uuid}|activity|observation|calibration|scenarios(?:/sources|/${uuid})?)$`,
 );
-const write = new RegExp(`^(loads/preview|experiments(?:/${uuid}/stop)?)$`);
+const write = new RegExp(
+  `^(loads/preview|experiments(?:/${uuid}/stop)?|scenarios)$`,
+);
 
 export async function experimentProxy(request: Request, segments: string[]) {
   const session = await access();
