@@ -83,15 +83,18 @@ def artifact(tmp_path, monkeypatch):
 
 def test_audit_preserves_invalid_windows_and_recomputes_targets(artifact):
     campaign, ledger, path, record = artifact
-    rows, provenance = module.collect(campaign, ledger, "c")
+    rows, provenance, runs = module.collect(campaign, ledger, "c")
     assert len(rows) == 2 and all(r["evaluable"] for r in rows)
     assert rows[0]["causal"]["values"] is None
-    assert rows[1]["causal"]["values"]["mean_output_tokens"] == 2
-    assert len(provenance) == 1
+    assert rows[1]["causal"]["values"]["output_tokens_per_second"] == pytest.approx(2 / 300)
+    assert (
+        len(provenance) == 1
+        and runs[provenance[0]["run_id"]]["events"] == record["replay"]["events"]
+    )
     record["state"] = "invalid"
     path.write_text(json.dumps(record))
     ledger["trials"]["trial"]["run_sha256"] = sha256(path)
-    rows, _ = module.collect(campaign, ledger, "c")
+    rows, _, _ = module.collect(campaign, ledger, "c")
     assert len(rows) == 2 and not any(r["evaluable"] for r in rows)
     record["replay"]["summary"]["windows"][0]["p95_ttft_ms"] = 999
     path.write_text(json.dumps(record))
@@ -114,5 +117,5 @@ def test_changed_run_rejected_even_if_json_remains_valid(artifact):
 def test_saved_quality_cannot_bypass_minimum_samples(artifact):
     campaign, ledger, path, record = artifact
     campaign["protocol"]["minimum_window_samples"] = 100
-    rows, _ = module.collect(campaign, ledger, "c")
+    rows, _, _ = module.collect(campaign, ledger, "c")
     assert not any(row["evaluable"] for row in rows)

@@ -14,7 +14,7 @@ from twin.traces import sha256
 def collect(campaign, ledger, campaign_hash):
     if ledger["campaign_sha256"] != campaign_hash:
         raise ValueError("Ledger belongs to another campaign")
-    rows, provenance = [], []
+    rows, provenance, runs = [], [], {}
     width = campaign["protocol"]["window_seconds"]
     for trial in campaign["trials"]:
         entry = ledger["trials"].get(trial["id"])
@@ -63,6 +63,8 @@ def collect(campaign, ledger, campaign_hash):
                 for key in (*TARGETS, "observed_p95_ttft_ms", "sample_count", "completion_count"):
                     if stored[key] != calculated[key]:
                         raise ValueError("Window target differs from original events")
+        if events:
+            runs[id] = {"start_ns": replay["start_ns"], "events": events}
         provenance.append(
             {
                 "run_id": id,
@@ -121,4 +123,4 @@ def collect(campaign, ledger, campaign_hash):
                     "reasons": window.get("reasons", ["missing_window_summary"]),
                 }
             )
-    return rows, provenance
+    return rows, provenance, runs
