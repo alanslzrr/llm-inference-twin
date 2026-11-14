@@ -77,6 +77,7 @@ def role(model, run_id):
 
 
 def eligible(model, record):
+    """A source is served by one profile; a changed run mixes both in its windows."""
     replay = record.get("replay", {})
     return (
         record.get("state") == "validated"
@@ -85,6 +86,7 @@ def eligible(model, record):
         and record.get("protocol", {}).get("window_seconds") == model["protocol"]["window_seconds"]
         and bool(replay.get("summary", {}).get("valid_replay"))
         and bool(replay.get("events"))
+        and not any(p["engine_changed"] for p in replay.get("pauses", []))
     )
 
 

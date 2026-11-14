@@ -9,6 +9,7 @@ from twin.scenarios import ScenarioRequest, calculate, read, recent, recommend, 
 
 SERIAL = "11111111-1111-4111-8111-111111111111"
 FAST = "22222222-2222-4222-8222-222222222222"
+CHANGED = "33333333-3333-4333-8333-333333333333"
 PARAMS = {"step_seconds": 0.02, "prefill_seconds_per_token": 0.0021}
 BOUNDS = {
     "arrival_rate": [0.18, 0.26],
@@ -71,7 +72,9 @@ def record(profile="serial", speed=1):
 
 @pytest.fixture
 def twin(tmp_path, monkeypatch):
-    for id, value in [(SERIAL, record()), (FAST, record(speed=2))]:
+    changed = record()
+    changed["replay"]["pauses"] = [{"engine_changed": True}]
+    for id, value in [(SERIAL, record()), (FAST, record(speed=2)), (CHANGED, changed)]:
         (tmp_path / "runs" / id).mkdir(parents=True)
         (tmp_path / "runs" / id / "run.json").write_text(json.dumps(value))
     state = {"model": model()}
@@ -156,6 +159,7 @@ def test_recommendations_expire_when_the_reference_changes(twin):
     "values,code",
     [
         ({"source_run_id": UUID(FAST)}, "scenario_source_incompatible"),
+        ({"source_run_id": UUID(CHANGED)}, "scenario_source_incompatible"),
         ({"source_run_id": UUID(int=3)}, "scenario_source_not_found"),
         ({"horizon_seconds": 900}, "scenario_horizon_invalid"),
         ({"change_start_s": 500, "change_seconds": 300}, "scenario_horizon_invalid"),
