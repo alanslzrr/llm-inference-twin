@@ -1,13 +1,13 @@
 {
   "checkpoint": "CP-08",
-  "date": "2026-11-12",
+  "date": "2026-11-13",
   "status": "preparation_validated_checkpoint_open",
-  "campaign_sha256": "fa3c4d5b779dcd97e459686b635ced60c3dd4fa0057e55600b01ab860a402fc6",
+  "campaign_sha256": "ab2e1adb2d92690aee741c2d3beb0293c16b43b37f956cf64773cc5425805cb4",
   "planned_trials": 26,
   "completed_admission_trials": 2,
-  "remaining_replay_minutes": 240,
+  "remaining_replay_minutes": 480,
   "validation": {
-    "python_tests": 142,
+    "python_tests": 143,
     "standard_browser_tests": 13,
     "native_read_only_audit": true,
     "typecheck_build_contracts_and_format": true
@@ -15,7 +15,7 @@
   "admission_trials": [
     {
       "trial_id": "admission-low-r1-serial",
-      "run_id": "9af1023c-1e71-461f-91e5-3e4d6dd6d6ad",
+      "run_id": "598b0017-f20f-4717-9328-3418b9802066",
       "state": "completed",
       "trial": {
         "id": "admission-low-r1-serial",
@@ -25,7 +25,7 @@
         "profile": "serial",
         "load": "admission-low"
       },
-      "run_sha256": "69daf7a2cad5542e482eb75aff553c8e50d76366c55f5fc50b063516e5075d5f",
+      "run_sha256": "a57391d7f0673d0cf66452c6c9c2563b856679474c135909974d24cddf7f7bbb",
       "reason": null,
       "summary": {
         "requests": 107,
@@ -34,37 +34,37 @@
         "states": {
           "completed": 107
         },
-        "p95_emission_delay_ms": 2.2055,
-        "max_emission_delay_ms": 8.782888,
-        "observed_p95_ttft_ms": 18434.442625,
+        "p95_emission_delay_ms": 2.285291,
+        "max_emission_delay_ms": 2.55147,
+        "observed_p95_ttft_ms": 13281.243208,
         "valid_replay": true,
         "invalid_reasons": [],
-        "elapsed_seconds": 312.478761709,
+        "elapsed_seconds": 607.202270375,
         "windows": [
           {
             "index": 0,
             "start_offset_s": 0,
-            "end_offset_s": 300,
+            "end_offset_s": 600,
             "status": "final",
             "sample_count": 107,
             "pending": 0,
             "failures": 0,
             "missing_first_output": 0,
-            "observed_p95_ttft_ms": 18434.442625,
-            "p95_ttft_ms": 18434.442625,
-            "first_output_within_800ms_fraction": 0.009345794392523364,
-            "completion_count": 102,
-            "completed_requests_per_second": 0.34,
-            "output_tokens_per_second": 12.216666666666667,
-            "observed_seconds": 300.0,
-            "partial_completion_rate": 0.34,
+            "observed_p95_ttft_ms": 13281.243208,
+            "p95_ttft_ms": 13281.243208,
+            "first_output_within_800ms_fraction": 0.028037383177570093,
+            "completion_count": 104,
+            "completed_requests_per_second": 0.17333333333333334,
+            "output_tokens_per_second": 6.21,
+            "observed_seconds": 600.0,
+            "partial_completion_rate": 0.17333333333333334,
             "evaluable": true,
             "reasons": []
           },
           {
             "index": 1,
-            "start_offset_s": 300,
-            "end_offset_s": 600,
+            "start_offset_s": 600,
+            "end_offset_s": 1200,
             "status": "provisional",
             "sample_count": 0,
             "pending": 0,
@@ -73,11 +73,11 @@
             "observed_p95_ttft_ms": null,
             "p95_ttft_ms": null,
             "first_output_within_800ms_fraction": null,
-            "completion_count": 5,
+            "completion_count": 3,
             "completed_requests_per_second": null,
             "output_tokens_per_second": null,
-            "observed_seconds": 12.478761709,
-            "partial_completion_rate": 0.40068078200370416,
+            "observed_seconds": 7.202270375,
+            "partial_completion_rate": 0.4165353206418608,
             "evaluable": false,
             "reasons": [
               "window_open_or_pending",
@@ -115,7 +115,7 @@
     },
     {
       "trial_id": "admission-low-r1-concurrent",
-      "run_id": "a21abb27-0e25-43ef-8367-558bc6c02c6f",
+      "run_id": "4cad5e0e-fade-413e-9325-d4494a0e8268",
       "state": "completed",
       "trial": {
         "id": "admission-low-r1-concurrent",
@@ -125,7 +125,7 @@
         "profile": "concurrent",
         "load": "admission-low"
       },
-      "run_sha256": "dd2d98317d69984d905d73646927c1f969fb18339168a72577d0d6a69fd3c846",
+      "run_sha256": "eb0e460af6b08d9d941566d01ebdfc6b8b875b0821914727c651d09fac093b13",
       "reason": null,
       "summary": {
         "requests": 107,
@@ -134,37 +134,37 @@
         "states": {
           "completed": 107
         },
-        "p95_emission_delay_ms": 2.318226,
-        "max_emission_delay_ms": 3.427737,
-        "observed_p95_ttft_ms": 13936.102791,
+        "p95_emission_delay_ms": 2.433298,
+        "max_emission_delay_ms": 4.038988,
+        "observed_p95_ttft_ms": 10063.5165,
         "valid_replay": true,
         "invalid_reasons": [],
-        "elapsed_seconds": 309.34795175,
+        "elapsed_seconds": 605.174705834,
         "windows": [
           {
             "index": 0,
             "start_offset_s": 0,
-            "end_offset_s": 300,
+            "end_offset_s": 600,
             "status": "final",
             "sample_count": 107,
             "pending": 0,
             "failures": 0,
             "missing_first_output": 0,
-            "observed_p95_ttft_ms": 13936.102791,
-            "p95_ttft_ms": 13936.102791,
-            "first_output_within_800ms_fraction": 0.009345794392523364,
-            "completion_count": 102,
-            "completed_requests_per_second": 0.34,
-            "output_tokens_per_second": 12.216666666666667,
-            "observed_seconds": 300.0,
-            "partial_completion_rate": 0.34,
+            "observed_p95_ttft_ms": 10063.5165,
+            "p95_ttft_ms": 10063.5165,
+            "first_output_within_800ms_fraction": 0.018691588785046728,
+            "completion_count": 103,
+            "completed_requests_per_second": 0.17166666666666666,
+            "output_tokens_per_second": 6.113333333333333,
+            "observed_seconds": 600.0,
+            "partial_completion_rate": 0.17166666666666666,
             "evaluable": true,
             "reasons": []
           },
           {
             "index": 1,
-            "start_offset_s": 300,
-            "end_offset_s": 600,
+            "start_offset_s": 600,
+            "end_offset_s": 1200,
             "status": "provisional",
             "sample_count": 0,
             "pending": 0,
@@ -173,11 +173,11 @@
             "observed_p95_ttft_ms": null,
             "p95_ttft_ms": null,
             "first_output_within_800ms_fraction": null,
-            "completion_count": 5,
+            "completion_count": 4,
             "completed_requests_per_second": null,
             "output_tokens_per_second": null,
-            "observed_seconds": 9.34795175,
-            "partial_completion_rate": 0.5348765305725931,
+            "observed_seconds": 5.174705834,
+            "partial_completion_rate": 0.7729907995384613,
             "evaluable": false,
             "reasons": [
               "window_open_or_pending",
@@ -237,13 +237,13 @@
       "planned_in_recorded_trials": 2,
       "evaluable": 2
     },
-    "artifact_directory": "storage/calibration/cp08-admission-v1"
+    "artifact_directory": "storage/calibration/cp08-admission"
   },
   "limitations": [
     "One admission repetition per profile; not a sustained performance comparison",
     "No calibration or tuning trials executed; no measured forecast error or coverage",
     "Test partition remains reserved",
-    "Low/medium/high are planned relative regimes, not observed saturation classes",
+    "Low/medium/high are planned occupancy levels, not observed saturation classes",
     "Thermal state and unrelated host processes are not controlled"
   ]
 }
