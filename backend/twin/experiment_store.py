@@ -50,8 +50,19 @@ class Store:
                     seq INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL,
                     experiment_id TEXT, action TEXT NOT NULL, detail TEXT NOT NULL,
                     created_at TEXT NOT NULL);
-                PRAGMA user_version=1;
+                CREATE TABLE IF NOT EXISTS changes (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL,
+                    actor TEXT NOT NULL, experiment_id TEXT NOT NULL, scenario_id TEXT,
+                    previous TEXT NOT NULL, profile TEXT NOT NULL, state TEXT NOT NULL,
+                    phases TEXT NOT NULL, reason TEXT, result TEXT,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+                CREATE UNIQUE INDEX IF NOT EXISTS one_change ON changes((1))
+                    WHERE state NOT IN ('completed','cancelled','failed','interrupted');
+                PRAGMA user_version=2;
             """)
+            # Reviewed loads are named since CP-10; older previews were the smoke load.
+            if "load" not in {c["name"] for c in db.execute("PRAGMA table_info(previews)")}:
+                db.execute("ALTER TABLE previews ADD COLUMN load TEXT")
 
     @contextmanager
     def connect(self):
@@ -77,12 +88,13 @@ class Store:
         with self.connect() as db:
             self.log(db, actor, run_id, "rejected", code)
 
-    def preview(self, actor, manifest, digest):
+    def preview(self, actor, manifest, digest, load=None):
         id = str(uuid4())
         with self.connect() as db:
             db.execute(
-                "INSERT INTO previews VALUES(?,?,?,?,?)",
-                (id, actor, json.dumps(manifest), digest, now()),
+                "INSERT INTO previews(id,actor,manifest,digest,created_at,load) "
+                "VALUES(?,?,?,?,?,?)",
+                (id, actor, json.dumps(manifest), digest, now(), load),
             )
             self.log(db, actor, None, "load_prepared", id)
         return {"id": id, "manifest": manifest, "manifest_sha256": digest}
@@ -109,7 +121,7 @@ class Store:
                     "preview_not_found", "Prepara la carga con tu sesión antes de iniciar", 404
                 )
             manifest = json.loads(preview["manifest"])
-            validate(manifest, preview["digest"])
+            validate(manifest, preview["digest"], preview["load"])
             id, stamp = str(uuid4()), now()
             db.execute(
                 "INSERT INTO "
@@ -170,11 +182,31 @@ class Store:
             ).fetchone()[0]
             return value
 
+    def load_of(self, preview_id):
+        with self.connect() as db:
+            row = db.execute("SELECT load FROM previews WHERE id=?", (preview_id,)).fetchone()
+        return row["load"] if row else None
+
     def operation(self, id):
         with self.connect() as db:
             row = db.execute("SELECT * FROM operations WHERE id=?", (id,)).fetchone()
         if not row:
             raise Conflict("not_found", "Operación inexistente", 404)
+        if row["kind"] == "profile_change":
+            change = self.change(id)
+            return dict(
+                schema_version="1",
+                id=id,
+                kind=row["kind"],
+                actor_id=row["actor"],
+                idempotency_key=row["key"],
+                state=change["state"],
+                created_at=row["created_at"],
+                updated_at=change["updated_at"],
+                experiment_id=change["experiment_id"],
+                scenario_id=change["scenario_id"],
+                error=None,
+            )
         run = self.get(row["experiment_id"])
         state = run["state"]
         if row["kind"] == "experiment_stop" and state in TERMINAL:
@@ -241,6 +273,129 @@ class Store:
                 "INSERT OR IGNORE INTO events(experiment_id,source_row,body) VALUES(?,?,?)",
                 (id, event["source_row"], body),
             )
+
+    def request_change(self, actor, key, payload, validate):
+        """One pending change at a time; the durable key is checked before occupancy."""
+        canonical = json.dumps(payload, sort_keys=True)
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            old = self._repeated(db, actor, "profile_change", key, canonical)
+            if old:
+                return old
+            if db.execute(
+                "SELECT 1 FROM changes WHERE state NOT IN "
+                "('completed','cancelled','failed','interrupted')"
+            ).fetchone():
+                raise Conflict("change_pending", "Ya hay un cambio de perfil en curso")
+            previous = validate()
+            id, stamp = str(uuid4()), now()
+            phases = json.dumps([{"phase": "accepted", "at": stamp}])
+            db.execute(
+                "INSERT INTO changes(id,actor,experiment_id,scenario_id,previous,profile,state,"
+                "phases,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    id,
+                    actor,
+                    payload["experiment_id"],
+                    payload["scenario_id"],
+                    previous,
+                    payload["profile"],
+                    "accepted",
+                    phases,
+                    stamp,
+                    stamp,
+                ),
+            )
+            db.execute(
+                "INSERT INTO operations VALUES(?,?,?,?,?,?,?)",
+                (id, actor, "profile_change", key, canonical, payload["experiment_id"], stamp),
+            )
+            self.log(
+                db,
+                actor,
+                payload["experiment_id"],
+                "profile_change_requested",
+                f"{previous} → {payload['profile']}",
+            )
+            return id
+
+    def change(self, id):
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM changes WHERE id=?", (id,)).fetchone()
+        if not row:
+            raise Conflict("change_not_found", "El cambio de perfil no existe", 404)
+        value = dict(row)
+        value["phases"] = json.loads(value["phases"])
+        value["result"] = json.loads(value["result"]) if value["result"] else None
+        return value
+
+    def changes(self, limit=20, experiment_id=None):
+        query, args = "SELECT id FROM changes", []
+        if experiment_id:
+            query, args = query + " WHERE experiment_id=?", [experiment_id]
+        with self.connect() as db:
+            ids = [
+                r["id"] for r in db.execute(query + " ORDER BY seq DESC LIMIT ?", (*args, limit))
+            ]
+        return [self.change(id) for id in ids]
+
+    def pending_change(self, experiment_id):
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT id FROM changes WHERE experiment_id=? AND state NOT IN "
+                "('completed','cancelled','failed','interrupted')",
+                (experiment_id,),
+            ).fetchone()
+        return self.change(row["id"]) if row else None
+
+    def advance_change(self, id, state, reason=None, result=None):
+        """Append a phase; terminal states keep their first outcome."""
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT state,actor,experiment_id,phases,result FROM changes WHERE id=?", (id,)
+            ).fetchone()
+            if row["state"] in TERMINAL:
+                if result is not None:  # the linked evaluation arrives after completion
+                    merged = json.loads(row["result"] or "{}") | result
+                    db.execute(
+                        "UPDATE changes SET result=?,updated_at=? WHERE id=?",
+                        (json.dumps(merged), now(), id),
+                    )
+                return
+            stamp = now()
+            phases = json.loads(row["phases"]) + [{"phase": state, "at": stamp}]
+            merged = json.loads(row["result"] or "{}") | (result or {})
+            db.execute(
+                "UPDATE changes SET state=?,phases=?,reason=COALESCE(?,reason),result=?,"
+                "updated_at=? WHERE id=?",
+                (
+                    state,
+                    json.dumps(phases),
+                    reason,
+                    json.dumps(merged) if merged else None,
+                    stamp,
+                    id,
+                ),
+            )
+            self.log(
+                db,
+                row["actor"],
+                row["experiment_id"],
+                f"profile_change_{state}" if state in TERMINAL else "profile_change_phase",
+                reason or state,
+            )
+
+    def close_changes(self, state, reason, experiment_id=None):
+        """Changes left open when their worker ends or disappears never stay pending."""
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id,experiment_id FROM changes WHERE state NOT IN "
+                "('completed','cancelled','failed','interrupted')"
+            ).fetchall()
+        for row in rows:
+            if experiment_id in (None, row["experiment_id"]):
+                self.advance_change(row["id"], state, reason)
 
     def active(self):
         with self.connect() as db:
