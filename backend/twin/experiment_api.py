@@ -17,6 +17,8 @@ from twin.experiment_contracts import (
 from twin.observation import observe, window_results
 from twin.observation_contracts import Observation, ObservedWindows
 from twin.observation_queries import query_page, request_detail
+from twin.profile_changes import ProfileChange, ProfileChangeRequest
+from twin.profile_changes import request as request_change
 from twin.scenarios import (
     Scenario,
     ScenarioRequest,
@@ -52,7 +54,7 @@ def router(authorize):
 
     @api.post("/loads/preview", response_model=PreparedLoad)
     def prepare(body: PreviewRequest, request: Request):
-        return service(request).prepare(request.state.actor_id)
+        return service(request).prepare(request.state.actor_id, body.load_name)
 
     @api.post("/experiments", status_code=202, response_model=Operation)
     def start(body: StartExperiment, request: Request, idempotency_key: Annotated[UUID, Header()]):
@@ -160,6 +162,24 @@ def router(authorize):
     @api.get("/scenarios/{id}", response_model=Scenario)
     def scenario_detail(id: UUID, request: Request):
         return read(str(id))
+
+    @api.post("/profile-changes", status_code=202, response_model=Operation)
+    def change(
+        body: ProfileChangeRequest, request: Request, idempotency_key: Annotated[UUID, Header()]
+    ):
+        return request_change(service(request), request.state.actor_id, str(idempotency_key), body)
+
+    @api.get("/profile-changes", response_model=list[ProfileChange])
+    def changes(
+        request: Request,
+        experiment_id: UUID | None = None,
+        limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    ):
+        return service(request).store.changes(limit, str(experiment_id) if experiment_id else None)
+
+    @api.get("/profile-changes/{id}", response_model=ProfileChange)
+    def change_detail(id: UUID, request: Request):
+        return service(request).store.change(str(id))
 
     @api.get("/observation", response_model=Observation)
     def observation(request: Request):

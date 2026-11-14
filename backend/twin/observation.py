@@ -23,6 +23,7 @@ def observe(coordinator, client=None):
     selection = json.loads((ROOT / "config/inference-selection.json").read_text())
     active = coordinator.store.active()
     active_job = coordinator.store.get(active[0]["id"]) if active else None
+    pending = coordinator.store.pending_change(active_job["id"]) if active_job else None
     result = {
         "observed_at": datetime.now(UTC).isoformat(),
         "stale_after_seconds": 15,
@@ -52,6 +53,7 @@ def observe(coordinator, client=None):
             "profile_source": None,
         },
         "active_experiment_id": active_job["id"] if active_job else None,
+        "pending_change_id": pending["id"] if pending else None,
         "signals": {},
     }
     own = client is None
@@ -86,8 +88,11 @@ def observe(coordinator, client=None):
                 record = json.loads(
                     (coordinator.directory / "runs" / active_job["id"] / "run.json").read_text()
                 )
-                profile = active_job["input"]["profile"]
-                command = record["command"]
+                # After an authorized change only the verified engine that serves now counts.
+                engines = record.get("engines") or [
+                    {"profile": active_job["input"]["profile"], "command": record["command"]}
+                ]
+                profile, command = engines[-1]["profile"], engines[-1]["command"]
                 if record["selection_sha256"] == sha256(
                     ROOT / "config/inference-selection.json"
                 ) and command[command.index("--max-num-seqs") + 1] == str(

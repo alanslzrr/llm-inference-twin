@@ -17,6 +17,7 @@ class Observation(Contract):
     selection: dict
     engine: EngineObservation
     active_experiment_id: str | None
+    pending_change_id: str | None
     signals: dict[str, Signal]
 
 
