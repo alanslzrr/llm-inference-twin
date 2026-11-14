@@ -19,6 +19,8 @@ class PreviewRequest(Contract):
         "tuning-medium",
         "tuning-high",
         "tuning-high-low",
+        "test-day2-medium",
+        "test-day2-high-low",
     ] = "calibration-smoke"
 
 

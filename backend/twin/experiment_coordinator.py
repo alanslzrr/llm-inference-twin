@@ -16,7 +16,9 @@ from twin.traces import sha256
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOAD = "calibration-smoke"
 CAMPAIGN = ROOT / "data/prepared/azure-cp08"
-# Reviewed loads the operator may replay; the test partition stays reserved.
+TEST = ROOT / "data/prepared/azure-cp11"
+TEST_PROTOCOL = ROOT / "config/test-protocol.json"
+# Reviewed loads the operator may replay; of the test, only the live policy runs.
 LOADS = {
     DEFAULT_LOAD: ROOT / "data/prepared/azure-conversation-cp04-v1/calibration-smoke",
     **{
@@ -32,8 +34,25 @@ LOADS = {
             "tuning-high-low",
         )
     },
+    **{name: TEST / name for name in json.loads(TEST_PROTOCOL.read_text())["live_policy"]["loads"]},
 }
-PARTITIONS = ("calibration", "tuning")
+PARTITIONS = ("calibration", "tuning", "test")
+
+
+def reserved(manifest):
+    """A test load only runs against the reference frozen before the test."""
+    if manifest.get("load", {}).get("partition") == "test":
+        from twin.campaign import verify_reference
+
+        try:
+            verify_reference(json.loads(TEST_PROTOCOL.read_text()))
+        except ValueError:
+            raise Conflict(
+                "test_requires_frozen_reference",
+                "El test solo se ejecuta con la referencia congelada antes de él.",
+            ) from None
+
+
 LEASE = ROOT / ".local/runtime/inference-job.lock"
 
 
@@ -119,6 +138,7 @@ class Coordinator:
                 m["artifacts"]["exclusions.jsonl"]["sha256"],
                 allowed_partitions=PARTITIONS,
             )
+            reserved(manifest)
             return self.store.preview(actor, manifest, sha256(directory / "manifest.json"), name)
         except (OSError, ValueError, KeyError):
             raise Conflict(
@@ -162,6 +182,7 @@ class Coordinator:
                         payload["accepted_exclusions_sha256"],
                         allowed_partitions=PARTITIONS,
                     )
+                    reserved(manifest)
 
                 try:
                     id = self.store.accept(actor, key, payload, validate)

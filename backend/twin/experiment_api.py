@@ -14,6 +14,8 @@ from twin.experiment_contracts import (
     PreviewRequest,
     StartExperiment,
 )
+from twin.forecasts import Forecast
+from twin.forecasts import read as read_forecasts
 from twin.observation import observe, window_results
 from twin.observation_contracts import Observation, ObservedWindows
 from twin.observation_queries import query_page, request_detail
@@ -193,6 +195,10 @@ def router(authorize):
         to_s: Annotated[float | None, Query(gt=0, allow_inf_nan=False)] = None,
     ):
         return window_results(service(request).store, str(id), from_s, to_s)
+
+    @api.get("/experiments/{id}/forecasts", response_model=list[Forecast])
+    def forecasts(id: UUID, request: Request):
+        return read_forecasts(service(request), id)
 
     @api.get("/experiments/{id}/requests/{source_row}", response_model=dict)
     def event(id: UUID, source_row: int, request: Request):
