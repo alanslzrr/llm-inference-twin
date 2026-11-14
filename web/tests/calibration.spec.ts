@@ -62,6 +62,12 @@ test("calibration evidence is protected and incomplete trials do not enable pred
   ).toBeVisible();
   await expect(page.getByText(/No hay predicciones habilitadas/)).toBeVisible();
   await expect(
+    page.getByText("Los escenarios necesitan una referencia congelada."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Calcular escenario" }),
+  ).toHaveCount(0);
+  await expect(
     page.getByRole("region", { name: "Suficiencia por perfil" }),
   ).toContainText("serial");
   await expect(
