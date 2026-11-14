@@ -17,6 +17,15 @@ from twin.experiment_contracts import (
 from twin.observation import observe, window_results
 from twin.observation_contracts import Observation, ObservedWindows
 from twin.observation_queries import query_page, request_detail
+from twin.scenarios import (
+    Scenario,
+    ScenarioRequest,
+    ScenarioSource,
+    calculate,
+    read,
+    recent,
+    sources,
+)
 
 
 def router(authorize):
@@ -135,6 +144,22 @@ def router(authorize):
     @api.get("/calibration", response_model=CalibrationStatus)
     def calibration(request: Request):
         return calibration_status()
+
+    @api.get("/scenarios/sources", response_model=list[ScenarioSource])
+    def scenario_sources(request: Request):
+        return sources()
+
+    @api.post("/scenarios", status_code=201, response_model=Scenario)
+    def scenario(body: ScenarioRequest, request: Request):
+        return calculate(body, request.state.actor_id)
+
+    @api.get("/scenarios", response_model=list[Scenario])
+    def scenarios(request: Request, limit: Annotated[int, Query(ge=1, le=50)] = 20):
+        return recent(limit)
+
+    @api.get("/scenarios/{id}", response_model=Scenario)
+    def scenario_detail(id: UUID, request: Request):
+        return read(str(id))
 
     @api.get("/observation", response_model=Observation)
     def observation(request: Request):
