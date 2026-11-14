@@ -150,3 +150,25 @@ def test_accepted_entry_without_replay_events_stays_available(tmp_path, monkeypa
     folder.mkdir(parents=True)
     (folder / "events.jsonl").write_text("")
     assert campaign.spent(entry)
+
+
+def test_test_stage_needs_the_pinned_frozen_reference(tmp_path, monkeypatch):
+    import twin.calibration_status as status
+
+    reference = tmp_path / "frozen.json"
+    reference.write_text("{}")
+    pinned = {"path": "frozen.json", "sha256": sha256(reference), "model_version": "v"}
+    monkeypatch.setattr(campaign, "ROOT", tmp_path)
+    monkeypatch.setattr(status, "frozen_model", lambda: {"version": "v"})
+    assert campaign.verify_reference({"frozen_reference": pinned}) == {"version": "v"}
+    assert campaign.verify_reference({}) is None  # CP-08 campaigns pin nothing
+    monkeypatch.setattr(status, "frozen_model", lambda: {"version": "refit"})
+    with pytest.raises(ValueError, match="frozen reference"):
+        campaign.verify_reference({"frozen_reference": pinned})
+    monkeypatch.setattr(status, "frozen_model", lambda: None)
+    with pytest.raises(ValueError, match="frozen reference"):
+        campaign.verify_reference({"frozen_reference": pinned})
+    monkeypatch.setattr(status, "frozen_model", lambda: {"version": "v"})
+    reference.write_text('{"edited": true}')
+    with pytest.raises(ValueError, match="frozen reference"):
+        campaign.verify_reference({"frozen_reference": pinned})

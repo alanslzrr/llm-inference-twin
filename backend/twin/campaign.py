@@ -74,8 +74,30 @@ def review_design(loads, protocol):
                 )
                 if keys:
                     issues.append(f"{name}[{window['index']}]: outside calibration {keys}")
-    if not fitted or issues:
+    tuning = any(name.startswith("tuning-") for name in loads)
+    if issues or (tuning and not fitted):
         raise ValueError("Campaign design cannot meet its own criteria: " + "; ".join(issues))
+
+
+def partitions(protocol):
+    return tuple(protocol.get("partitions", ("calibration", "tuning")))
+
+
+def verify_reference(protocol):
+    """The reserved test only runs against the reference frozen before it, still verifiable."""
+    pinned = protocol.get("frozen_reference")
+    if not pinned:
+        return None
+    from twin.calibration_status import frozen_model
+
+    model = frozen_model()
+    if (
+        sha256(ROOT / pinned["path"]) != pinned["sha256"]
+        or model is None
+        or model["version"] != pinned["model_version"]
+    ):
+        raise ValueError("The frozen reference changed or no longer verifies")
+    return model
 
 
 def build_campaign(prepared, protocol_path, output):
@@ -95,6 +117,7 @@ def build_campaign(prepared, protocol_path, output):
         or protocol["minimum_window_samples"] != replay["minimum_window_samples"]
     ):
         raise ValueError("Campaign may not silently relax replay quality")
+    verify_reference(protocol)
     loads = {}
     for spec in plan["loads"]:
         directory = prepared / spec["name"]
@@ -103,7 +126,7 @@ def build_campaign(prepared, protocol_path, output):
             directory,
             selection,
             manifest["artifacts"]["exclusions.jsonl"]["sha256"],
-            allowed_partitions=("calibration", "tuning"),
+            allowed_partitions=partitions(protocol),
         )
         if manifest != summary["loads"][spec["name"]] or manifest["load"] != spec:
             raise ValueError("Prepared manifest differs from reviewed source plan")
@@ -120,7 +143,7 @@ def build_campaign(prepared, protocol_path, output):
     review_design(loads, protocol)
     trials = []
     rng = random.Random(protocol["order_seed"])
-    for stage in ("admission", "calibration", "tuning"):
+    for stage in protocol.get("stages", ("admission", "calibration", "tuning")):
         regimes = ["low"] if stage == "admission" else protocol["regimes"]
         first_order = list(protocol["profiles"])
         rng.shuffle(first_order)
@@ -128,7 +151,10 @@ def build_campaign(prepared, protocol_path, output):
             ordered = list(regimes)
             rng.shuffle(ordered)
             for regime in ordered:
-                load = f"{stage}-{regime}"
+                # Test blocks are days of the reserved partition, each with its own intervals.
+                load = (
+                    f"test-day{repetition + 1}-{regime}" if stage == "test" else f"{stage}-{regime}"
+                )
                 for profile in first_order if repetition % 2 == 0 else reversed(first_order):
                     trials.append(
                         {
@@ -152,7 +178,7 @@ def build_campaign(prepared, protocol_path, output):
         "loads": loads,
         "trials": trials,
         "minimum_replay_minutes": sum(loads[t["load"]]["duration_seconds"] for t in trials) / 60,
-        "test_reserved": True,
+        "test_reserved": "test" not in partitions(protocol),
         "status": "prepared; no measurements implied",
     }
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -175,6 +201,7 @@ def verify_campaign(path, accepted_hash):
         raise ValueError("Review and accept the exact campaign hash, including exclusions")
     campaign = json.loads(path.read_text())
     protocol = campaign["protocol"]
+    verify_reference(protocol)
     for file, digest in [
         (campaign["protocol_path"], campaign["protocol_sha256"]),
         (protocol["load_plan"], campaign["load_plan_sha256"]),
@@ -191,6 +218,6 @@ def verify_campaign(path, accepted_hash):
             directory,
             ROOT / "config/inference-selection.json",
             load["exclusions_sha256"],
-            allowed_partitions=("calibration", "tuning"),
+            allowed_partitions=partitions(protocol),
         )
     return campaign
