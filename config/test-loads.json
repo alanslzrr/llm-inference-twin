@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "purpose": "CP-11 reserved test; intervals chosen by planned load only, as tuning was",
+  "source_start": "2024-05-12T00:00:00Z",
+  "source_end": "2024-05-19T00:00:00Z",
+  "max_model_len": 2048,
+  "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "seed": 17,
+  "limits": {
+    "max_requests_per_load": 1000,
+    "max_duration_seconds": 1800
+  },
+  "partitions": [
+    {
+      "name": "calibration",
+      "start": "2024-05-12T00:00:00Z",
+      "end": "2024-05-16T00:00:00Z"
+    },
+    {
+      "name": "tuning",
+      "start": "2024-05-16T00:00:00Z",
+      "end": "2024-05-17T00:00:00Z"
+    },
+    {
+      "name": "test",
+      "start": "2024-05-17T00:00:00Z",
+      "end": "2024-05-19T00:00:00Z"
+    }
+  ],
+  "loads": [
+    {
+      "name": "test-day1-low",
+      "partition": "test",
+      "start": "2024-05-17T01:45:02Z",
+      "end": "2024-05-17T01:45:11Z",
+      "time_scale": 0.0075
+    },
+    {
+      "name": "test-day1-medium",
+      "partition": "test",
+      "start": "2024-05-17T06:39:02Z",
+      "end": "2024-05-17T06:39:10Z",
+      "time_scale": 0.006666666666666667
+    },
+    {
+      "name": "test-day1-high",
+      "partition": "test",
+      "start": "2024-05-17T22:07:04Z",
+      "end": "2024-05-17T22:07:22Z",
+      "time_scale": 0.015
+    },
+    {
+      "name": "test-day1-high-low",
+      "partition": "test",
+      "start": "2024-05-17T12:37:17Z",
+      "end": "2024-05-17T12:37:26.500000Z",
+      "time_scale": 0.007916666666666667,
+      "segments": [
+        {
+          "start": "2024-05-17T12:37:17Z",
+          "end": "2024-05-17T12:37:23Z",
+          "time_scale": 0.01
+        },
+        {
+          "start": "2024-05-17T12:37:23Z",
+          "end": "2024-05-17T12:37:26.500000Z",
+          "time_scale": 0.005833333333333334
+        }
+      ]
+    },
+    {
+      "name": "test-day2-low",
+      "partition": "test",
+      "start": "2024-05-18T18:33:04Z",
+      "end": "2024-05-18T18:33:14Z",
+      "time_scale": 0.008333333333333333
+    },
+    {
+      "name": "test-day2-medium",
+      "partition": "test",
+      "start": "2024-05-18T20:36:56Z",
+      "end": "2024-05-18T20:37:10Z",
+      "time_scale": 0.011666666666666667
+    },
+    {
+      "name": "test-day2-high",
+      "partition": "test",
+      "start": "2024-05-18T14:27:07Z",
+      "end": "2024-05-18T14:27:20Z",
+      "time_scale": 0.010833333333333334
+    },
+    {
+      "name": "test-day2-high-low",
+      "partition": "test",
+      "start": "2024-05-18T20:35:52Z",
+      "end": "2024-05-18T20:36:05.500000Z",
+      "time_scale": 0.01125,
+      "segments": [
+        {
+          "start": "2024-05-18T20:35:52Z",
+          "end": "2024-05-18T20:36:00.500000Z",
+          "time_scale": 0.014166666666666666
+        },
+        {
+          "start": "2024-05-18T20:36:00.500000Z",
+          "end": "2024-05-18T20:36:05.500000Z",
+          "time_scale": 0.008333333333333333
+        }
+      ]
+    }
+  ],
+  "selection": {
+    "rule": "Each whole test day; closest planned features to each calibration condition (L-infinity over calibration scales), both windows inside calibration planned bounds",
+    "minimum_sends_per_window": 105,
+    "maximum_distance": 0.15,
+    "source_seconds_grid": [
+      2.5,
+      3.0,
+      3.5,
+      4.0,
+      4.5,
+      5.0,
+      5.5,
+      6.0,
+      6.5,
+      7.0,
+      7.5,
+      8.0,
+      8.5,
+      9.0,
+      9.5,
+      10.0
+    ]
+  }
+}
