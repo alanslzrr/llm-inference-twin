@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT / "backend"))
 from twin.calibration_status import frozen_model  # noqa: E402
 from twin.experiment_coordinator import DEFAULT_LOAD, LOADS, PARTITIONS, port_free  # noqa: E402
 from twin.experiment_store import Store  # noqa: E402
+from twin.forecasts import next_window  # noqa: E402
+from twin.forecasts import record as record_forecast  # noqa: E402
 from twin.profile_changes import evaluate  # noqa: E402
 from twin.traces import sha256  # noqa: E402
 
@@ -38,6 +40,16 @@ def execute(directory, id):
             store.finish(id, "cancelled", "Stopped before engine launch")
             return
         store.phase(id, "preparing")
+        model = frozen_model()
+
+        def forecast(events, start, segment, index, profile):
+            """The twin's view of the next window, kept with the run and in the activity."""
+            if model is None:
+                return
+            entry = record_forecast(
+                directory, id, next_window(model, events, start, index, profile), segment
+            )
+            store.forecast(id, entry)
 
         def observe(value):
             nonlocal record
@@ -65,6 +77,7 @@ def execute(directory, id):
                 should_stop=lambda: bool(store.get(id)["stop_requested"]),
                 change_request=lambda: store.pending_change(id),
                 on_change=store.advance_change,
+                on_boundary=forecast,
                 allowed_partitions=PARTITIONS,
             )
         except SystemExit:
@@ -76,7 +89,7 @@ def execute(directory, id):
                 store.advance_change(
                     change["id"],
                     "completed",
-                    result={"evaluation": evaluate(frozen_model(), record, change)},
+                    result={"evaluation": evaluate(model, record, change)},
                 )
         stopped = store.get(id)["stop_requested"]
         released = bool(record and record.get("port_released")) and port_free()
