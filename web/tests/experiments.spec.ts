@@ -27,9 +27,8 @@ async function login(
 test("experiment mutations require a permitted session and same origin", async ({
   page,
 }) => {
-  expect(
-    (await page.request.post("/api/loads/preview", { data: {} })).status(),
-  ).toBe(401);
+  for (const url of ["/api/loads/preview", "/api/profile-changes"])
+    expect((await page.request.post(url, { data: {} })).status()).toBe(401);
   await login(page, "visitante@test.local");
   expect((await page.request.get("/api/experiments")).status()).toBe(403);
   await page.request.post("/api/auth/sign-out", {
@@ -56,6 +55,16 @@ test("experiment mutations require a permitted session and same origin", async (
     },
   });
   expect(rejected.status()).toBe(404);
+  // Without a replaying experiment no profile change is admitted.
+  const change = await page.request.post("/api/profile-changes", {
+    headers: {
+      Origin: "http://127.0.0.1:3100",
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    data: { experiment_id: crypto.randomUUID(), profile: "concurrent" },
+  });
+  expect(change.status()).toBe(409);
+  expect((await change.json()).code).toBe("change_not_applicable");
   const events = await (await page.request.get("/api/activity")).json();
   expect(events.items[0].actor).toBe(fixture().users["operador@test.local"]);
   expect(JSON.stringify(events)).not.toContain("spoofed");
@@ -83,6 +92,15 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   await expect(
     page.getByRole("button", { name: "Iniciar experimento" }),
   ).toBeEnabled();
+  // A sustained campaign load replaces the review with its own population.
+  await page.getByLabel("Carga", { exact: true }).selectOption("tuning-medium");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Revisar carga" }).click();
+  await expect(page.getByText("Conversation · tuning")).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Base · 1200 segundos" }),
+  ).toBeAttached();
+  await page.getByRole("checkbox").check();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({
