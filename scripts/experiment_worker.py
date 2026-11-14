@@ -11,8 +11,10 @@ from common import ROOT
 from replay_experiment import run
 
 sys.path.insert(0, str(ROOT / "backend"))
-from twin.experiment_coordinator import LOAD, port_free  # noqa: E402
+from twin.calibration_status import frozen_model  # noqa: E402
+from twin.experiment_coordinator import DEFAULT_LOAD, LOADS, PARTITIONS, port_free  # noqa: E402
 from twin.experiment_store import Store  # noqa: E402
+from twin.profile_changes import evaluate  # noqa: E402
 from twin.traces import sha256  # noqa: E402
 
 
@@ -21,10 +23,11 @@ def execute(directory, id):
     job = store.get(id)
     output = directory / "runs" / id
     payload = job["input"]
+    load = LOADS[store.load_of(payload["preview_id"]) or DEFAULT_LOAD]
     record = None
     try:
         # Preparation is immutable; changes after acceptance must fail before launch.
-        if json.loads((LOAD / "manifest.json").read_text()) != job["manifest"]:
+        if json.loads((load / "manifest.json").read_text()) != job["manifest"]:
             raise ValueError("Prepared manifest changed after acceptance")
         if (
             sha256(ROOT / "config/inference-selection.json")
@@ -39,13 +42,19 @@ def execute(directory, id):
         def observe(value):
             nonlocal record
             record = value
-            if value["state"] in {"starting", "warming", "replaying", "draining"}:
+            if value["state"] in {
+                "starting",
+                "warming",
+                "replaying",
+                "changing_profile",
+                "draining",
+            }:
                 store.phase(id, value["state"])
 
         try:
             run(
                 SimpleNamespace(
-                    load=LOAD,
+                    load=load,
                     output=output,
                     profile=payload["profile"],
                     speed_multiplier=payload["speed_multiplier"],
@@ -54,9 +63,21 @@ def execute(directory, id):
                 observe=observe,
                 on_request=lambda event: store.event(id, event),
                 should_stop=lambda: bool(store.get(id)["stop_requested"]),
+                change_request=lambda: store.pending_change(id),
+                on_change=store.advance_change,
+                allowed_partitions=PARTITIONS,
             )
         except SystemExit:
             pass  # Runner retains invalid/failed artifacts before returning nonzero.
+        store.close_changes("cancelled", "experiment_finished_before_change", id)
+        # The evaluation is linked once the first window after each change is final.
+        for change in store.changes(experiment_id=id):
+            if change["state"] == "completed" and record:
+                store.advance_change(
+                    change["id"],
+                    "completed",
+                    result={"evaluation": evaluate(frozen_model(), record, change)},
+                )
         stopped = store.get(id)["stop_requested"]
         released = bool(record and record.get("port_released")) and port_free()
         if not released:
@@ -75,6 +96,7 @@ def execute(directory, id):
             )
         store.finish(id, state, reason, record.get("replay", {}).get("summary") if record else None)
     except BaseException as exc:
+        store.close_changes("interrupted", f"Worker interrupted: {type(exc).__name__}", id)
         store.finish(
             id,
             "interrupted" if port_free() else "awaiting_reconciliation",

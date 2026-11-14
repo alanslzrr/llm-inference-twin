@@ -22,7 +22,7 @@ def test_worker_finishes_only_after_release(
     load = tmp_path / "load"
     load.mkdir()
     (load / "manifest.json").write_text(json.dumps(manifest))
-    monkeypatch.setattr(worker, "LOAD", load)
+    monkeypatch.setattr(worker, "LOADS", {"calibration-smoke": load})
     monkeypatch.setattr(worker, "sha256", lambda _: "a" * 64)
     monkeypatch.setattr(worker, "port_free", lambda: released)
     store = Store(tmp_path / "experiments.sqlite")
@@ -35,7 +35,7 @@ def test_worker_finishes_only_after_release(
     }
     id = store.accept("actor", str(uuid4()), body, lambda *_: None)
 
-    def run(args, observe, on_request, should_stop):
+    def run(args, observe, on_request, should_stop, change_request, on_change, allowed_partitions):
         on_request({"source_row": 1, "state": "completed"})
         if stopped:
             store.stop("actor", str(uuid4()), id)
@@ -56,3 +56,50 @@ def test_worker_finishes_only_after_release(
     worker.execute(tmp_path, id)
     assert store.get(id)["state"] == expected
     assert store.get(id)["resolved"] == 1
+
+
+def test_worker_links_the_evaluation_and_cancels_changes_it_never_applied(tmp_path, monkeypatch):
+    manifest = {"model_selection_sha256": "a" * 64}
+    load = tmp_path / "load"
+    load.mkdir()
+    (load / "manifest.json").write_text(json.dumps(manifest))
+    monkeypatch.setattr(worker, "LOADS", {"calibration-smoke": load})
+    monkeypatch.setattr(worker, "sha256", lambda _: "a" * 64)
+    monkeypatch.setattr(worker, "port_free", lambda: True)
+    monkeypatch.setattr(worker, "frozen_model", lambda: {"version": "frozen-a"})
+    monkeypatch.setattr(worker, "evaluate", lambda model, record, change: {"state": "evaluated"})
+    store = Store(tmp_path / "experiments.sqlite")
+    preview = store.preview("actor", manifest, "hash")
+    body = {
+        "preview_id": preview["id"],
+        "profile": "serial",
+        "speed_multiplier": 1,
+        "accepted_exclusions_sha256": "b" * 64,
+    }
+    id = store.accept("actor", str(uuid4()), body, lambda *_: None)
+
+    def change(profile):
+        payload = {"experiment_id": id, "profile": profile, "scenario_id": None}
+        return store.request_change("actor", str(uuid4()), payload, lambda: "serial")
+
+    def run(args, observe, on_request, should_stop, change_request, on_change, allowed_partitions):
+        applied = change("concurrent")
+        assert change_request()["id"] == applied
+        on_change(applied, "draining", result={"segment": 1})
+        on_change(applied, "completed", "verified")
+        change("serial")  # accepted too late: the replay is already closing
+        observe(
+            {
+                "state": "validated",
+                "port_released": True,
+                "resource_guard": [],
+                "replay": {"summary": {"valid_replay": True}},
+            }
+        )
+
+    monkeypatch.setattr(worker, "run", run)
+    worker.execute(tmp_path, id)
+    late, applied = store.changes(experiment_id=id)
+    assert applied["state"] == "completed"
+    assert applied["result"] == {"segment": 1, "evaluation": {"state": "evaluated"}}
+    assert (late["state"], late["reason"]) == ("cancelled", "experiment_finished_before_change")
