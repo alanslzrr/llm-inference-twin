@@ -64,7 +64,7 @@ OpenAPI se exporta desde código; no se publica un endpoint de documentación en
 
 ### Rutas de dominio por fase
 
-CP-06 implementa preparación revisada, experimentos, operaciones y actividad por ID. El [contrato de coordinación](coordinacion-experimentos.md) concreta entradas, estados y persistencia; OpenAPI contiene las rutas disponibles. Escenarios, cambios de perfil y el endpoint dedicado de ventanas siguen pendientes.
+CP-06 implementa preparación revisada, experimentos, operaciones y actividad por ID. El [contrato de coordinación](coordinacion-experimentos.md) concreta entradas, estados y persistencia; OpenAPI contiene las rutas disponibles. CP-07 añade las ventanas y CP-09 los escenarios; los cambios de perfil siguen pendientes.
 
 | Método y ruta interna | Entrada / respuesta | Checkpoint |
 |---|---|---|
@@ -74,8 +74,10 @@ CP-06 implementa preparación revisada, experimentos, operaciones y actividad po
 | `GET /api/v1/experiments/{id}` | UUID → manifiesto, estado y progreso | CP-06 implementado |
 | `POST /api/v1/experiments/{id}/stop` | actor y clave → operación de parada | CP-06 implementado |
 | `GET /api/v1/experiments/{id}/requests` | cursor → eventos fieles de CP-05; adaptación de vistas pendiente | CP-06 implementado |
-| `GET /api/v1/experiments/{id}/windows` | intervalo → `WindowResult` | CP-07 |
-| `POST /api/v1/scenarios` | carga, estado inicial, horizonte, perfiles → estimación y evaluabilidad | CP-09 |
+| `GET /api/v1/experiments/{id}/windows` | intervalo → `WindowResult` | CP-07 implementado |
+| `GET /api/v1/scenarios/sources` | → cargas registradas compatibles con la referencia | CP-09 implementado |
+| `POST /api/v1/scenarios` | carga registrada, cambio de llegadas, horizonte y perfil actual → estimación por perfil, evaluabilidad y recomendación | CP-09 implementado |
+| `GET /api/v1/scenarios`, `GET /api/v1/scenarios/{id}` | `limit` o UUID → escenarios guardados y vigencia | CP-09 implementado |
 | `POST /api/v1/profile-changes` | perfil, escenario opcional, actor y clave → 202 + `Operation` | CP-10 |
 | `GET /api/v1/operations/{id}` | UUID → `Operation` | CP-06 implementado; control en CP-10 |
 | `GET /api/v1/activity` | ejecución opcional y cursor → página de eventos | CP-06 implementado; filtros/vista global en CP-07 |
@@ -101,7 +103,7 @@ CP-06 implementa preparación revisada, experimentos, operaciones y actividad po
 | `storage/prometheus/` | TSDB real; retención 7 días o 1 GB, lo que se alcance antes. |
 | `storage/auth.sqlite` | Usuarios, cuentas, sesiones, límites de frecuencia y operadores autorizados desde CP-02. |
 | `storage/experiments/experiments.sqlite` | Operaciones, experimentos, revisiones de carga, eventos y actividad desde CP-06. |
-| `storage/scenarios/` | Reservado para escenarios futuros. |
+| `storage/scenarios/{uuid}.json` | Escenario, supuestos, versión de la referencia, estimaciones y recomendación desde CP-09. |
 | `storage/experiments/runs/{uuid}/` | Manifiesto y agregados en `run.json`, peticiones en `events.jsonl`, recursos/métricas/snapshots desde CP-06. |
 | Tabla `activity` en SQLite | Historial transaccional de acciones, fases, actor y rechazos; sustituye el archivo JSONL propuesto. |
 | `data/`, `models/` | Trazas y derivados preparados en CP-04; pesos y manifiestos locales de candidatos verificados en CP-03. |
