@@ -19,13 +19,13 @@ def environment(tmp_path, monkeypatch):
     load = tmp_path / "load"
     load.mkdir()
     (load / "manifest.json").write_text(json.dumps(manifest))
-    monkeypatch.setattr(module, "load_prepared", lambda *_: (manifest, []))
+    monkeypatch.setattr(module, "load_prepared", lambda *_, **__: (manifest, []))
     monkeypatch.setattr(module, "port_free", lambda: True)
     descriptors = []
     coordinator = Coordinator(
         tmp_path / "store",
         lease=tmp_path / "lease",
-        load=load,
+        loads={"calibration-smoke": load},
         launcher=lambda _, fd: descriptors.append(os.dup(fd)),
     )
     yield coordinator
@@ -69,7 +69,7 @@ def test_authenticated_lifecycle_survives_api_restart(environment):
             ).status_code
             == 422
         )
-    restarted = Coordinator(coordinator.directory, lease=coordinator.lease, load=coordinator.load)
+    restarted = Coordinator(coordinator.directory, lease=coordinator.lease, loads=coordinator.loads)
     with TestClient(create_app(TOKEN, restarted)) as client:
         assert (
             client.get("/api/v1/experiments/" + id, headers=HEADERS).json()["state"] == "accepted"
@@ -116,6 +116,9 @@ def test_authenticated_lifecycle_survives_api_restart(environment):
         ("post", "/scenarios", {}),
         ("get", "/scenarios", None),
         ("get", "/scenarios/" + str(uuid4()), None),
+        ("post", "/profile-changes", {}),
+        ("get", "/profile-changes", None),
+        ("get", "/profile-changes/" + str(uuid4()), None),
         ("get", "/experiments/" + str(uuid4()) + "/windows", None),
         ("get", "/experiments/" + str(uuid4()) + "/requests/1", None),
     ],

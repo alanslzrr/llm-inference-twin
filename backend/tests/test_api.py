@@ -41,10 +41,9 @@ def test_service_health_does_not_claim_inference_readiness(client):
     assert "ttft" not in metrics.text
 
 
-def test_unimplemented_control_is_not_exposed(client):
+def test_profile_control_requires_the_internal_secret(client):
     response = client.post("/api/v1/profile-changes", json={"actor_id": "spoofed"})
-    assert response.status_code == 404
-    assert response.json()["code"] == "not_found"
+    assert response.status_code == 401
     assert client.get("/openapi.json").status_code == 404
 
 
