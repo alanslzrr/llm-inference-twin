@@ -1,4 +1,4 @@
-/** Read-only audit of the prepared campaign and completed native admission trials. */
+/** Read-only audit of the measured campaign and the published reference evidence. */
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import Database from "better-sqlite3";
@@ -6,7 +6,7 @@ import { readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 const root = path.resolve("..");
 const evidence = path.join(root, ".local/evidence/cp08");
-test("native calibration status preserves admission evidence without enabling forecasts", async ({
+test("native calibration status matches every measured trial and its published evaluation", async ({
   page,
 }) => {
   const credentials = readFileSync(
@@ -28,12 +28,13 @@ test("native calibration status preserves admission evidence without enabling fo
   expect(response.status()).toBe(200);
   const status = await response.json();
   expect(status.quality).toBe("valid");
-  expect(status.status).toBe("campaign_incomplete");
-  expect(status.calibrated).toBe(false);
+  expect(status.status).toBe(published.status);
+  expect(status.calibrated).toBe(published.calibrated);
   expect(status.test_reserved).toBe(true);
-  expect(status.recorded_trials).toBe(2);
-  expect(status.planned_trials).toBe(26);
+  expect(status.recorded_trials).toBe(status.planned_trials);
+  expect(status.trial_outcomes).toHaveLength(status.planned_trials);
   expect(status.trial_outcomes).toEqual(published.trial_outcomes);
+  expect(status.candidate_evaluations).toEqual(published.candidate_evaluations);
   const db = new Database(
     path.join(root, "storage/experiments/experiments.sqlite"),
     { readonly: true },
@@ -49,10 +50,9 @@ test("native calibration status preserves admission evidence without enabling fo
           "utf8",
         ),
       );
-      expect(row.state).toBe("completed");
+      expect(row.state).toBe(trial.state);
       expect(JSON.parse(row.result)).toEqual(record.replay.summary);
-      expect(record.replay.summary.windows[0].evaluable).toBe(true);
-      expect(record.replay.summary.completed).toBe(107);
+      expect(record.replay.summary.valid_replay).toBe(true);
       const windows = await page.request.get(
         `/api/experiments/${trial.run_id}/windows`,
       );
@@ -65,12 +65,14 @@ test("native calibration status preserves admission evidence without enabling fo
   }
   await page.goto("/gemelo");
   await expect(
-    page.getByText("Campaña incompleta", { exact: true }),
+    page.getByText("Modelo congelado · test pendiente", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/No hay predicciones habilitadas/)).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: "Pendientes", exact: true }),
-  ).toHaveCount(6);
+    page.getByRole("cell", { name: "Superados", exact: true }),
+  ).toHaveCount(2);
+  await expect(
+    page.getByRole("cell", { name: "Informativo", exact: true }),
+  ).toHaveCount(4);
   for (const trial of status.trial_outcomes) {
     await expect(
       page.getByRole("link", { name: `Revisar ejecución ${trial.run_id}` }),
