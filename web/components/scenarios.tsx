@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { date, number, useRead } from "../lib/observation";
+import { ChangeStatus, ConfirmChange } from "./profile-change";
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
 type Window = {
   index: number;
@@ -90,7 +91,48 @@ function explain(scenario: Scenario, code: string) {
   return code;
 }
 
-function Result({ scenario }: { scenario: Scenario }) {
+type Control = {
+  experimentId: string | null;
+  effective: string | null;
+  pendingId: string | null;
+};
+
+function Apply({
+  scenario,
+  control,
+}: {
+  scenario: Scenario;
+  control: Control;
+}) {
+  const [followed, setFollowed] = useState<string | null>(null);
+  const { recommendation: r, input } = scenario;
+  const shown = control.pendingId ?? followed;
+  if (shown) return <ChangeStatus key={shown} id={shown} />;
+  if (!control.experimentId || control.effective !== input.current_profile)
+    return (
+      <p className="muted">
+        Se aplica mientras un experimento reproduce su carga con el perfil{" "}
+        {input.current_profile}.
+      </p>
+    );
+  return (
+    <ConfirmChange
+      experimentId={control.experimentId}
+      current={control.effective}
+      target={r.profile!}
+      scenarioId={scenario.id}
+      onAccepted={setFollowed}
+    />
+  );
+}
+
+function Result({
+  scenario,
+  control,
+}: {
+  scenario: Scenario;
+  control: Control;
+}) {
   const { recommendation: r, input } = scenario;
   const change =
     input.load_factor === 1 || input.change_seconds === 0
@@ -217,11 +259,20 @@ function Result({ scenario }: { scenario: Scenario }) {
       <p className="muted">
         Lo observado solo aparece con la misma carga, perfil y ventana.
       </p>
+      {r.decision === "change" && scenario.current && (
+        <Apply key={scenario.id} scenario={scenario} control={control} />
+      )}
     </section>
   );
 }
 
-export function Scenarios({ profile }: { profile: string | null }) {
+export function Scenarios({
+  profile,
+  control,
+}: {
+  profile: string | null;
+  control: Control;
+}) {
   const sources = useRead<Source[]>("/api/scenarios/sources", 0);
   const history = useRead<Scenario[]>("/api/scenarios?limit=10", 0);
   const [form, setForm] = useState({
@@ -369,7 +420,7 @@ export function Scenarios({ profile }: { profile: string | null }) {
           Calcular escenario
         </button>
       </div>
-      {shown && <Result scenario={shown} />}
+      {shown && <Result scenario={shown} control={control} />}
       {!!history.data?.length && (
         <>
           <h3>Escenarios guardados</h3>

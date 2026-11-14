@@ -336,15 +336,17 @@ export function SectionContent() {
       {data?.calibrated && !error ? (
         <Scenarios
           profile={observation.data?.engine.effective_profile ?? null}
+          control={{
+            experimentId: observation.data?.active_experiment_id ?? null,
+            effective: observation.data?.engine.effective_profile ?? null,
+            pendingId: observation.data?.pending_change_id ?? null,
+          }}
         />
       ) : (
         <p className="section-note">
           Los escenarios necesitan una referencia congelada.
         </p>
       )}
-      <p className="section-note">
-        Aplicar un perfil requerirá tu autorización explícita.
-      </p>
     </>
   );
 }
