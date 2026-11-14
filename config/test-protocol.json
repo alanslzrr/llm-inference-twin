@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "campaign": "cp11-test",
+  "load_plan": "config/test-loads.json",
+  "model_selection_sha256": "177dde9a04a167fdf19ad0a332489c550a4cb37312c93fbfd95c627b671e45ff",
+  "replay_protocol": "config/replay-protocol.json",
+  "frozen_reference": {
+    "path": "storage/calibration/cp08-frozen/frozen.json",
+    "sha256": "098a24d0a340bd5303910eb6231744d187bd8c9897eecbd1ebda1f0850bcc45c",
+    "model_version": "17bb6f763469ffc5ab953b977b7340bfd10f63dde1bec5dfd6afc745d107775a"
+  },
+  "profiles": [
+    "serial",
+    "concurrent"
+  ],
+  "stages": [
+    "test"
+  ],
+  "partitions": [
+    "test"
+  ],
+  "window_seconds": 600,
+  "minimum_window_samples": 100,
+  "repetitions": {
+    "test": 2
+  },
+  "repetition_meaning": "One block per test day; profile order reversed between days",
+  "regimes": [
+    "low",
+    "medium",
+    "high",
+    "high-low"
+  ],
+  "order_seed": 31,
+  "cooldown_seconds": 15,
+  "planned_utilization": {
+    "seconds_per_input_token": 0.002259,
+    "seconds_per_output_token": 0.02015,
+    "maximum": 0.85,
+    "source": "Same planning bound as CP-08; never a prediction"
+  },
+  "domain_margin_fraction": 0.05,
+  "minimum_completed_outputs": 30,
+  "error_limits": {
+    "p95_ttft_ms": 0.15,
+    "completed_requests_per_second": 0.1
+  },
+  "minimum_coverage": 0.8,
+  "slo_p95_ttft_ms": 800,
+  "fidelity": "Frozen reference only: oracle, causal and persistence on every planned test window; abstentions and invalid windows reduce coverage and are listed",
+  "policies": {
+    "initial_profile": "serial",
+    "decision_points": "Window boundaries, with information observable at the boundary only",
+    "fixed-serial": "Never changes",
+    "fixed-concurrent": "Never changes",
+    "reactive": "Concurrent after a window in which more than 5 % of the requests sent waited over the objective for their first token; serial otherwise",
+    "twin": "Causal forecast of the next window for both profiles; change when the current profile is forecast above the objective and the other lowers the P95 by more than the 15 % tolerance; keep otherwise or when a forecast abstains",
+    "composition": "Each window takes the paired measurement of the profile the policy holds; a change adds the pause measured in the live policy runs, or the CP-10 pause when no live change happened",
+    "metrics": [
+      "windows over the objective",
+      "false compliance: forecast within the objective, observed over it",
+      "changes",
+      "client requests outstanding at each decision point",
+      "completed requests per second",
+      "seconds without admitting arrivals"
+    ]
+  },
+  "live_policy": {
+    "loads": [
+      "test-day2-medium",
+      "test-day2-high-low"
+    ],
+    "procedure": "Start serial from the interface; at the first boundary read the twin forecast and apply its decision through the shared confirmation"
+  },
+  "test_policy": "Run once with the frozen reference; results never refit, retune or reselect anything; a later revision needs a new independent test",
+  "execution_gate": "Reviewed campaign manifest hash and verified frozen reference"
+}
