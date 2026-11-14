@@ -9,7 +9,17 @@ from twin.contracts import Contract, OperationState
 
 
 class PreviewRequest(Contract):
-    load_name: Literal["calibration-smoke"] = "calibration-smoke"
+    load_name: Literal[
+        "calibration-smoke",
+        "calibration-low",
+        "calibration-medium",
+        "calibration-high",
+        "calibration-high-low",
+        "tuning-low",
+        "tuning-medium",
+        "tuning-high",
+        "tuning-high-low",
+    ] = "calibration-smoke"
 
 
 class PreparedLoad(Contract):

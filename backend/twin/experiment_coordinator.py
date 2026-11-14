@@ -14,7 +14,26 @@ from twin.replay import load_prepared
 from twin.traces import sha256
 
 ROOT = Path(__file__).resolve().parents[2]
-LOAD = ROOT / "data/prepared/azure-conversation-cp04-v1/calibration-smoke"
+DEFAULT_LOAD = "calibration-smoke"
+CAMPAIGN = ROOT / "data/prepared/azure-cp08"
+# Reviewed loads the operator may replay; the test partition stays reserved.
+LOADS = {
+    DEFAULT_LOAD: ROOT / "data/prepared/azure-conversation-cp04-v1/calibration-smoke",
+    **{
+        name: CAMPAIGN / name
+        for name in (
+            "calibration-low",
+            "calibration-medium",
+            "calibration-high",
+            "calibration-high-low",
+            "tuning-low",
+            "tuning-medium",
+            "tuning-high",
+            "tuning-high-low",
+        )
+    },
+}
+PARTITIONS = ("calibration", "tuning")
 LEASE = ROOT / ".local/runtime/inference-job.lock"
 
 
@@ -40,10 +59,10 @@ def port_free(port=8000):
 
 
 class Coordinator:
-    def __init__(self, directory, *, lease=LEASE, load=LOAD, launcher=None):
+    def __init__(self, directory, *, lease=LEASE, loads=LOADS, launcher=None):
         self.directory = Path(directory)
         self.store = Store(self.directory / "experiments.sqlite")
-        self.lease, self.load = lease, load
+        self.lease, self.loads = lease, loads
         self.launcher = launcher or self.launch
         self.mutex = threading.Lock()
         self.closed = threading.Event()
@@ -73,6 +92,9 @@ class Coordinator:
             except Conflict:
                 return
             with lease:
+                self.store.close_changes(
+                    "interrupted", "Worker absent during the change; engine state reconciled"
+                )
                 for row in self.store.active():
                     if port_free():
                         self.store.finish(
@@ -87,15 +109,17 @@ class Coordinator:
                             "Worker absent but engine still reachable; admissions remain blocked.",
                         )
 
-    def prepare(self, actor):
+    def prepare(self, actor, name=DEFAULT_LOAD):
+        directory = self.loads[name]
         try:
-            m = json.loads((self.load / "manifest.json").read_text())
+            m = json.loads((directory / "manifest.json").read_text())
             manifest, _ = load_prepared(
-                self.load,
+                directory,
                 ROOT / "config/inference-selection.json",
                 m["artifacts"]["exclusions.jsonl"]["sha256"],
+                allowed_partitions=PARTITIONS,
             )
-            return self.store.preview(actor, manifest, sha256(self.load / "manifest.json"))
+            return self.store.preview(actor, manifest, sha256(directory / "manifest.json"), name)
         except (OSError, ValueError, KeyError):
             raise Conflict(
                 "load_unavailable",
@@ -119,8 +143,9 @@ class Coordinator:
                         "El puerto de inferencia está ocupado; no se detuvo ningún proceso",
                     )
 
-                def validate(manifest, digest):
-                    if sha256(self.load / "manifest.json") != digest:
+                def validate(manifest, digest, name):
+                    directory = self.loads[name or DEFAULT_LOAD]
+                    if sha256(directory / "manifest.json") != digest:
                         raise Conflict("load_changed", "La carga cambió; vuelve a prepararla")
                     if (
                         payload["accepted_exclusions_sha256"]
@@ -132,9 +157,10 @@ class Coordinator:
                             422,
                         )
                     load_prepared(
-                        self.load,
+                        directory,
                         ROOT / "config/inference-selection.json",
                         payload["accepted_exclusions_sha256"],
+                        allowed_partitions=PARTITIONS,
                     )
 
                 try:

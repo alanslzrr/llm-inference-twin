@@ -14,9 +14,14 @@ def setup(tmp_path, monkeypatch, launch=None):
     load.mkdir()
     m = {"artifacts": {"exclusions.jsonl": {"sha256": "a" * 64}}}
     (load / "manifest.json").write_text(json.dumps(m))
-    monkeypatch.setattr(module, "load_prepared", lambda *_: (m, []))
+    monkeypatch.setattr(module, "load_prepared", lambda *_, **__: (m, []))
     monkeypatch.setattr(module, "port_free", lambda: True)
-    coord = Coordinator(tmp_path / "db", lease=tmp_path / "lease", load=load, launcher=launch)
+    coord = Coordinator(
+        tmp_path / "db",
+        lease=tmp_path / "lease",
+        loads={"calibration-smoke": load},
+        launcher=launch,
+    )
     preview = coord.store.preview("operator", m, sha256(load / "manifest.json"))
     body = {"preview_id": preview["id"], "accepted_exclusions_sha256": "a" * 64}
     return coord, body
@@ -28,7 +33,7 @@ def test_worker_lease_survives_coordinator_and_duplicate_is_first(tmp_path, monk
     key = str(uuid4())
     try:
         run = coord.submit("operator", key, body)
-        restarted = Coordinator(coord.directory, lease=coord.lease, load=coord.load)
+        restarted = Coordinator(coord.directory, lease=coord.lease, loads=coord.loads)
         restarted.reconcile()
         assert restarted.store.get(run["id"])["state"] == "accepted"
         assert restarted.submit("operator", key, body)["id"] == run["id"]
@@ -70,7 +75,7 @@ def test_spawn_failure_and_exclusion_rejection_are_safe(tmp_path, monkeypatch):
 
 def test_missing_prepared_file_rejects_before_admission(tmp_path, monkeypatch):
     coord, body = setup(tmp_path, monkeypatch, lambda *_: pytest.fail("must not launch"))
-    (coord.load / "manifest.json").unlink()
+    (coord.loads["calibration-smoke"] / "manifest.json").unlink()
     with pytest.raises(Conflict) as error:
         coord.submit("operator", str(uuid4()), body)
     assert error.value.code == "load_changed"
