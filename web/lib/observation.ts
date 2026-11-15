@@ -125,9 +125,37 @@ export function useContextLink() {
     return path + (query.size ? `?${query}` : "");
   };
 }
+/** Live observation with its age; `current` is false when it cannot be trusted. */
+export function useObservation() {
+  const { data, error, age, refresh } =
+    useRead<Observation>("/api/observation");
+  const elapsed = data
+    ? Math.max(
+        age ?? 0,
+        Math.floor((Date.now() - Date.parse(data.observed_at)) / 1000),
+      )
+    : null;
+  const stale = !!data && elapsed! > data.stale_after_seconds;
+  return {
+    data,
+    error,
+    refresh,
+    elapsed,
+    stale,
+    current: !!data && !error && !stale,
+  };
+}
 export const number = (value: unknown, digits = 3) =>
   typeof value === "number" && Number.isFinite(value)
     ? value.toLocaleString("es", { maximumFractionDigits: digits })
     : "—";
 export const date = (value: string) =>
-  new Date(value).toLocaleString("es", { timeZoneName: "short" });
+  new Date(value).toLocaleString("es", {
+    dateStyle: "short",
+    timeStyle: "medium",
+  });
+/** Milliseconds shown as seconds. */
+export const seconds = (ms: number | null | undefined) =>
+  typeof ms === "number" ? `${number(ms / 1000, 2)} s` : "—";
+export const percent = (value: number | null | undefined, digits = 1) =>
+  typeof value === "number" ? `${number(value * 100, digits)} %` : "—";
