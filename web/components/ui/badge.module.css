@@ -1,0 +1,103 @@
+.badge {
+  --badge-tone: var(--text-secondary);
+  --badge-tint: 10%;
+  --badge-ink: 84%;
+  --badge-height: 24px;
+  --badge-radius: 6px;
+  --badge-pad: 10px;
+  --badge-gap: 5px;
+  --badge-dot-size: 6px;
+  --badge-background: color-mix(
+    in oklab,
+    var(--badge-tone) var(--badge-tint),
+    var(--surface)
+  );
+  --badge-foreground: color-mix(
+    in oklab,
+    var(--badge-tone) var(--badge-ink),
+    var(--foreground)
+  );
+  --badge-color: color-mix(in oklab, var(--badge-tone) 88%, var(--foreground));
+  --badge-border: transparent;
+  box-sizing: border-box;
+  display: inline-flex;
+  min-height: var(--badge-height);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  border: 1px solid var(--badge-border);
+  border-radius: var(--badge-radius);
+  padding: 0 var(--badge-pad);
+  color: var(--badge-foreground);
+  background: var(--badge-background);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: clip;
+  transition:
+    border-color var(--duration-standard) var(--ease-standard),
+    background-color var(--duration-standard) var(--ease-standard),
+    color var(--duration-standard) var(--ease-standard);
+}
+.withDot {
+  padding-inline-start: calc(var(--badge-pad) - 1px);
+}
+.body {
+  display: flex;
+  align-items: center;
+}
+.content {
+  position: relative;
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: var(--badge-gap);
+}
+.label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.text {
+  display: block;
+  text-box: trim-both cap alphabetic;
+}
+.dot {
+  display: block;
+  width: var(--badge-dot-size);
+  height: var(--badge-dot-size);
+  flex: none;
+  border-radius: 50%;
+  background: var(--badge-color);
+}
+.neutral {
+  --badge-tone: var(--text-secondary);
+}
+.success {
+  --badge-tone: var(--success);
+}
+.info {
+  --badge-tone: oklch(51% 0.11 240);
+}
+.warning {
+  --badge-tone: var(--warning);
+  --badge-ink: 76%;
+}
+.danger {
+  --badge-tone: var(--danger);
+}
+@media (hover: hover) and (pointer: fine) {
+  .badge:hover {
+    background: color-mix(in oklab, var(--badge-tone) 16%, var(--surface));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    transition-duration: var(--duration-instant);
+  }
+}
