@@ -56,7 +56,8 @@ test("a recommended profile change is confirmed, applied, verified and evaluated
 
   // Start a sustained serial replay from the interface.
   await page.goto("/experimentos");
-  await page.getByLabel("Carga", { exact: true }).selectOption("tuning-medium");
+  await page.getByRole("combobox", { name: "Carga" }).click();
+  await page.getByRole("option", { name: "Ajuste · media" }).click();
   await page.getByRole("button", { name: "Revisar carga" }).click();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Iniciar experimento" }).click();
@@ -103,8 +104,13 @@ test("a recommended profile change is confirmed, applied, verified and evaluated
   expect(source).not.toBeNull();
   await page.goto("/gemelo");
   const form = page.getByRole("region", { name: "Escenarios y recomendación" });
-  await form.getByLabel("Carga registrada").selectOption(source.run_id);
-  await expect(form.getByLabel("Perfil actual")).toHaveValue("serial");
+  await form.getByRole("combobox", { name: "Carga registrada" }).click();
+  await page
+    .getByRole("option", { name: new RegExp(`^${source.run_id.slice(0, 8)}`) })
+    .click();
+  await expect(
+    form.getByRole("combobox", { name: "Perfil actual" }),
+  ).toContainText("Serial");
   await form.getByRole("button", { name: "Calcular escenario" }).click();
   await expect(
     form.getByRole("heading", { name: "Cambiar a concurrent" }),

@@ -64,9 +64,7 @@ test("native calibration status matches every measured trial and its published e
     db.close();
   }
   await page.goto("/gemelo");
-  await expect(
-    page.getByText("Modelo congelado · test pendiente", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText("Congelado", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Superados", exact: true }),
   ).toHaveCount(2);
@@ -75,7 +73,7 @@ test("native calibration status matches every measured trial and its published e
   ).toHaveCount(4);
   for (const trial of status.trial_outcomes) {
     await expect(
-      page.getByRole("link", { name: `Revisar ejecución ${trial.run_id}` }),
+      page.getByRole("link", { name: trial.run_id.slice(0, 8), exact: true }),
     ).toBeVisible();
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
