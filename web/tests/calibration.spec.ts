@@ -60,7 +60,7 @@ test("calibration evidence is protected and incomplete trials do not enable pred
   await expect(
     page.getByText("Campaña incompleta", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/No hay predicciones habilitadas/)).toBeVisible();
+  await expect(page.getByText(/no hay predicciones/)).toBeVisible();
   await expect(
     page.getByText("Los escenarios necesitan una referencia congelada."),
   ).toBeVisible();
@@ -68,10 +68,10 @@ test("calibration evidence is protected and incomplete trials do not enable pred
     page.getByRole("button", { name: "Calcular escenario" }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole("region", { name: "Suficiencia por perfil" }),
+    page.getByRole("region", { name: "Datos por perfil" }),
   ).toContainText("serial");
   await expect(
-    page.getByRole("link", { name: `Revisar ejecución ${id}` }),
+    page.getByRole("link", { name: id.slice(0, 8), exact: true }),
   ).toHaveAttribute("href", `/experimentos?id=${id}&from_s=0&to_s=300`);
   await page.getByRole("button", { name: "Actualizar", exact: true }).focus();
   await page.keyboard.press("Enter");
@@ -102,5 +102,5 @@ test("calibration evidence is protected and incomplete trials do not enable pred
       .getByRole("alert")
       .filter({ hasText: "No se pudo actualizar la calibración" }),
   ).toContainText("No se pudo actualizar la calibración");
-  await expect(page.getByText("Sin estado actual confirmado")).toBeVisible();
+  await expect(page.getByText("Sin estado", { exact: true })).toBeVisible();
 });
