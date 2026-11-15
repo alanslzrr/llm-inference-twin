@@ -28,10 +28,8 @@ async function detail(page: Page, id: string) {
 }
 async function start(page: Page, speed: string) {
   await page.getByRole("button", { name: "Revisar carga" }).click();
-  await expect(
-    page.getByText("82 de 132 peticiones compatibles."),
-  ).toBeVisible();
-  await page.getByRole("combobox", { name: /Ritmo/ }).selectOption(speed);
+  await expect(page.getByText("82 de 132 compatibles")).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(`^×${speed} · `) }).click();
   await page.getByRole("checkbox").check();
   await page.screenshot({
     path: path.join(evidence, "native-before-start.png"),
