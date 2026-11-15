@@ -1,35 +1,28 @@
 "use client";
 import Link from "next/link";
-import { useContextLink } from "../lib/observation";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  SquaresFour,
-  ChartLineUp,
-  HardDrives,
-  Flask,
-  Intersect,
-  ClockCounterClockwise,
-  ArrowUpRight,
-} from "@phosphor-icons/react";
+  FlaskConical,
+  History,
+  Layers,
+  LayoutGrid,
+  Server,
+} from "lucide-react";
+import { useContextLink } from "../lib/observation";
+import { Alert } from "./ui/alert";
 import { Logout } from "./logout";
 
 const navigation = [
-  { href: "/resumen", label: "Resumen", icon: ChartLineUp },
-  { href: "/servicio", label: "Servicio", icon: HardDrives },
-  { href: "/experimentos", label: "Experimentos", icon: Flask },
-  { href: "/gemelo", label: "Gemelo", icon: Intersect },
-  { href: "/actividad", label: "Actividad", icon: ClockCounterClockwise },
+  { href: "/resumen", label: "Resumen", icon: LayoutGrid },
+  { href: "/servicio", label: "Servicio", icon: Server },
+  { href: "/experimentos", label: "Experimentos", icon: FlaskConical },
+  { href: "/gemelo", label: "Gemelo", icon: Layers },
+  { href: "/actividad", label: "Actividad", icon: History },
 ];
-export function Shell({
-  user,
-  children,
-}: {
-  user: { name: string; email: string };
-  children: ReactNode;
-}) {
-  const pathname = usePathname();
-  const contextLink = useContextLink();
+
+/** Checks the session every minute and on focus; 401 and 403 leave the panel. */
+function useSessionCheck(pathname: string) {
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     let active = true;
@@ -59,86 +52,65 @@ export function Shell({
       window.removeEventListener("focus", check);
     };
   }, [pathname]);
-  const current = navigation.find((item) => pathname === item.href);
+  return offline;
+}
+
+export function Shell({
+  user,
+  children,
+}: {
+  user: { name: string; email: string };
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const link = useContextLink();
+  const offline = useSessionCheck(pathname);
   return (
-    <div className="app-shell">
+    <div className="shell">
       <a href="#contenido" className="skip-link">
         Saltar al contenido
       </a>
-      <aside className="sidebar" aria-label="Panel de control">
+      <aside className="sidebar">
         <Link href="/resumen" className="brand">
-          <span className="brand-mark">
-            <SquaresFour size={23} weight="fill" aria-hidden />
+          <span className="brand-mark" aria-hidden>
+            IT
           </span>
-          <span>
-            Inference Twin<small>CONTROL DE INFERENCIA</small>
-          </span>
+          <strong>Inference Twin</strong>
         </Link>
-        <div className="workspace-label">
-          <span className="workspace-icon">L</span>
-          <span>
-            Laboratorio local<small>Espacio de trabajo</small>
-          </span>
-        </div>
-        <p className="nav-caption">PLATAFORMA</p>
         <nav aria-label="Navegación principal">
           {navigation.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
-              href={contextLink(href)}
-              className="nav-link"
+              href={link(href)}
+              className="nav-item"
               aria-current={pathname === href ? "page" : undefined}
             >
-              <Icon
-                size={21}
-                weight={pathname === href ? "duotone" : "regular"}
-                aria-hidden
-              />
+              <Icon size={16} strokeWidth={1.75} aria-hidden />
               {label}
             </Link>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <div className="local-note">
-            <span className="dot neutral" />
-            Entorno de desarrollo
-            <ArrowUpRight size={14} aria-hidden />
-          </div>
-          <div className="user-row">
-            <span className="avatar" aria-hidden>
-              {user.name.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="user-details">
-              <strong>{user.name}</strong>
-              <small>{user.email}</small>
-            </span>
-            <Logout compact />
-          </div>
+        <div className="profile">
+          <span className="avatar" aria-hidden>
+            {user.name.slice(0, 1).toUpperCase()}
+          </span>
+          <span className="profile-name">
+            <strong>{user.name}</strong>
+            <span>{user.email}</span>
+          </span>
+          <Logout />
         </div>
       </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <span className="breadcrumb">
-            Plataforma <span>/</span>{" "}
-            <strong>{current?.label ?? "Panel"}</strong>
-          </span>
-          <span className="environment-tag">
-            LOCAL <span className="dot blue" />
-          </span>
-        </header>
-        {offline && (
-          <div className="connection-warning" role="alert">
-            Sin conexión con la aplicación. No se puede comprobar la sesión.
-          </div>
-        )}
-        <main id="contenido" tabIndex={-1} className="main-content">
-          {children}
-        </main>
-        <footer className="workspace-footer">
-          <span>LLM Inference Twin</span>
-          <span>Observación · Predicción · Control</span>
-        </footer>
-      </div>
+      <main id="contenido" tabIndex={-1} className="content">
+        <Alert
+          tone="warning"
+          title="Sin conexión con la aplicación"
+          open={offline}
+        >
+          No se puede comprobar la sesión.
+        </Alert>
+        {children}
+      </main>
     </div>
   );
 }
