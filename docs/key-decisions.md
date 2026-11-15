@@ -30,7 +30,7 @@ Decidí construir la interfaz con **Next.js**. Quiero una aplicación en la que 
 
 Definiré un sistema de diseño con tipografía, colores, espaciado, componentes, patrones de interacción y estados consistentes. Las pantallas deben distinguir datos actuales de predicciones, una configuración solicitada de la que está aplicada y una métrica válida de otra obsoleta o ausente. También cuidaré accesibilidad, navegación por teclado, mensajes de error y confirmaciones de acciones.
 
-En CP-01 fijé TypeScript y App Router para organizar el frontend. En CP-02 definí componentes propios con CSS y primitivas Radix, IBM Plex Sans local e iconos Phosphor; los tokens y estados están en [diseño y acceso](diseno-y-acceso.md).
+En CP-01 fijé TypeScript y App Router para organizar el frontend. En CP-02 definí la base con componentes propios y primitivas Radix. Después rehíce la interfaz con un sistema visual completo: tokens neutros, Geist e Inter locales, iconos Lucide y componentes propios en `web/components/ui`, con textos cortos. Los tokens y estados están en [diseño y acceso](diseno-y-acceso.md).
 
 La interfaz incluirá:
 
