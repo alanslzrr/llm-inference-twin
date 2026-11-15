@@ -1,10 +1,10 @@
-import { LiveService } from "../../../components/live-service";
+import { Service } from "../../../components/service";
 import { ActivityView } from "../../../components/activity";
 import { notFound } from "next/navigation";
 import { requireOperator } from "../../../lib/access";
 import { Experiments } from "../../../components/experiments";
 import { Overview } from "../../../components/overview";
-import { SectionContent } from "../../../components/section-content";
+import { Twin } from "../../../components/twin";
 export default async function Section({
   params,
 }: {
@@ -19,8 +19,8 @@ export default async function Section({
   )
     notFound();
   if (section === "experimentos") return <Experiments />;
-  if (section === "servicio") return <LiveService full />;
+  if (section === "servicio") return <Service />;
   if (section === "actividad") return <ActivityView />;
   if (section === "resumen") return <Overview />;
-  return <SectionContent />;
+  return <Twin />;
 }
