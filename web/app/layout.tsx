@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/600.css";
+import "./tokens.css";
+import "./fonts/fonts.css";
 import "./globals.css";
 export const metadata = {
-  title: "Inference Twin · Laboratorio local",
-  description: "Observa, compara y controla tu servicio local de inferencia.",
+  title: "Inference Twin",
+  description: "Panel del gemelo digital del servicio local de inferencia.",
 };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body data-ui="">{children}</body>
     </html>
   );
 }
