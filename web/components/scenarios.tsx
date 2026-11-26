@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { date, number, percent, seconds, useRead } from "../lib/observation";
 import { Details, Panel } from "./page";
@@ -103,6 +104,7 @@ type Control = {
   experimentId: string | null;
   effective: string | null;
   pendingId: string | null;
+  profiles?: Record<string, { max_num_seqs: number }>;
 };
 
 function Apply({
@@ -128,6 +130,7 @@ function Apply({
       experimentId={control.experimentId}
       current={control.effective}
       target={r.profile!}
+      profiles={control.profiles}
       scenarioId={scenario.id}
       onAccepted={setFollowed}
     />
@@ -248,8 +251,13 @@ export function Scenarios({
   profile: string | null;
   control: Control;
 }) {
+  const requestedScenario = useSearchParams().get("scenario");
   const sources = useRead<Source[]>("/api/scenarios/sources", 0);
   const history = useRead<Scenario[]>("/api/scenarios?limit=10", 0);
+  const requested = useRead<Scenario>(
+    requestedScenario ? `/api/scenarios/${requestedScenario}` : null,
+    0,
+  );
   const [form, setForm] = useState({
     source_run_id: "",
     current_profile: profile ?? "serial",
@@ -306,7 +314,14 @@ export function Scenarios({
       setBusy(false);
     }
   }
-  const shown = selected ?? history.data?.[0] ?? null;
+  const shown =
+    selected ??
+    (requestedScenario
+      ? (history.data?.find((s) => s.id === requestedScenario) ??
+        requested.data)
+      : null) ??
+    history.data?.[0] ??
+    null;
   return (
     <Panel title="Escenarios" label="Escenarios y recomendación">
       {(error || sources.error) && (

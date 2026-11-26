@@ -90,12 +90,14 @@ export function ConfirmChange({
   experimentId,
   current,
   target,
+  profiles,
   scenarioId = null,
   onAccepted,
 }: {
   experimentId: string;
   current: string;
   target: string;
+  profiles?: Record<string, { max_num_seqs: number }>;
   scenarioId?: string | null;
   onAccepted?: (id: string) => void;
 }) {
@@ -108,6 +110,21 @@ export function ConfirmChange({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const currentSeqs = profiles?.[current]?.max_num_seqs;
+  const targetSeqs = profiles?.[target]?.max_num_seqs;
+  const details: [string, string][] = [
+    ["Perfil", `${current} → ${target}`],
+    ...(currentSeqs !== undefined && targetSeqs !== undefined
+      ? ([["Secuencias máximas", `${currentSeqs} → ${targetSeqs}`]] as [
+          string,
+          string,
+        ][])
+      : []),
+    ["Reinicio", "Sí · drenaje máximo de 90 s"],
+    ...(scenarioId
+      ? ([["Escenario", scenarioId.slice(0, 8)]] as [string, string][])
+      : []),
+  ];
   async function apply() {
     setBusy(true);
     setError(null);
@@ -138,6 +155,7 @@ export function ConfirmChange({
       <h3>
         Cambiar de {current} a {target}
       </h3>
+      <Details compact items={details} />
       <p>
         Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
         motor con {target} y reanuda la carga donde quedó.
@@ -224,6 +242,15 @@ export function ChangeStatus({ id }: { id: string }) {
         <Link href={link("/experimentos", data.experiment_id)}>
           Ver ejecución
         </Link>
+        {data.scenario_id && (
+          <Link
+            href={link("/gemelo", data.experiment_id, {
+              scenario: data.scenario_id,
+            })}
+          >
+            Ver escenario
+          </Link>
+        )}
         <Link href={link("/actividad", data.experiment_id)}>Ver actividad</Link>
       </div>
     </section>
@@ -312,7 +339,7 @@ export function ProfileControl({
   experimentId: string | null;
   effective: string | null;
   pendingId: string | null;
-  profiles: string[];
+  profiles: Record<string, { max_num_seqs: number }>;
 }) {
   const [target, setTarget] = useState<string | null>(null);
   const [followed, setFollowed] = useState<string | null>(null);
@@ -324,7 +351,7 @@ export function ProfileControl({
       <h3 id="change-title">Cambio de perfil</h3>
       {ready ? (
         <div className="actions">
-          {profiles
+          {Object.keys(profiles)
             .filter((p) => p !== effective)
             .map((p) => (
               <Button
@@ -349,6 +376,7 @@ export function ProfileControl({
           experimentId={experimentId!}
           current={effective!}
           target={target}
+          profiles={profiles}
           onAccepted={(id) => {
             setFollowed(id);
             setTarget(null);

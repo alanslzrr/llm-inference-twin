@@ -74,7 +74,7 @@ export function Service() {
               experimentId={current ? data.active_experiment_id : null}
               effective={current ? data.engine.effective_profile : null}
               pendingId={data.pending_change_id}
-              profiles={Object.keys(selection.profiles)}
+              profiles={selection.profiles}
             />
           </Panel>
         </div>

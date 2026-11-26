@@ -419,6 +419,9 @@ code {
 .callout h3 {
   font-size: var(--text-lg);
 }
+.callout .details {
+  width: 100%;
+}
 .reasons {
   display: grid;
   gap: var(--space-1);

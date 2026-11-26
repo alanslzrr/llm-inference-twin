@@ -1,18 +1,114 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { components } from "../lib/api.generated";
 import { actions, label, states } from "../lib/labels";
 import { useRead, useContextLink, date, type Page } from "../lib/observation";
 import { RefreshButton } from "./engine";
-import { PageHeader, Panel } from "./page";
+import { Details, PageHeader, Panel } from "./page";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 type Activity = components["schemas"]["Activity"];
+type Change = components["schemas"]["ProfileChange"];
 const ALL = "all";
+
+function ActionDetail({ item }: { item: Activity }) {
+  const link = useContextLink();
+  const changes = useRead<Change[]>(
+    item.experiment_id
+      ? `/api/profile-changes?experiment_id=${item.experiment_id}&limit=10`
+      : null,
+    0,
+  );
+  const isProfileAction = item.action.startsWith("profile_change");
+  const related = (() => {
+    const list = changes.data ?? [];
+    if (!list.length) return null;
+    if (!isProfileAction) return list[0];
+    const target = Date.parse(item.created_at);
+    return list.reduce((best, current) =>
+      Math.abs(Date.parse(current.created_at) - target) <
+      Math.abs(Date.parse(best.created_at) - target)
+        ? current
+        : best,
+    );
+  })();
+  const evaluation = (
+    related?.result as { evaluation?: { state: string } } | null | undefined
+  )?.evaluation;
+  const rows: [string, ReactNode][] = [
+    ["Fecha", date(item.created_at)],
+    ["Acción", label(actions, item.action)],
+    ["Detalle", item.detail ? label(states, item.detail) : "—"],
+    ["Operador", <code key="actor">{item.actor}</code>],
+    [
+      "Ejecución",
+      item.experiment_id ? (
+        <code key="experiment">{item.experiment_id}</code>
+      ) : (
+        "—"
+      ),
+    ],
+    ...(related
+      ? ([
+          [
+            "Cambio de perfil",
+            `${related.previous} → ${related.profile} · ${label(states, related.state)}`,
+          ],
+          ...(related.scenario_id
+            ? ([
+                [
+                  "Escenario",
+                  <code key="scenario">{related.scenario_id}</code>,
+                ],
+              ] as [string, ReactNode][])
+            : []),
+          ...(evaluation
+            ? ([
+                [
+                  "Evaluación posterior",
+                  evaluation.state === "evaluated"
+                    ? "Evaluada"
+                    : "No evaluable",
+                ],
+              ] as [string, ReactNode][])
+            : []),
+        ] as [string, ReactNode][])
+      : []),
+  ];
+  return (
+    <section className="record" aria-label="Detalle de la acción">
+      <h2>Detalle de la acción</h2>
+      <Details items={rows} />
+      {(item.experiment_id || related) && (
+        <div className="links">
+          {item.experiment_id && (
+            <Link href={link("/experimentos", item.experiment_id)}>
+              Ver ejecución
+            </Link>
+          )}
+          {related?.scenario_id && (
+            <Link
+              href={link("/gemelo", related.experiment_id, {
+                scenario: related.scenario_id,
+              })}
+            >
+              Ver escenario
+            </Link>
+          )}
+          {related && (
+            <Link href={link("/servicio", related.experiment_id)}>
+              Ver cambio en Servicio
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function ActivityView() {
   const id = useSearchParams().get("id");
@@ -24,6 +120,7 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
   const [filters, setFilters] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<(string | null)[]>([]);
+  const [selected, setSelected] = useState<Activity | null>(null);
   const params = new URLSearchParams(filters);
   params.set("limit", "20");
   if (experimentId) params.set("experiment_id", experimentId);
@@ -65,6 +162,7 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             setFilters(q.toString());
             setCursor(null);
             setPrevious([]);
+            setSelected(null);
           }}
         >
           <Select
@@ -104,7 +202,18 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 key: "created_at",
                 label: "Fecha",
                 sortable: false,
-                render: (v) => date(String(v)),
+                render: (_, item) => (
+                  <button
+                    type="button"
+                    className="row-link"
+                    aria-expanded={selected?.seq === item.seq}
+                    onClick={() =>
+                      setSelected(selected?.seq === item.seq ? null : item)
+                    }
+                  >
+                    {date(item.created_at)}
+                  </button>
+                ),
               },
               {
                 key: "action",
@@ -153,6 +262,7 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             onClick={() => {
               setCursor(previous.at(-1) ?? null);
               setPrevious((p) => p.slice(0, -1));
+              setSelected(null);
             }}
           >
             Anterior
@@ -164,11 +274,13 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             onClick={() => {
               setPrevious((p) => [...p, cursor]);
               setCursor(data!.next_cursor);
+              setSelected(null);
             }}
           >
             Siguiente
           </Button>
         </div>
+        {selected && <ActionDetail key={selected.seq} item={selected} />}
       </Panel>
     </>
   );

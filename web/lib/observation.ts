@@ -116,11 +116,20 @@ export function useRead<T>(url: string | null, interval = 5000) {
 }
 export function useContextLink() {
   const search = useSearchParams();
-  return (path: string, id?: string) => {
+  return (
+    path: string,
+    id?: string,
+    extra?: Record<string, string | null | undefined>,
+  ) => {
     const query = new URLSearchParams();
     for (const key of ["id", "from_s", "to_s"]) {
       const value = key === "id" && id ? id : search.get(key);
       if (value) query.set(key, value);
+    }
+    if (extra) {
+      for (const [key, value] of Object.entries(extra)) {
+        if (value) query.set(key, value);
+      }
     }
     return path + (query.size ? `?${query}` : "");
   };

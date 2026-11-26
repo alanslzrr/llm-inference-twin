@@ -8,7 +8,7 @@ import {
   useObservation,
   useRead,
 } from "../lib/observation";
-import { label, states } from "../lib/labels";
+import { calibrationStatuses, label, states } from "../lib/labels";
 import { RefreshButton } from "./engine";
 import { PageHeader, Panel } from "./page";
 import { Scenarios } from "./scenarios";
@@ -57,14 +57,6 @@ const stages: Record<string, string> = {
   calibration: "Calibración",
   tuning: "Ajuste",
 };
-const statuses: Record<string, string> = {
-  not_prepared: "Sin preparar",
-  campaign_incomplete: "Campaña incompleta",
-  insufficient_validation: "Validación insuficiente",
-  ready_to_freeze: "Lista para congelar",
-  frozen_for_test: "Congelado",
-  unavailable: "Evidencia no verificable",
-};
 const modes: Record<string, string> = {
   oracle: "Oráculo",
   causal: "Causal",
@@ -93,7 +85,7 @@ export function Twin() {
         meta={
           <Badge tone={data?.calibrated && !error ? "success" : "neutral"}>
             {data && !error
-              ? (statuses[data.status] ?? data.status)
+              ? label(calibrationStatuses, data.status)
               : "Sin estado"}
           </Badge>
         }
@@ -278,6 +270,7 @@ export function Twin() {
             experimentId: live.data?.active_experiment_id ?? null,
             effective: live.data?.engine.effective_profile ?? null,
             pendingId: live.data?.pending_change_id ?? null,
+            profiles: live.data?.selection.profiles,
           }}
         />
       ) : (
