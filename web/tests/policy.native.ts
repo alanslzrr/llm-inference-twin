@@ -8,6 +8,10 @@ const evidence = path.join(root, ".local/evidence/cp11");
 const origin = { Origin: "http://127.0.0.1:3000" };
 const terminal = ["completed", "cancelled", "failed", "interrupted"];
 const load = process.env.TWIN_POLICY_LOAD ?? "test-day2-medium";
+const loadLabels: Record<string, string> = {
+  "test-day2-medium": "Test · política en vivo · media",
+  "test-day2-high-low": "Test · política en vivo · alta→baja",
+};
 
 async function until<T>(read: () => Promise<T>, done: (value: T) => boolean) {
   for (;;) {
@@ -56,7 +60,8 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
   const json = async (url: string) => (await page.request.get(url)).json();
 
   await page.goto("/experimentos");
-  await page.getByLabel("Carga", { exact: true }).selectOption(load);
+  await page.getByRole("combobox", { name: "Carga" }).click();
+  await page.getByRole("option", { name: loadLabels[load] ?? load }).click();
   await page.getByRole("button", { name: "Revisar carga" }).click();
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Iniciar experimento" }).click();
@@ -64,11 +69,18 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
   const run = new URL(page.url()).searchParams.get("id")!;
 
   // The first forecast closes window 1 at 600 s, from what the serial engine served.
-  const forecasts = await until(
-    () => json(`/api/experiments/${run}/forecasts`),
-    (f) => Array.isArray(f) && f.some((x) => x.segment === 0 && x.index === 1),
+  const first = await until(
+    async () => ({
+      forecasts: await json(`/api/experiments/${run}/forecasts`),
+      experiment: await json(`/api/experiments/${run}`),
+    }),
+    ({ forecasts, experiment }) =>
+      terminal.includes(experiment.state) ||
+      (Array.isArray(forecasts) &&
+        forecasts.some((x) => x.segment === 0 && x.index === 1)),
   );
-  const forecast = forecasts.find(
+  expect(terminal).not.toContain(first.experiment.state);
+  const forecast = first.forecasts.find(
     (x: { segment: number; index: number }) => x.segment === 0 && x.index === 1,
   );
   expect(forecast.current_profile).toBe("serial");
@@ -91,13 +103,20 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
         `Autorizo reiniciar el motor con el perfil ${advice.profile}.`,
       )
       .check();
+    const changeResponse = page.waitForResponse(
+      (r) =>
+        r.request().method() === "POST" &&
+        new URL(r.url()).pathname === "/api/profile-changes",
+    );
     await region
       .getByRole("button", { name: `Aplicar ${advice.profile}` })
       .click();
+    const created = await changeResponse;
+    expect(created.status()).toBe(202);
+    const id = (await created.json()).id as string;
     await expect(
       page.getByRole("region", { name: "Seguimiento del cambio" }),
     ).toBeVisible();
-    const id = (await json(`/api/profile-changes?experiment_id=${run}`))[0].id;
     await audit(page, `${load}-change`);
     const applied: Change = await until(
       () => json(`/api/profile-changes/${id}`),
@@ -127,5 +146,9 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
     JSON.stringify({ run, forecast, change, experiment: finished }, null, 2),
   );
   await page.goto(`/actividad?id=${run}`);
-  await expect(page.getByText("twin_forecast").first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("cell", { name: "Previsión del gemelo", exact: true })
+      .first(),
+  ).toBeVisible();
 });
