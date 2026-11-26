@@ -12,6 +12,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { DataTable } from "./ui/data-table";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
 import { Input } from "./ui/input";
 import { SegmentedControl } from "./ui/segmented-control";
@@ -124,6 +125,8 @@ export function Experiments() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [stopOpen, setStopOpen] = useState(false);
+  const cancelStop = useRef<HTMLButtonElement>(null);
   const paged = useRef(false);
   const gate = useRef(false);
   const selectedId = selected?.id;
@@ -436,13 +439,60 @@ export function Experiments() {
                 <p>{outcomes[selected.state] ?? selected.reason}</p>
               )}
               {!terminal.has(selected.state) && (
-                <Button
-                  variant="danger"
-                  disabled={busy || selected.stop_requested}
-                  onClick={() => void action(stop)}
+                <Dialog
+                  open={stopOpen}
+                  onOpenChange={(next) => !busy && setStopOpen(next)}
                 >
-                  Detener envíos
-                </Button>
+                  <DialogTrigger asChild>
+                    <Button
+                      variant="danger"
+                      disabled={busy || selected.stop_requested}
+                    >
+                      Detener envíos
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent
+                    role="alertdialog"
+                    title="¿Detener los envíos?"
+                    onOpenAutoFocus={(event) => {
+                      event.preventDefault();
+                      cancelStop.current?.focus();
+                    }}
+                  >
+                    <p className="muted">
+                      Se cierran nuevas llegadas. Las peticiones enviadas
+                      terminarán y se conservarán los resultados parciales.
+                    </p>
+                    {error && (
+                      <p role="alert" className="form-error">
+                        {error}
+                      </p>
+                    )}
+                    <div className="dialog-actions">
+                      <DialogClose asChild>
+                        <Button
+                          ref={cancelStop}
+                          variant="secondary"
+                          disabled={busy}
+                        >
+                          Cancelar
+                        </Button>
+                      </DialogClose>
+                      <Button
+                        variant="danger"
+                        loading={busy}
+                        onClick={() =>
+                          void action(async () => {
+                            await stop();
+                            setStopOpen(false);
+                          })
+                        }
+                      >
+                        Confirmar parada
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
               )}
               <Timeline
                 label="Fases de la ejecución"

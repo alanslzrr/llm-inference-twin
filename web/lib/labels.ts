@@ -44,6 +44,14 @@ export const profiles: Record<string, string> = {
   serial: "Serial · 1 secuencia",
   concurrent: "Concurrente · 4 secuencias",
 };
+export const calibrationStatuses: Record<string, string> = {
+  not_prepared: "Sin preparar",
+  campaign_incomplete: "Campaña incompleta",
+  insufficient_validation: "Validación insuficiente",
+  ready_to_freeze: "Lista para congelar",
+  frozen_for_test: "Congelado",
+  unavailable: "Evidencia no verificable",
+};
 export const label = (names: Record<string, string>, key: string) =>
   names[key] ?? key;
 /** Badge tone for an experiment or change state. */

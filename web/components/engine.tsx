@@ -1,4 +1,5 @@
 "use client";
+import type { ReactNode } from "react";
 import { RotateCw } from "lucide-react";
 import { useObservation } from "../lib/observation";
 import { Badge } from "./ui/badge";
@@ -23,7 +24,13 @@ export function RefreshButton({
 }
 
 /** Connection, model identity and effective profile in one line. */
-export function EngineStatus({ live }: { live: Live }) {
+export function EngineStatus({
+  live,
+  action,
+}: {
+  live: Live;
+  action?: ReactNode;
+}) {
   const { data, error, stale, elapsed } = live;
   const engine = data?.engine;
   const [tone, state] = error
@@ -50,6 +57,7 @@ export function EngineStatus({ live }: { live: Live }) {
         </span>
       )}
       {elapsed !== null && <span className="muted">Hace {elapsed} s</span>}
+      {action}
     </section>
   );
 }

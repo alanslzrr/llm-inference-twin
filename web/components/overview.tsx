@@ -6,7 +6,7 @@ import { EngineSignals, EngineStatus, RefreshButton } from "./engine";
 import { PageHeader, Panel } from "./page";
 import { EmptyState } from "./ui/empty-state";
 import { Select } from "./ui/select";
-import { label, states } from "../lib/labels";
+import { calibrationStatuses, label, states } from "../lib/labels";
 import {
   date,
   useContextLink,
@@ -20,6 +20,10 @@ export function Overview() {
   const search = useSearchParams();
   const link = useContextLink();
   const live = useObservation();
+  const calibration = useRead<{ status: string; calibrated: boolean }>(
+    "/api/calibration",
+    0,
+  );
   const runs = useRead<Page<Experiment>>("/api/experiments?limit=20");
   const id = search.get("id") ?? runs.data?.items[0]?.id;
   const options = (runs.data?.items ?? []).map((r) => ({
@@ -32,9 +36,28 @@ export function Overview() {
     <>
       <PageHeader
         title="Resumen"
-        actions={<RefreshButton onClick={live.refresh} />}
+        actions={
+          <RefreshButton
+            onClick={() => {
+              live.refresh();
+              calibration.refresh();
+            }}
+          />
+        }
       />
-      <EngineStatus live={live} />
+      <EngineStatus
+        live={live}
+        action={
+          <span className="links">
+            <Link href={link("/servicio")}>Ver servicio y perfiles</Link>
+            {calibration.data && (
+              <Link href={link("/gemelo")}>
+                Gemelo · {label(calibrationStatuses, calibration.data.status)}
+              </Link>
+            )}
+          </span>
+        }
+      />
       <EngineSignals live={live} />
       {runs.error && (
         <p role="alert" className="form-error">
