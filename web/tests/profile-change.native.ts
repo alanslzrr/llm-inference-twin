@@ -104,6 +104,9 @@ test("a recommended profile change is confirmed, applied, verified and evaluated
   expect(source).not.toBeNull();
   await page.goto("/gemelo");
   const form = page.getByRole("region", { name: "Escenarios y recomendación" });
+  await expect(
+    form.getByRole("button", { name: "Calcular escenario" }),
+  ).toBeEnabled();
   await form.getByRole("combobox", { name: "Carga registrada" }).click();
   await page
     .getByRole("option", { name: new RegExp(`^${source.run_id.slice(0, 8)}`) })
