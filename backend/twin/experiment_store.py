@@ -337,7 +337,7 @@ class Store:
     def change(self, id):
         with self.connect() as db:
             row = db.execute(
-                "SELECT seq,id,actor,experiment_id,scenario_id,previous,profile,"
+                "SELECT seq,id,actor,experiment_id,scenario_id,forecast_index,previous,profile,"
                 "state,phases,reason,result,created_at,updated_at FROM changes WHERE id=?",
                 (id,),
             ).fetchone()
