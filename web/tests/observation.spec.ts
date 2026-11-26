@@ -81,6 +81,9 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     });
     await page.goto(`/resumen?id=${id}&from_s=0&to_s=300`);
     await expect(
+      page.getByRole("link", { name: "Ver servicio y perfiles" }),
+    ).toHaveAttribute("href", `/servicio?id=${id}&from_s=0&to_s=300`);
+    await expect(
       page.getByRole("region", { name: "Ventanas medidas" }),
     ).toContainText("20.463,468");
     await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
@@ -133,6 +136,10 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     ).toBeVisible();
     await page.getByLabel("Operador", { exact: true }).fill("");
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
+    await page.locator("tbody button.row-link").first().click();
+    await expect(
+      page.getByRole("region", { name: "Detalle de la acción" }),
+    ).toContainText(id);
     await page
       .getByRole("link", { name: id.slice(0, 8), exact: true })
       .first()
@@ -232,4 +239,169 @@ test("live observations mark stale and disconnected retained values without fabr
   await page.unroute("**/api/observation");
   await page.getByRole("button", { name: "Actualizar", exact: true }).click();
   await expect(status).toContainText(/Motor (activo|no accesible)/);
+});
+
+test("profile change confirmation shows modified parameters and activity links to its scenario", async ({
+  page,
+}) => {
+  const f = fixture();
+  await page.request.post("/api/auth/sign-in/email", {
+    data: { email: "operador@test.local", password: f.password },
+    headers: { Origin: "http://127.0.0.1:3100" },
+  });
+  const now = new Date().toISOString();
+  const expId = "00000000-0000-4000-8000-000000000010";
+  const scenarioId = "00000000-0000-4000-8000-000000000011";
+  const changeId = "00000000-0000-4000-8000-000000000012";
+  const original = await (await page.request.get("/api/observation")).json();
+  const change = {
+    seq: 1,
+    id: changeId,
+    actor: "fixture-operator",
+    experiment_id: expId,
+    scenario_id: scenarioId,
+    previous: "serial",
+    profile: "concurrent",
+    state: "completed",
+    phases: [{ phase: "completed", at: now }],
+    reason: null,
+    result: { evaluation: { state: "evaluated", reason: null, window: null } },
+    created_at: now,
+    updated_at: now,
+  };
+  const scenario = {
+    id: scenarioId,
+    created_at: now,
+    input: {
+      source_run_id: expId,
+      current_profile: "serial",
+      load_factor: 1.4,
+      change_start_s: 300,
+      change_seconds: 300,
+      horizon_seconds: 600,
+    },
+    assumptions: {
+      window_seconds: 600,
+      slo_p95_ttft_ms: 800,
+      change_tolerance: 0.15,
+    },
+    source: { run_id: expId, profile: "serial", role: "tuning" },
+    profiles: [
+      {
+        profile: "serial",
+        evaluable: true,
+        worst_p95_ttft_ms: 15000,
+        slo_margin_ms: 14200,
+        windows: [
+          {
+            index: 0,
+            sample_count: 150,
+            outside: [],
+            evaluable: true,
+            reason: null,
+            predicted: {
+              p95_ttft_ms: 15000,
+              completed_requests_per_second: 0.25,
+            },
+            observed: null,
+            relative_errors: null,
+          },
+        ],
+      },
+    ],
+    recommendation: {
+      decision: "change",
+      profile: "concurrent",
+      reasons: ["improvement_exceeds_tolerance"],
+      limitations: ["no_profile_meets_slo"],
+    },
+    current: true,
+  };
+  await page.route("**/api/observation", (route) =>
+    route.fulfill({
+      json: {
+        ...original,
+        observed_at: now,
+        active_experiment_id: expId,
+        pending_change_id: null,
+        engine: {
+          connected: true,
+          model_verified: true,
+          effective_profile: "serial",
+          profile_source: "fixture",
+        },
+      },
+    }),
+  );
+  await page.route("**/api/profile-changes?*", (route) =>
+    route.fulfill({ json: [change] }),
+  );
+  await page.route(`**/api/profile-changes/${changeId}`, (route) =>
+    route.fulfill({ json: change }),
+  );
+  await page.route("**/api/activity*", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            seq: 10,
+            created_at: now,
+            actor: "fixture-operator",
+            experiment_id: expId,
+            action: "profile_change_completed",
+            detail: "serial → concurrent",
+          },
+        ],
+        next_cursor: null,
+      },
+    }),
+  );
+  await page.route("**/api/calibration", (route) =>
+    route.fulfill({
+      json: {
+        status: "frozen_for_test",
+        calibrated: true,
+        reason: null,
+        updated_at: now,
+        campaign: "fixture",
+        planned_trials: 1,
+        recorded_trials: 1,
+        profiles: {},
+        error_limits: { p95_ttft_ms: 0.15, completed_requests_per_second: 0.1 },
+        minimum_coverage: 0.8,
+        candidate_evaluations: [],
+        trial_outcomes: [],
+      },
+    }),
+  );
+  await page.route("**/api/scenarios/sources", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/api/scenarios?*", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route(`**/api/scenarios/${scenarioId}`, (route) =>
+    route.fulfill({ json: scenario }),
+  );
+
+  await page.goto("/servicio");
+  await page.getByRole("button", { name: "Cambiar a concurrent" }).click();
+  await expect(page.getByText("1 → 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Sí · drenaje máximo de 90 s")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Ver escenario" }),
+  ).toHaveAttribute("href", `/gemelo?id=${expId}&scenario=${scenarioId}`);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.goto("/actividad");
+  await page.locator("tbody button.row-link").first().click();
+  const detail = page.getByRole("region", { name: "Detalle de la acción" });
+  await expect(detail).toContainText("serial → concurrent");
+  await expect(detail).toContainText(scenarioId);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await detail.getByRole("link", { name: "Ver escenario" }).click();
+  await expect(page).toHaveURL(new RegExp(`scenario=${scenarioId}`));
+  await expect(
+    page.getByRole("heading", { name: "Cambiar a concurrent" }),
+  ).toBeVisible();
 });

@@ -170,6 +170,8 @@ test("native complete replay, durable stop and stack restart never duplicate a r
       r.url().endsWith(`/experiments/${stopped.id}/stop`),
   );
   await page.getByRole("button", { name: "Detener envíos" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar parada" }).click();
   const accepted = await stopResponse;
   expect(accepted.status()).toBe(202);
   report.stop_operation = await accepted.json();

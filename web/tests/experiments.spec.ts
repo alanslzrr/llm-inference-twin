@@ -162,3 +162,73 @@ test("an uncertain start retains its key on reload; a definitive rejection relea
     page.getByRole("button", { name: "Revisar carga" }),
   ).toBeEnabled();
 });
+
+test("stopping an active experiment requires confirmation in an alertdialog", async ({
+  page,
+}) => {
+  await login(page);
+  const id = "00000000-0000-4000-8000-000000000006";
+  const now = new Date().toISOString();
+  const running = {
+    schema_version: "1",
+    id,
+    actor: "operador@test.local",
+    input: { profile: "serial", speed_multiplier: 1 },
+    state: "running",
+    phase: "replaying",
+    stop_requested: false,
+    resolved: 5,
+    created_at: now,
+    updated_at: now,
+    result: null,
+    reason: null,
+  };
+  let stops = 0;
+  let stopKey: string | undefined;
+  await page.route("**/api/experiments?*", (route) =>
+    route.fulfill({ json: { items: [running], next_cursor: null } }),
+  );
+  await page.route(`**/api/experiments/${id}`, (route) =>
+    route.fulfill({ json: running }),
+  );
+  await page.route(`**/api/experiments/${id}/windows*`, (route) =>
+    route.fulfill({
+      json: {
+        ready: false,
+        valid_replay: false,
+        observed_at: now,
+        reason: "En curso",
+        items: [],
+      },
+    }),
+  );
+  await page.route(`**/api/experiments/${id}/requests*`, (route) =>
+    route.fulfill({ json: { items: [], next_cursor: null } }),
+  );
+  await page.route("**/api/activity*", (route) =>
+    route.fulfill({ json: { items: [], next_cursor: null } }),
+  );
+  await page.route(`**/api/experiments/${id}/stop`, (route) => {
+    stops += 1;
+    stopKey = route.request().headers()["idempotency-key"];
+    return route.fulfill({
+      status: 202,
+      json: { id: crypto.randomUUID(), state: "stopping", experiment_id: id },
+    });
+  });
+  await page.goto(`/experimentos?id=${id}`);
+  await page.getByRole("button", { name: "Detener envíos" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await expect(dialog).toHaveCSS("opacity", "1");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(stops).toBe(0);
+  await page.getByRole("button", { name: "Detener envíos" }).click();
+  await page.getByRole("button", { name: "Confirmar parada" }).click();
+  await expect(dialog).toBeHidden();
+  expect(stops).toBe(1);
+  expect(stopKey).toBeTruthy();
+});
