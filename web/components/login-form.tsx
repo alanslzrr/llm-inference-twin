@@ -1,12 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeSlash } from "@phosphor-icons/react";
 import { authClient } from "../lib/auth-client";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { PasswordField } from "./ui/password-field";
 
 export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [visible, setVisible] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -20,8 +21,8 @@ export function LoginForm() {
       if (result.error) {
         setError(
           result.error.status === 429
-            ? "Demasiados intentos. Espera un minuto antes de volver a entrar."
-            : "No hemos podido iniciar sesión. Comprueba el correo y la contraseña.",
+            ? "Demasiados intentos. Espera un minuto."
+            : "Correo o contraseña incorrectos.",
         );
         return;
       }
@@ -33,63 +34,36 @@ export function LoginForm() {
       if (!response.ok) throw new Error("session");
       window.location.assign("/resumen");
     } catch {
-      setError(
-        "No se pudo conectar. Comprueba la conexión e inténtalo de nuevo.",
-      );
+      setError("No se pudo conectar con la aplicación.");
     } finally {
       setBusy(false);
     }
   }
   return (
     <form onSubmit={submit} className="login-form" aria-busy={busy}>
-      <div className="field">
-        <label htmlFor="email">Correo electrónico</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          placeholder="tu@correo.com"
-          disabled={busy}
-        />
-      </div>
-      <div className="field">
-        <label htmlFor="password">Contraseña</label>
-        <div className="password-field">
-          <input
-            id="password"
-            name="password"
-            type={visible ? "text" : "password"}
-            autoComplete="current-password"
-            required
-            disabled={busy}
-            aria-describedby={error ? "login-error" : undefined}
-          />
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? <EyeSlash size={19} /> : <Eye size={19} />}
-          </button>
-        </div>
-      </div>
+      <Input
+        label="Correo electrónico"
+        name="email"
+        type="email"
+        autoComplete="username"
+        required
+        disabled={busy}
+      />
+      <PasswordField
+        label="Contraseña"
+        name="password"
+        autoComplete="current-password"
+        required
+        disabled={busy}
+      />
       {error && (
-        <p className="form-error" role="alert" id="login-error">
+        <p className="form-error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="button primary wide" disabled={busy}>
-        {busy ? "Iniciando sesión…" : "Entrar al panel"}
-        <ArrowRight size={18} aria-hidden />
-      </button>
-      <p className="form-help">
-        Acceso reservado a operadores autorizados.
-        <br />
-        Si necesitas acceso, contacta con quien administra este equipo.
-      </p>
+      <Button type="submit" size="lg" loading={busy} className="wide">
+        Entrar
+      </Button>
     </form>
   );
 }

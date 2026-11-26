@@ -63,10 +63,10 @@ test("login, invalid credentials, keyboard, navigation, contrast and logout", as
   await page
     .getByLabel("Contraseña", { exact: true })
     .fill("incorrect-password");
-  await page.getByRole("button", { name: "Entrar al panel" }).click();
+  await page.getByRole("button", { name: "Entrar" }).click();
   await expect(
-    page.getByRole("alert").filter({ hasText: "No hemos podido" }),
-  ).toContainText("Comprueba el correo");
+    page.getByRole("alert").filter({ hasText: "incorrectos" }),
+  ).toContainText("Correo o contraseña incorrectos.");
   await page.screenshot({
     path: path.join(evidence, "login.png"),
     fullPage: true,
@@ -75,9 +75,9 @@ test("login, invalid credentials, keyboard, navigation, contrast and logout", as
   await page.getByLabel("Contraseña", { exact: true }).fill(fixture().password);
   await page.getByLabel("Contraseña", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/resumen$/);
-  await expect(
-    page.getByText("Aplicación conectada", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Conexión" })).toContainText(
+    /Motor (activo|no accesible)/,
+  );
   await page.screenshot({
     path: path.join(evidence, "overview-desktop.png"),
     fullPage: true,
@@ -108,17 +108,17 @@ test("login, invalid credentials, keyboard, navigation, contrast and logout", as
   }
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Seguir en el panel" }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Cancelar" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  // Audit once the dialog has finished entering.
+  await expect(page.getByRole("alertdialog")).toHaveCSS("opacity", "1");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole("button", { name: "Confirmar salida" }).click();
+  await page.getByRole("button", { name: "Salir" }).click();
   await expect(page).toHaveURL(/\/acceso$/);
   expect((await page.request.get("/api/system")).status()).toBe(401);
 });
@@ -131,7 +131,7 @@ test("valid session without operator permission cannot access data", async ({
   await page.goto("/servicio");
   await expect(page).toHaveURL(/\/sin-permiso$/);
   await expect(
-    page.getByRole("heading", { name: "Esta cuenta no tiene permiso" }),
+    page.getByRole("heading", { name: "Sin permiso" }),
   ).toBeVisible();
 });
 
@@ -207,22 +207,17 @@ test("mobile layout, loading, disconnection and retry", async ({ page }) => {
     });
   });
   await page.goto("/resumen");
-  await expect(
-    page.getByRole("button", { name: "Comprobando…" }),
-  ).toBeDisabled();
+  const status = page.getByRole("region", { name: "Conexión" });
+  await expect(status).toContainText("Comprobando");
   release();
-  await expect(
-    page.getByText("Sin conexión con el servicio de control", { exact: true }),
-  ).toBeVisible();
+  await expect(status).toContainText("Sin conexión");
   await page.screenshot({
     path: path.join(evidence, "disconnected-mobile.png"),
     fullPage: true,
   });
   await page.unroute("**/api/observation");
   await page.getByRole("button", { name: "Actualizar" }).click();
-  await expect(
-    page.getByText("Aplicación conectada", { exact: true }),
-  ).toBeVisible();
+  await expect(status).toContainText(/Motor (activo|no accesible)/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

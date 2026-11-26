@@ -7,16 +7,15 @@ export default async function Denied() {
   if (result.status === 401) redirect("/acceso");
   if (result.status === 200) redirect("/resumen");
   return (
-    <main className="denied-page">
-      <section className="panel">
-        <span className="badge warning">ACCESO RESTRINGIDO</span>
-        <h1>Esta cuenta no tiene permiso</h1>
-        <p>
-          Tu sesión es válida, pero la cuenta no está autorizada para operar
-          este servicio. Contacta con quien administra el equipo o entra con
-          otra cuenta.
+    <main className="centered">
+      <section className="auth-card" aria-labelledby="denied-heading">
+        <p className="auth-brand">Inference Twin</p>
+        <h1 id="denied-heading">Sin permiso</h1>
+        <p className="auth-lead">
+          Esta cuenta no puede operar el servicio. Entra con una cuenta de
+          operador.
         </p>
-        <Logout />
+        <Logout labelled />
       </section>
     </main>
   );

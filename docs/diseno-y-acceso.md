@@ -4,23 +4,22 @@
 
 ## Sistema visual
 
-Elegí una interfaz técnica clara, con navegación lateral y superficies de lectura amplias. Utilizo componentes propios en React/CSS y primitivas Radix para la confirmación modal. Esto permite mantener el estilo del proyecto y apoyarse en una implementación de foco y teclado para el diálogo.
+Elegí una interfaz técnica sobria: barra lateral discreta, contenido sobre blanco y superficies con borde fino. Los componentes viven en `web/components/ui` como código propio del proyecto (botón, insignia, selector, casilla, campos, alerta, diálogo, control segmentado, tabla ordenable, línea temporal, tarjeta de métrica, estado vacío y esqueleto). Se apoyan en primitivas Radix para el foco y el teclado, y en Motion para transiciones breves.
 
 | Elemento | Decisión |
 |---|---|
-| Tipografía | IBM Plex Sans, pesos 400/500/600, servida localmente mediante Fontsource. |
-| Fondo / superficie | `#f5f6f8` / `#ffffff`. |
-| Texto / texto secundario | `#202b3c` / `#5d6a7d`. |
-| Acción / selección | Azul `#315de3`, selección sobre `#eef2ff`. |
-| Aviso | Texto `#8b520c` sobre `#fff6e5`; acompañado de un mensaje. |
-| Componentes | Botones, campos, insignias de estado, paneles, métricas vacías y confirmación de salida. |
-| Radios | 7–8 px en controles, 12 px en paneles y 16 px en diálogo. |
-| Iconos | Phosphor, peso regular; selección con variante duotone. |
-| Movimiento | Respuesta breve de botones; sin animaciones de entrada repetitivas. Se respeta movimiento reducido. |
+| Tipografía | Geist para títulos e Inter para texto, variables y servidas localmente con sus licencias. |
+| Color | Escala neutra en OKLCH; texto `--foreground`, secundario y atenuado con contraste mínimo de 4,5:1. |
+| Estado | Verde, ámbar y rojo solo para éxito, aviso y error; siempre acompañados de texto. |
+| Espaciado y radios | Escala de 4 px; radios de 18 px en controles y 26 px en paneles. |
+| Iconos | Lucide, trazo 1,75. |
+| Movimiento | Transiciones cortas al pulsar y al cambiar valores. Se respeta movimiento reducido. |
+
+Los textos son breves y nombran lo que se ve: estado, valor y unidad. Las tablas se pueden ordenar y, en móvil, cada fila se pliega conservando el nombre de cada valor.
 
 La navegación usa Resumen, Servicio, Experimentos, Gemelo y Actividad. La selección se identifica mediante texto, fondo y `aria-current`. En móvil pasa a una fila desplazable, manteniendo todos los destinos accesibles. Hay enlace para saltar al contenido y contorno visible de foco.
 
-El Resumen consulta la API protegida y distingue «aplicación conectada» de «motor sin configurar». La hora mostrada corresponde a esa comprobación, no a una medición de inferencia. TTFT, rendimiento, tokens y errores aparecen sin datos; no se muestran ceros ni gráficas simuladas. Las demás vistas explican el estado pendiente y sus requisitos.
+El Resumen consulta la API protegida y distingue «Sin conexión», «Desactualizado», «Motor activo» y «Motor no accesible». La hora mostrada corresponde a esa comprobación, no a una medición de inferencia. Las señales del motor (en ejecución, en cola y caché KV) muestran «—» cuando no hay valor medido; no se muestran ceros ni gráficas simuladas.
 
 ## Acceso y autorización
 
@@ -86,4 +85,4 @@ Playwright arranca web/Python de prueba en 3100/8101 y crea una base SQLite inde
 
 Las capturas y resultados quedan fuera de Git. Las capturas de pruebas utilizan usuarios de prueba. La prueba de desconexión visual intercepta la respuesta de la API; el smoke de integración comprueba por separado la caída real del backend. Estas pruebas no acreditan el motor, las métricas de inferencia ni RF-02–RF-12 completos.
 
-Fuentes: [Better Auth con Next.js](https://better-auth.com/docs/integrations/next), [sesiones](https://better-auth.com/docs/concepts/session-management), [correo y contraseña](https://better-auth.com/docs/authentication/email-password), [diálogo Radix](https://www.radix-ui.com/primitives/docs/components/alert-dialog).
+Fuentes: [Better Auth con Next.js](https://better-auth.com/docs/integrations/next), [sesiones](https://better-auth.com/docs/concepts/session-management), [correo y contraseña](https://better-auth.com/docs/authentication/email-password), [diálogo Radix](https://www.radix-ui.com/primitives/docs/components/dialog).

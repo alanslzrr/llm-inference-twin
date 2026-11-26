@@ -84,14 +84,7 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
       page.getByRole("region", { name: "Ventanas medidas" }),
     ).toContainText("20.463,468");
     await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
-    await page.getByRole("button", { name: "Modelo", exact: true }).focus();
-    await page.keyboard.press("Enter");
-    await expect(
-      page.getByText("Revisión", { exact: false }).first(),
-    ).toBeVisible();
-    await page
-      .getByRole("link", { name: "Ver peticiones y ejecución" })
-      .click();
+    await page.getByRole("link", { name: "Ver ejecución" }).click();
     await expect(page).toHaveURL(new RegExp(`id=${id}&from_s=0&to_s=300`));
     await expect(
       page.getByRole("button", { name: "Petición 25", exact: true }),
@@ -102,14 +95,15 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByRole("region", { name: "Detalle de petición 25" }),
     ).toContainText('"sent_ns": null');
-    await page.getByRole("button", { name: "Página siguiente" }).click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
     await expect(
       page.getByRole("button", { name: "Petición 5", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Página siguiente" }),
+      page.getByRole("button", { name: "Siguiente" }),
     ).toBeDisabled();
-    await page.getByLabel("Estado de petición").selectOption("not_sent");
+    await page.getByRole("combobox", { name: "Estado de petición" }).click();
+    await page.getByRole("option", { name: "No enviada" }).click();
     await expect(
       page.getByRole("button", { name: "Petición 25", exact: true }),
     ).toBeVisible();
@@ -128,7 +122,7 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByText("fixture-phase-24", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Más actividad" }).click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
     await expect(
       page.getByText("fixture-phase-0", { exact: true }),
     ).toBeVisible();
@@ -140,7 +134,7 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await page.getByLabel("Operador", { exact: true }).fill("");
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
     await page
-      .getByRole("link", { name: `Abrir ejecución ${id}` })
+      .getByRole("link", { name: id.slice(0, 8), exact: true })
       .first()
       .click();
     await expect(
@@ -223,25 +217,19 @@ test("live observations mark stale and disconnected retained values without fabr
     }),
   );
   await page.goto("/servicio");
-  await expect(
-    page.getByText("Observación desactualizada", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("No confirmado", { exact: true })).toBeVisible();
-  await expect(page.locator(".live-metrics")).toContainText("—");
+  const status = page.getByRole("region", { name: "Conexión" });
+  const metrics = page.getByLabel("Señales del motor");
+  await expect(status).toContainText("Desactualizado");
+  await expect(status).toContainText("perfil no confirmado");
+  await expect(metrics).toContainText("—");
   await page.unroute("**/api/observation");
   await page.route("**/api/observation", (route) =>
     route.fulfill({ status: 503, json: { code: "backend_unavailable" } }),
   );
   await page.getByRole("button", { name: "Actualizar", exact: true }).click();
-  await expect(
-    page.getByText("Sin conexión con el servicio de control", { exact: true }),
-  ).toBeVisible();
-  await expect(page.locator(".live-metrics")).toContainText(
-    "Desconectado · último valor",
-  );
+  await expect(status).toContainText("Sin conexión");
+  await expect(metrics).toContainText("Último valor conocido");
   await page.unroute("**/api/observation");
   await page.getByRole("button", { name: "Actualizar", exact: true }).click();
-  await expect(
-    page.getByText("Aplicación conectada", { exact: true }),
-  ).toBeVisible();
+  await expect(status).toContainText(/Motor (activo|no accesible)/);
 });

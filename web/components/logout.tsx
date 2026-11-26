@@ -1,13 +1,15 @@
 "use client";
-import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import { SignOut } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { LogOut } from "lucide-react";
 import { authClient } from "../lib/auth-client";
+import { Button } from "./ui/button";
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
 
-export function Logout({ compact = false }: { compact?: boolean }) {
+export function Logout({ labelled = false }: { labelled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const cancel = useRef<HTMLButtonElement>(null);
   async function logout() {
     setBusy(true);
     setError("");
@@ -16,54 +18,47 @@ export function Logout({ compact = false }: { compact?: boolean }) {
       if (result.error) throw new Error("logout");
       window.location.assign("/acceso");
     } catch {
-      setError("No se pudo cerrar la sesión. Inténtalo de nuevo.");
+      setError("No se pudo cerrar la sesión.");
       setBusy(false);
     }
   }
   return (
-    <AlertDialog.Root open={open} onOpenChange={setOpen}>
-      <AlertDialog.Trigger asChild>
-        <button
-          className={compact ? "icon-button" : "button secondary"}
+    <Dialog open={open} onOpenChange={(next) => !busy && setOpen(next)}>
+      <DialogTrigger asChild>
+        <Button
+          variant={labelled ? "secondary" : "ghost"}
+          size="sm"
           aria-label="Cerrar sesión"
+          className={labelled ? undefined : "icon-button"}
         >
-          <SignOut size={20} aria-hidden />
-          {!compact && "Cerrar sesión"}
-        </button>
-      </AlertDialog.Trigger>
-      <AlertDialog.Portal>
-        <AlertDialog.Overlay className="dialog-overlay" />
-        <AlertDialog.Content
-          className="dialog-content"
-          onEscapeKeyDown={(event) => {
-            if (busy) event.preventDefault();
-          }}
-        >
-          <span className="dialog-icon">
-            <SignOut size={26} aria-hidden />
-          </span>
-          <AlertDialog.Title>¿Cerrar la sesión?</AlertDialog.Title>
-          <AlertDialog.Description>
-            Saldrás del panel de control. Necesitarás tus credenciales para
-            volver a entrar.
-          </AlertDialog.Description>
-          {error && (
-            <p role="alert" className="form-error">
-              {error}
-            </p>
-          )}
-          <div className="dialog-actions">
-            <AlertDialog.Cancel asChild>
-              <button className="button secondary" disabled={busy}>
-                Seguir en el panel
-              </button>
-            </AlertDialog.Cancel>
-            <button className="button primary" onClick={logout} disabled={busy}>
-              {busy ? "Cerrando…" : "Confirmar salida"}
-            </button>
-          </div>
-        </AlertDialog.Content>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+          <LogOut size={16} strokeWidth={1.75} aria-hidden />
+          {labelled && "Cerrar sesión"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent
+        role="alertdialog"
+        title="¿Cerrar la sesión?"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          cancel.current?.focus();
+        }}
+      >
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <DialogClose asChild>
+            <Button ref={cancel} variant="secondary" disabled={busy}>
+              Cancelar
+            </Button>
+          </DialogClose>
+          <Button loading={busy} onClick={() => void logout()}>
+            Salir
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

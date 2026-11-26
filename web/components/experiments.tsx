@@ -1,10 +1,22 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Results } from "./results";
 import { useSearchParams } from "next/navigation";
-import { useContextLink } from "../lib/observation";
-import { ArrowClockwise } from "@phosphor-icons/react";
 import type { components } from "../lib/api.generated";
+import { actions, label, states, terminal, tone } from "../lib/labels";
+import { date, number, useContextLink } from "../lib/observation";
+import { RefreshButton } from "./engine";
+import { Details, PageHeader, Panel } from "./page";
+import { Results } from "./results";
+import { Alert } from "./ui/alert";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { DataTable } from "./ui/data-table";
+import { EmptyState } from "./ui/empty-state";
+import { Input } from "./ui/input";
+import { SegmentedControl } from "./ui/segmented-control";
+import { Select } from "./ui/select";
+import { Timeline } from "./ui/timeline";
 
 type Experiment = components["schemas"]["Experiment"];
 type Operation = components["schemas"]["Operation"];
@@ -23,17 +35,6 @@ type Preview = {
     load: { name: string; partition: string; start: string; end: string };
   };
 };
-const loads: [string, string][] = [
-  ["calibration-smoke", "Prueba breve · 500 s"],
-  ["calibration-low", "Calibración · baja"],
-  ["calibration-medium", "Calibración · media"],
-  ["calibration-high", "Calibración · alta"],
-  ["calibration-high-low", "Calibración · alta→baja"],
-  ["tuning-low", "Ajuste · baja"],
-  ["tuning-medium", "Ajuste · media"],
-  ["tuning-high", "Ajuste · alta"],
-  ["tuning-high-low", "Ajuste · alta→baja"],
-];
 type Pending = {
   key: string;
   body: {
@@ -43,38 +44,34 @@ type Pending = {
     accepted_exclusions_sha256: string;
   };
 };
-const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
-const labels: Record<string, string> = {
-  stop_requested: "Parada solicitada",
-  rejected: "Solicitud rechazada",
-  load_prepared: "Carga revisada",
-  accepted: "Aceptado",
-  running: "En ejecución",
-  stopping: "Deteniendo envíos",
-  draining: "Drenando solicitudes",
-  completed: "Completado",
-  cancelled: "Detenido",
-  failed: "Fallido",
-  interrupted: "Interrumpido",
-  awaiting_reconciliation: "Pendiente de reconciliación",
-  preparing: "Preparando",
-  starting: "Arrancando motor",
-  warming: "Calentando",
-  replaying: "Reproduciendo carga",
-  changing_profile: "Cambiando de perfil",
-};
+const loads = [
+  ["calibration-smoke", "Prueba breve · 500 s"],
+  ["calibration-low", "Calibración · baja"],
+  ["calibration-medium", "Calibración · media"],
+  ["calibration-high", "Calibración · alta"],
+  ["calibration-high-low", "Calibración · alta→baja"],
+  ["tuning-low", "Ajuste · baja"],
+  ["tuning-medium", "Ajuste · media"],
+  ["tuning-high", "Ajuste · alta"],
+  ["tuning-high-low", "Ajuste · alta→baja"],
+].map(([value, label]) => ({ value, label }));
 const messages: Record<string, string> = {
-  service_busy:
-    "El motor está ocupado o pendiente de reconciliación. Espera a que se libere.",
-  idempotency_conflict:
-    "Esta clave ya corresponde a otros parámetros. Revisa el ensayo aceptado.",
-  load_unavailable:
-    "La carga no está disponible o ha cambiado. Revisa su preparación local.",
-  backend_unavailable:
-    "Sin conexión. Los datos mostrados pueden estar desactualizados; reintenta con la misma solicitud.",
-  exclusions_not_accepted:
-    "Revisa y confirma las exclusiones antes de iniciar.",
+  service_busy: "El motor está ocupado o pendiente de reconciliar.",
+  idempotency_conflict: "Esta solicitud ya se envió con otros parámetros.",
+  load_unavailable: "La carga no está disponible o ha cambiado.",
+  backend_unavailable: "Sin conexión. Reintenta con la misma solicitud.",
+  exclusions_not_accepted: "Acepta las exclusiones antes de iniciar.",
 };
+const outcomes: Record<string, string> = {
+  completed: "Contadores verificados. Motor libre.",
+  cancelled: "Envíos detenidos y pendientes resueltos. Motor libre.",
+  failed: "No superó la verificación. Se conservan sus registros.",
+  interrupted: "Interrumpida. Motor liberado; no se repite sola.",
+  awaiting_reconciliation:
+    "No se pudo verificar la liberación del motor. Nuevas ejecuciones bloqueadas.",
+};
+const ALL = "all";
+
 class ApiFailure extends Error {
   constructor(
     message: string,
@@ -83,18 +80,6 @@ class ApiFailure extends Error {
     super(message);
   }
 }
-const outcome: Record<string, string> = {
-  completed:
-    "La ejecución y los contadores se han verificado. El motor está libre.",
-  cancelled:
-    "Se han detenido los envíos y resuelto las solicitudes pendientes. El motor está libre.",
-  failed:
-    "La ejecución no superó la verificación. Se conservan sus resultados y fallos.",
-  interrupted:
-    "La ejecución se interrumpió. Se ha verificado la liberación del motor; no se repetirá automáticamente.",
-  awaiting_reconciliation:
-    "No se ha podido verificar la liberación del motor. Las nuevas ejecuciones siguen bloqueadas.",
-};
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   if (response.status === 401)
@@ -123,24 +108,23 @@ function mutation(body: unknown, key?: string): RequestInit {
 
 export function Experiments() {
   const contextLink = useContextLink();
-  const search = useSearchParams();
-  const contextId = search.get("id");
+  const contextId = useSearchParams().get("id");
   const [runFilter, setRunFilter] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [load, setLoad] = useState("calibration-smoke");
   const [profile, setProfile] = useState("serial");
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState("1");
   const [runs, setRuns] = useState<Experiment[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [selected, setSelected] = useState<Experiment | null>(null);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
-  const paged = useRef(false);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const paged = useRef(false);
   const gate = useRef(false);
   const selectedId = selected?.id;
   const refresh = useCallback(
@@ -178,12 +162,11 @@ export function Experiments() {
   );
   useEffect(() => {
     const saved = sessionStorage.getItem("twin.pending-experiment");
-    if (saved) {
-      try {
-        setPending(JSON.parse(saved));
-      } catch {
-        sessionStorage.removeItem("twin.pending-experiment");
-      }
+    if (!saved) return;
+    try {
+      setPending(JSON.parse(saved));
+    } catch {
+      sessionStorage.removeItem("twin.pending-experiment");
     }
   }, []);
   useEffect(() => {
@@ -219,6 +202,11 @@ export function Experiments() {
       setBusy(false);
     }
   }
+  function clearPending() {
+    sessionStorage.removeItem("twin.pending-experiment");
+    setPending(null);
+    setConfirmed(false);
+  }
   async function start() {
     const request =
       pending ??
@@ -228,7 +216,7 @@ export function Experiments() {
             body: {
               preview_id: preview.id,
               profile,
-              speed_multiplier: speed,
+              speed_multiplier: Number(speed),
               accepted_exclusions_sha256:
                 preview.manifest.artifacts["exclusions.jsonl"].sha256,
             },
@@ -244,21 +232,17 @@ export function Experiments() {
         mutation(request.body, request.key),
       );
     } catch (e) {
+      // Only an unanswered request keeps its key for the retry.
       if (
         e instanceof ApiFailure &&
         e.status < 500 &&
         e.status !== 401 &&
         e.status !== 403
-      ) {
-        sessionStorage.removeItem("twin.pending-experiment");
-        setPending(null);
-        setConfirmed(false);
-      }
+      )
+        clearPending();
       throw e;
     }
-    sessionStorage.removeItem("twin.pending-experiment");
-    setPending(null);
-    setConfirmed(false);
+    clearPending();
     window.history.replaceState(
       null,
       "",
@@ -279,243 +263,212 @@ export function Experiments() {
     );
     await refresh();
   }
+  async function more() {
+    const page = await api<{
+      items: Experiment[];
+      next_cursor: string | null;
+    }>(
+      `/api/experiments?limit=20&${runFilter}&cursor=${encodeURIComponent(nextCursor!)}`,
+    );
+    paged.current = true;
+    setRuns((old) => [
+      ...old,
+      ...page.items.filter((item) => !old.some((x) => x.id === item.id)),
+    ]);
+    setNextCursor(page.next_cursor);
+  }
   const active = runs.some((r) => !terminal.has(r.state));
+  const population = preview?.manifest.population;
+  const seconds = preview ? preview.manifest.duration_ns / 1e9 : 0;
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">CARGA Y EJECUCIÓN</p>
-          <h1>Experimentos</h1>
-          <p>
-            Prepara una carga, revisa sus exclusiones y sigue la ejecución real.
-          </p>
-        </div>
-        <button
-          className="button secondary"
-          disabled={busy}
-          onClick={() => void action(() => refresh())}
-        >
-          <ArrowClockwise size={17} aria-hidden />
-          Actualizar
-        </button>
-      </div>
-      {(error || pollError) && (
-        <p role="alert" className="experiment-alert">
-          {error || pollError}
-        </p>
-      )}
-      <div className="experiment-grid">
-        <section
-          className="panel experiment-panel"
-          aria-labelledby="prepare-title"
-        >
-          <h2 id="prepare-title">Preparar carga</h2>
-          <p>
-            Cargas revisadas de calibración y ajuste. El test final permanece
-            reservado.
-          </p>
-          <div className="load-field">
-            <label htmlFor="load-name">Carga</label>
-            <select
-              id="load-name"
+      <PageHeader
+        title="Experimentos"
+        actions={
+          <RefreshButton
+            busy={busy}
+            onClick={() => void action(() => refresh())}
+          />
+        }
+      />
+      <Alert
+        tone="danger"
+        title="Operación no completada"
+        open={!!(error || pollError)}
+      >
+        {error || pollError}
+      </Alert>
+      <div className="columns">
+        <Panel title="Nuevo experimento">
+          <div className="stack">
+            <Select
+              label="Carga"
               value={load}
+              options={loads}
               disabled={busy || !!pending}
-              onChange={(e) => {
-                setLoad(e.target.value);
+              onValueChange={(value) => {
+                setLoad(value);
                 setPreview(null);
                 setConfirmed(false);
               }}
+            />
+            <Button
+              variant="secondary"
+              disabled={busy || !!pending}
+              onClick={() =>
+                void action(async () => {
+                  setPreview(
+                    await api<Preview>(
+                      "/api/loads/preview",
+                      mutation({ load_name: load }),
+                    ),
+                  );
+                  setConfirmed(false);
+                })
+              }
             >
-              {loads.map(([name, label]) => (
-                <option key={name} value={name}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              Revisar carga
+            </Button>
           </div>
-          <button
-            className="button secondary"
-            disabled={busy || !!pending}
-            onClick={() =>
-              void action(async () => {
-                setPreview(
-                  await api<Preview>(
-                    "/api/loads/preview",
-                    mutation({ load_name: load }),
-                  ),
-                );
-                setConfirmed(false);
-              })
-            }
-          >
-            Revisar carga
-          </button>
-          {preview && (
-            <div className="experiment-review">
-              <p>
-                Conversation · {preview.manifest.load.partition} ·{" "}
-                {preview.manifest.load.start}–{preview.manifest.load.end}.
-              </p>
-              <h3>Exclusiones de la carga</h3>
-              <p>
-                <strong>
-                  {preview.manifest.population.eligible.requests} de{" "}
-                  {preview.manifest.population.original.requests} peticiones
-                  compatibles.
-                </strong>{" "}
-                Se excluyen {preview.manifest.population.excluded.requests} (
-                {(preview.manifest.population.excluded_fraction * 100).toFixed(
-                  2,
-                )}{" "}
-                %) porque entrada y salida superan el contexto de 2048 tokens.
-                No se recortan ni se eliminan los huecos temporales.
-              </p>
-              <label>
-                Perfil
-                <select
+          {preview && population && (
+            <div className="stack">
+              <Details
+                items={[
+                  [
+                    "Intervalo",
+                    `${preview.manifest.load.partition} · ${preview.manifest.load.start}–${preview.manifest.load.end}`,
+                  ],
+                  [
+                    "Peticiones",
+                    `${population.eligible.requests} de ${population.original.requests} compatibles`,
+                  ],
+                  [
+                    "Excluidas",
+                    `${population.excluded.requests} (${number(population.excluded_fraction * 100, 2)} %) · superan 2048 tokens`,
+                  ],
+                ]}
+              />
+              <div className="field">
+                <span className="field-label">Perfil</span>
+                <SegmentedControl
+                  label="Perfil"
                   value={profile}
                   disabled={!!pending}
-                  onChange={(e) => setProfile(e.target.value)}
-                >
-                  <option value="serial">Serial · 1 secuencia</option>
-                  <option value="concurrent">Concurrente · 4 secuencias</option>
-                </select>
-              </label>
-              <label>
-                Ritmo
-                <select
+                  onValueChange={setProfile}
+                  options={[
+                    { value: "serial", label: "Serial · 1" },
+                    { value: "concurrent", label: "Concurrente · 4" },
+                  ]}
+                />
+              </div>
+              <div className="field">
+                <span className="field-label">Ritmo</span>
+                <SegmentedControl
+                  label="Ritmo"
                   value={speed}
                   disabled={!!pending}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                >
-                  {[
-                    [1, "Base"],
-                    [2, "Doble"],
-                    [4, "Cuádruple"],
-                  ].map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label} ·{" "}
-                      {preview.manifest.duration_ns / 1e9 / Number(value)}{" "}
-                      segundos
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={!!pending}
-                  onChange={(e) => setConfirmed(e.target.checked)}
+                  onValueChange={setSpeed}
+                  options={[1, 2, 4].map((x) => ({
+                    value: String(x),
+                    label: `×${x} · ${seconds / x} s`,
+                  }))}
                 />
-                He revisado y acepto las{" "}
-                {preview.manifest.population.excluded.requests} exclusiones de
-                esta carga.
-              </label>
+              </div>
+              <Checkbox
+                label={`Acepto excluir ${population.excluded.requests} peticiones.`}
+                checked={confirmed}
+                disabled={!!pending}
+                onCheckedChange={(value) => setConfirmed(value === true)}
+              />
             </div>
           )}
           {pending && (
-            <p role="status">
-              Hay una solicitud pendiente de confirmar. Reintentar conserva su
-              clave y sus parámetros.
+            <p role="status" className="muted">
+              La solicitud anterior no recibió respuesta. Reintentar usa la
+              misma clave.
             </p>
           )}
-          <button
-            className="button primary"
-            disabled={busy || (!pending && (!preview || !confirmed || active))}
+          {active && !pending && (
+            <p className="muted">El motor está ocupado por otra ejecución.</p>
+          )}
+          <Button
+            loading={busy}
+            disabled={!pending && (!preview || !confirmed || active)}
             onClick={() => void action(start)}
           >
             {pending ? "Reintentar solicitud" : "Iniciar experimento"}
-          </button>
-          {active && (
-            <p>
-              Una ejecución mantiene reservado el motor hasta verificar su
-              liberación.
-            </p>
-          )}
-        </section>
-        <section
-          className="panel experiment-panel"
-          aria-labelledby="follow-title"
+          </Button>
+        </Panel>
+        <Panel
+          title="Ejecución"
+          meta={
+            selected && (
+              <Badge tone={tone(selected.state)} role="status">
+                {label(states, selected.state)}
+              </Badge>
+            )
+          }
         >
-          <h2 id="follow-title">Seguimiento</h2>
           {!selected ? (
-            <p>
-              {loaded
-                ? "Aún no hay experimentos registrados."
-                : "Consultando experimentos…"}
+            <p className="muted">
+              {loaded ? "Aún no hay experimentos." : "Cargando…"}
             </p>
           ) : (
             <>
-              <p className="badge neutral" role="status">
-                {labels[selected.state] ?? selected.state}
-              </p>
-              <p>Fase: {labels[selected.phase] ?? selected.phase}</p>
-              <p className="experiment-id">{selected.id}</p>
-              <p>
-                <strong>{selected.resolved}</strong> registros de petición
-                guardados. Las no enviadas también se conservan.
-              </p>
+              <Details
+                items={[
+                  ["ID", <code key="id">{selected.id.slice(0, 8)}</code>],
+                  ["Fase", label(states, selected.phase)],
+                  ["Registros", number(selected.resolved, 0)],
+                  ...(selected.result
+                    ? ([
+                        [
+                          "Replay",
+                          selected.result.valid_replay
+                            ? "Verificado"
+                            : "Parcial o inválido",
+                        ],
+                      ] as [string, string][])
+                    : []),
+                ]}
+              />
               {selected.reason && (
-                <p>{outcome[selected.state] ?? selected.reason}</p>
-              )}
-              {selected.result && (
-                <p>
-                  {selected.result.valid_replay
-                    ? "Replay verificado."
-                    : "Resultado parcial o inválido: no utilizar para calibrar."}{" "}
-                  Las ventanas y su suficiencia se evalúan por separado.
-                </p>
+                <p>{outcomes[selected.state] ?? selected.reason}</p>
               )}
               {!terminal.has(selected.state) && (
-                <button
-                  className="button secondary"
+                <Button
+                  variant="danger"
                   disabled={busy || selected.stop_requested}
                   onClick={() => void action(stop)}
                 >
                   Detener envíos
-                </button>
+                </Button>
               )}
-              <p>
-                Detener impide nuevas admisiones; la operación sigue activa
-                hasta resolver las enviadas y liberar el motor.
-              </p>
-              <h3>Actividad de esta ejecución</h3>
-              <ol
-                className="experiment-history"
-                tabIndex={0}
-                aria-label="Fases de la ejecución"
-              >
-                {activity.map((item) => (
-                  <li key={item.seq}>
-                    <time>
-                      {new Date(item.created_at).toLocaleTimeString("es")}
-                    </time>
-                    <span>
-                      {labels[item.detail] ??
-                        labels[item.action] ??
-                        item.action}
-                    </span>
-                    <small>Operador: {item.actor}</small>
-                  </li>
-                ))}
-              </ol>
+              <Timeline
+                label="Fases de la ejecución"
+                now={Date.now()}
+                maxHeight={320}
+                events={activity.map((item) => ({
+                  id: String(item.seq),
+                  at: item.created_at,
+                  title: states[item.detail] ?? label(actions, item.action),
+                }))}
+              />
             </>
           )}
-        </section>
+        </Panel>
       </div>
       {selected && <Results id={selected.id} requests />}
-      <section className="panel experiment-panel">
-        <h2>Ejecuciones guardadas</h2>
+      <Panel title="Historial">
         <form
-          className="observation-filters"
+          className="filters"
           onSubmit={(e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
             const params = new URLSearchParams();
             for (const key of ["state", "profile", "since", "until"]) {
               const value = String(form.get(key) ?? "");
-              if (value)
+              if (value && value !== ALL)
                 params.set(
                   key,
                   key === "since" || key === "until"
@@ -529,11 +482,13 @@ export function Experiments() {
             setRunFilter(params.toString());
           }}
         >
-          <label>
-            Estado de ejecución
-            <select name="state">
-              <option value="">Todos</option>
-              {[
+          <Select
+            label="Estado"
+            name="state"
+            defaultValue={ALL}
+            options={[
+              { value: ALL, label: "Todos" },
+              ...[
                 "accepted",
                 "running",
                 "stopping",
@@ -543,78 +498,87 @@ export function Experiments() {
                 "failed",
                 "interrupted",
                 "awaiting_reconciliation",
-              ].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Perfil de ejecución
-            <select name="profile">
-              <option value="">Todos</option>
-              <option>serial</option>
-              <option>concurrent</option>
-            </select>
-          </label>
-          <label>
-            Inicio desde
-            <input name="since" type="datetime-local" />
-          </label>
-          <label>
-            Inicio hasta
-            <input name="until" type="datetime-local" />
-          </label>
-          <button className="button secondary">Filtrar ejecuciones</button>
+              ].map((s) => ({ value: s, label: label(states, s) })),
+            ]}
+          />
+          <Select
+            label="Perfil"
+            name="profile"
+            defaultValue={ALL}
+            options={[
+              { value: ALL, label: "Todos" },
+              { value: "serial", label: "serial" },
+              { value: "concurrent", label: "concurrent" },
+            ]}
+          />
+          <Input label="Desde" name="since" type="datetime-local" />
+          <Input label="Hasta" name="until" type="datetime-local" />
+          <Button variant="secondary" type="submit">
+            Filtrar
+          </Button>
         </form>
-        <ul className="experiment-list">
-          {runs.map((run) => (
-            <li key={run.id}>
-              <button
-                className="experiment-run"
-                aria-pressed={selected?.id === run.id}
-                onClick={() => {
-                  setSelected(run);
-                  window.history.replaceState(
-                    null,
-                    "",
-                    contextLink("/experimentos", run.id),
-                  );
-                }}
-              >
-                <span>{new Date(run.created_at).toLocaleString("es")}</span>
-                <strong>{labels[run.state] ?? run.state}</strong>
-                <small>{run.id}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
+        {loaded && !runs.length ? (
+          <EmptyState
+            title="Sin ejecuciones"
+            description="Ninguna ejecución coincide con el filtro."
+          />
+        ) : (
+          <DataTable
+            label="Ejecuciones guardadas"
+            rowKey="id"
+            rows={runs}
+            columns={[
+              {
+                key: "created_at",
+                label: "Inicio",
+                render: (_, run) => (
+                  <button
+                    type="button"
+                    className="row-link"
+                    aria-pressed={selected?.id === run.id}
+                    onClick={() => {
+                      setSelected(run);
+                      window.history.replaceState(
+                        null,
+                        "",
+                        contextLink("/experimentos", run.id),
+                      );
+                    }}
+                  >
+                    {date(run.created_at)}
+                  </button>
+                ),
+              },
+              {
+                key: "state",
+                label: "Estado",
+                render: (v) => label(states, String(v)),
+              },
+              {
+                key: "input",
+                label: "Perfil",
+                sortable: false,
+                render: (_, run) => String(run.input.profile),
+              },
+              {
+                key: "id",
+                label: "ID",
+                sortable: false,
+                render: (v) => <code>{String(v).slice(0, 8)}</code>,
+              },
+            ]}
+          />
+        )}
         {nextCursor && (
-          <button
-            className="button secondary"
+          <Button
+            variant="secondary"
             disabled={busy}
-            onClick={() =>
-              void action(async () => {
-                const page = await api<{
-                  items: Experiment[];
-                  next_cursor: string | null;
-                }>(
-                  `/api/experiments?limit=20&${runFilter}&cursor=${encodeURIComponent(nextCursor)}`,
-                );
-                paged.current = true;
-                setRuns((old) => [
-                  ...old,
-                  ...page.items.filter(
-                    (item) => !old.some((existing) => existing.id === item.id),
-                  ),
-                ]);
-                setNextCursor(page.next_cursor);
-              })
-            }
+            onClick={() => void action(more)}
           >
             Ver anteriores
-          </button>
+          </Button>
         )}
-      </section>
+      </Panel>
     </>
   );
 }

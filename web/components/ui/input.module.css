@@ -1,0 +1,54 @@
+.field {
+  display: grid;
+  min-width: 0;
+}
+.label {
+  margin-bottom: var(--space-2);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-body);
+}
+/* Focus answers with the border colour alone (no rings or halos); the field itself never changes size. */
+.input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  outline: none;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+/* Doubled to outrank the baseline that makes form controls inherit tracking. */
+.input.input {
+  letter-spacing: var(--tracking-body);
+}
+.input::placeholder {
+  color: var(--text-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .input:hover:not(:disabled) {
+    border-color: var(--foreground);
+  }
+}
+.input:focus-visible {
+  border-color: var(--foreground);
+}
+.input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  background: var(--surface-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .input {
+    transition-duration: 0.01ms;
+  }
+}

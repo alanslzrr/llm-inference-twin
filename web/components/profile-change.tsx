@@ -2,7 +2,20 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { components } from "../lib/api.generated";
-import { date, number, useContextLink, useRead } from "../lib/observation";
+import { label, states, terminal, tone } from "../lib/labels";
+import {
+  number,
+  percent,
+  seconds,
+  useContextLink,
+  useRead,
+} from "../lib/observation";
+import { Details } from "./page";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { Checkbox } from "./ui/checkbox";
+import { DataTable } from "./ui/data-table";
+import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
@@ -24,45 +37,34 @@ type Evaluation = {
     deferred_arrivals: number;
   };
 };
-type Result = {
-  timings?: Record<string, number>;
-  evaluation?: Evaluation;
-};
-const terminal = new Set(["completed", "cancelled", "failed", "interrupted"]);
+type Result = { timings?: Record<string, number>; evaluation?: Evaluation };
+
 const phases: Record<string, string> = {
+  ...states,
   accepted: "Aceptado",
-  draining: "Llegadas en pausa · drenando",
-  restarting: "Reiniciando el motor",
-  verifying: "Verificando la configuración",
-  warming: "Calentando",
+  draining: "Drenando la cola",
   completed: "Aplicado",
   cancelled: "Cancelado",
-  failed: "Fallido",
-  interrupted: "Interrumpido",
 };
 const reasons: Record<string, string> = {
   drain_timeout:
-    "El drenaje superó el límite. El motor sigue con el perfil anterior y las peticiones activas se conservan.",
+    "La cola no se vació en 90 s. El motor sigue con el perfil anterior.",
   experiment_stopping: "El experimento se detuvo antes del reinicio.",
-  experiment_finished_before_change:
-    "El experimento terminó antes de aplicar el cambio.",
+  experiment_finished_before_change: "El experimento terminó antes del cambio.",
 };
 const abstentions: Record<string, string> = {
   calibration_unavailable: "sin referencia congelada",
-  speed_not_calibrated: "ritmo distinto del calibrado",
-  change_not_applied: "el cambio no llegó a aplicarse",
-  observed_window_not_evaluable:
-    "sin una ventana completa y válida tras el cambio",
-  outside_training_bounds: "carga fuera del dominio calibrado",
+  speed_not_calibrated: "ritmo no calibrado",
+  change_not_applied: "cambio no aplicado",
+  observed_window_not_evaluable: "sin ventana válida tras el cambio",
+  outside_training_bounds: "fuera del dominio calibrado",
   insufficient_samples: "menos de 100 envíos",
 };
 const timings: Record<string, string> = {
-  server_drain_s: "Cola del motor vacía",
+  server_drain_s: "Drenaje",
   restart_s: "Reinicio",
   warmup_s: "Calentamiento",
 };
-const seconds = (value: number | null | undefined) =>
-  typeof value === "number" ? `${number(value / 1000, 2)} s` : "—";
 
 async function send(body: object, key: string) {
   const response = await fetch("/api/profile-changes", {
@@ -83,7 +85,7 @@ async function send(body: object, key: string) {
   return answer as Operation;
 }
 
-/** Shared confirmation for Servicio and Gemelo; the key survives a reload. */
+/** Confirmation shared by Servicio and Gemelo; the key survives a reload. */
 export function ConfirmChange({
   experimentId,
   current,
@@ -132,42 +134,27 @@ export function ConfirmChange({
     }
   }
   return (
-    <div className="experiment-review change-confirm">
+    <div className="callout">
       <h3>
         Cambiar de {current} a {target}
       </h3>
       <p>
-        Las llegadas del experimento se pausan hasta que terminan las peticiones
-        enviadas, con un máximo de 90 s. El motor se reinicia con {target} y la
-        carga se reanuda cuando su configuración está verificada y caliente. El
-        resto del calendario se desplaza lo que dura la pausa.
+        Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
+        motor con {target} y reanuda la carga donde quedó.
       </p>
-      {scenarioId && (
-        <p>
-          Lo recomienda el escenario <code>{scenarioId}</code>; se vuelve a
-          comprobar al confirmar.
-        </p>
-      )}
       {error && (
-        <p role="alert" className="experiment-alert">
+        <p role="alert" className="form-error">
           {error}
         </p>
       )}
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />
-        Autorizo reiniciar el motor con el perfil {target}.
-      </label>
-      <button
-        className="button primary"
-        disabled={busy || !confirmed}
-        onClick={() => void apply()}
-      >
+      <Checkbox
+        label={`Autorizo reiniciar el motor con el perfil ${target}.`}
+        checked={confirmed}
+        onCheckedChange={(value) => setConfirmed(value === true)}
+      />
+      <Button disabled={!confirmed} loading={busy} onClick={() => void apply()}>
         Aplicar {target}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -190,56 +177,54 @@ export function ChangeStatus({ id }: { id: string }) {
       setDone(true);
   }, [data, evaluation]);
   if (!data)
-    return <p role="status">{error ?? "Consultando el cambio de perfil…"}</p>;
+    return (
+      <p role="status" className="muted">
+        {error ?? "Cargando el cambio…"}
+      </p>
+    );
   return (
-    <section className="change-status" aria-label="Seguimiento del cambio">
-      <div className="panel-heading">
+    <section className="subsection" aria-label="Seguimiento del cambio">
+      <div className="subsection-header">
         <h3>
           {data.previous} → {data.profile}
         </h3>
-        <span className="badge neutral" role="status">
-          {phases[data.state] ?? data.state}
-        </span>
+        <Badge tone={tone(data.state)} role="status">
+          {label(phases, data.state)}
+        </Badge>
       </div>
       {data.reason && data.state !== "completed" && (
         <p>{reasons[data.reason] ?? data.reason}</p>
       )}
-      <ol className="activity-list">
-        {data.phases.map((p) => (
-          <li key={`${p.phase}-${p.at}`}>
-            <div>
-              <strong>{phases[p.phase] ?? p.phase}</strong>
-              <time>{date(p.at)}</time>
-            </div>
-          </li>
-        ))}
-      </ol>
+      <Timeline
+        label="Fases del cambio"
+        now={Date.now()}
+        events={data.phases.map((p) => ({
+          id: `${p.phase}-${p.at}`,
+          at: p.at,
+          title: label(phases, p.phase),
+        }))}
+      />
       {result.timings && (
-        <dl className="asset-detail">
-          {Object.entries(result.timings).map(([key, value]) => (
-            <div key={key}>
-              <dt>{timings[key] ?? key}</dt>
-              <dd>{number(value, 1)} s</dd>
-            </div>
-          ))}
-        </dl>
+        <Details
+          items={Object.entries(result.timings).map(([key, value]) => [
+            timings[key] ?? key,
+            `${number(value, 1)} s`,
+          ])}
+        />
       )}
       {data.state === "completed" &&
-        (!evaluation ? (
-          <p className="muted">
-            La evaluación se enlaza al terminar la ejecución, con la primera
-            ventana completa tras el cambio.
-          </p>
-        ) : (
+        (evaluation ? (
           <Assessment change={data} evaluation={evaluation} />
+        ) : (
+          <p className="muted">
+            La evaluación aparece al terminar la ejecución.
+          </p>
         ))}
-      <div className="context-links">
+      <div className="links">
         <Link href={link("/experimentos", data.experiment_id)}>
-          Ver la ejecución
+          Ver ejecución
         </Link>
-        <Link href={link("/actividad", data.experiment_id)}>
-          Ver la actividad
-        </Link>
+        <Link href={link("/actividad", data.experiment_id)}>Ver actividad</Link>
       </div>
     </section>
   );
@@ -253,82 +238,71 @@ function Assessment({
   evaluation: Evaluation;
 }) {
   return (
-    <section aria-label="Evaluación posterior">
-      <h4>Primera ventana completa tras el cambio</h4>
+    <section className="subsection" aria-label="Evaluación posterior">
+      <h4>Primera ventana tras el cambio</h4>
       {e.state !== "evaluated" && (
         <p>No evaluable: {abstentions[e.reason ?? ""] ?? e.reason}.</p>
       )}
       {e.window && (
-        <p>
-          Del segundo {number(e.window.start_offset_s, 0)} al{" "}
-          {number(e.window.end_offset_s, 0)} de la ejecución ·{" "}
-          {e.window.sample_count} envíos · cola vacía al reanudar.
+        <p className="muted">
+          Segundos {number(e.window.start_offset_s, 0)}–
+          {number(e.window.end_offset_s, 0)} · {e.window.sample_count} envíos
         </p>
       )}
       {e.predicted && (
-        <div
-          className="table-scroll"
-          role="region"
-          aria-label="Previsto frente a observado"
-          tabIndex={0}
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>Perfil</th>
-                <th>P95 previsto</th>
-                <th>P95 observado</th>
-                <th>Error</th>
-                <th>Rendimiento previsto / observado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[change.profile, change.previous].map((profile) => {
-                const applied = profile === change.profile;
-                const predicted = e.predicted?.[profile];
-                return (
-                  <tr key={profile}>
-                    <th>
-                      {profile} · {applied ? "aplicado" : "sin cambiar"}
-                    </th>
-                    <td>
-                      {predicted
-                        ? seconds(predicted.p95_ttft_ms)
-                        : (abstentions[e.abstentions?.[profile] ?? ""] ?? "—")}
-                    </td>
-                    <td>{applied ? seconds(e.observed?.p95_ttft_ms) : "—"}</td>
-                    <td>
-                      {applied && e.relative_errors?.p95_ttft_ms !== undefined
-                        ? `${number(e.relative_errors.p95_ttft_ms * 100, 1)} %`
-                        : "—"}
-                    </td>
-                    <td>
-                      {number(predicted?.completed_requests_per_second)} /{" "}
-                      {applied
-                        ? number(e.observed?.completed_requests_per_second)
-                        : "—"}{" "}
-                      /s
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Previsto frente a observado"
+          rowKey="profile"
+          rows={[change.profile, change.previous].map((profile) => {
+            const applied = profile === change.profile;
+            const predicted = e.predicted?.[profile];
+            return {
+              profile: `${profile}${applied ? " · aplicado" : ""}`,
+              predicted: predicted
+                ? seconds(predicted.p95_ttft_ms)
+                : (abstentions[e.abstentions?.[profile] ?? ""] ?? "—"),
+              observed: applied ? seconds(e.observed?.p95_ttft_ms) : "—",
+              error:
+                applied && e.relative_errors?.p95_ttft_ms !== undefined
+                  ? percent(e.relative_errors.p95_ttft_ms)
+                  : "—",
+              throughput: `${number(predicted?.completed_requests_per_second)} / ${
+                applied
+                  ? number(e.observed?.completed_requests_per_second)
+                  : "—"
+              }`,
+            };
+          })}
+          columns={[
+            { key: "profile", label: "Perfil", sortable: false },
+            { key: "predicted", label: "P95 previsto", sortable: false },
+            { key: "observed", label: "P95 observado", sortable: false },
+            { key: "error", label: "Error", sortable: false },
+            {
+              key: "throughput",
+              label: "Completadas/s previstas / observadas",
+              sortable: false,
+            },
+          ]}
+        />
       )}
       {e.transition && (
-        <p>
-          Coste de la transición, medido aparte:{" "}
-          {number(e.transition.paused_seconds, 1)} s sin admitir llegadas,{" "}
-          {e.transition.in_flight_at_pause} peticiones en curso al pausar y{" "}
-          {e.transition.deferred_arrivals} llegadas desplazadas.
-        </p>
+        <Details
+          items={[
+            [
+              "Sin admitir llegadas",
+              `${number(e.transition.paused_seconds, 1)} s`,
+            ],
+            ["En curso al pausar", String(e.transition.in_flight_at_pause)],
+            ["Llegadas desplazadas", String(e.transition.deferred_arrivals)],
+          ]}
+        />
       )}
     </section>
   );
 }
 
-/** Servicio: choose another profile while a replay runs, then follow the change. */
+/** Servicio: change the profile while a replay runs, then follow the change. */
 export function ProfileControl({
   experimentId,
   effective,
@@ -346,30 +320,29 @@ export function ProfileControl({
   const shown = pendingId ?? followed ?? latest.data?.[0]?.id ?? null;
   const ready = !!experimentId && !!effective && !pendingId;
   return (
-    <section aria-labelledby="change-title">
+    <section className="subsection" aria-labelledby="change-title">
       <h3 id="change-title">Cambio de perfil</h3>
-      {!ready ? (
-        !pendingId && (
-          <p>
-            El perfil se cambia mientras un experimento reproduce su carga con
-            un perfil verificado.
-          </p>
-        )
-      ) : (
-        <div className="asset-selector" aria-label="Perfil destino">
+      {ready ? (
+        <div className="actions">
           {profiles
             .filter((p) => p !== effective)
             .map((p) => (
-              <button
+              <Button
                 key={p}
-                className="button secondary"
+                variant="secondary"
                 aria-pressed={target === p}
                 onClick={() => setTarget(p)}
               >
                 Cambiar a {p}
-              </button>
+              </Button>
             ))}
         </div>
+      ) : (
+        !pendingId && (
+          <p className="muted">
+            Disponible mientras un experimento reproduce su carga.
+          </p>
+        )
       )}
       {ready && target && (
         <ConfirmChange

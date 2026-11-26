@@ -1,0 +1,19 @@
+/* Flat card shared by every panel. */
+.surface {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  gap: var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  letter-spacing: var(--tracking-body);
+}
+@media (max-width: 420px) {
+  .surface {
+    padding: var(--space-5) var(--space-4);
+  }
+}

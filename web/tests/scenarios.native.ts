@@ -31,7 +31,9 @@ test("scenarios use registered loads, abstain outside the domain and keep observ
   const sources = await (
     await page.request.get("/api/scenarios/sources")
   ).json();
-  expect(sources).toHaveLength(status.planned_trials);
+  expect(
+    sources.filter((s: { role: string }) => s.role !== "independent"),
+  ).toHaveLength(status.planned_trials);
   const post = (data: object) =>
     page.request.post("/api/scenarios", {
       data,
@@ -96,10 +98,21 @@ test("scenarios use registered loads, abstain outside the domain and keep observ
   expect(tooLong.status()).toBe(422);
   await page.goto("/gemelo");
   const form = page.getByRole("region", { name: "Escenarios y recomendación" });
-  await form.getByLabel("Carga registrada").selectOption(tuning[0].run_id);
-  await form.getByLabel("Perfil actual").selectOption("serial");
+  await expect(
+    form.getByRole("button", { name: "Calcular escenario" }),
+  ).toBeEnabled();
+  await form.getByRole("combobox", { name: "Carga registrada" }).click();
+  await page
+    .getByRole("option", {
+      name: new RegExp(`^${tuning[0].run_id.slice(0, 8)}`),
+    })
+    .click();
+  await form.getByRole("combobox", { name: "Perfil actual" }).click();
+  await page.getByRole("option", { name: "Serial · 1 secuencia" }).click();
   await form.getByRole("button", { name: "Calcular escenario" }).click();
-  await expect(form.getByText("Vigente", { exact: true })).toBeVisible();
+  await expect(
+    form.getByText("Vigente", { exact: true }).first(),
+  ).toBeVisible();
   await expect(
     form.getByRole("region", { name: "Estimación por perfil" }),
   ).toContainText("concurrent");

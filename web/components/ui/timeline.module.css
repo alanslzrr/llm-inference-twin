@@ -1,0 +1,169 @@
+/* Geometry: a 28px marker column, the line centred under it, and rows whose first text line centres on the marker. */
+.root {
+  --marker: 28px;
+  --marker-top: 8px;
+  --line-gap: 4px;
+  position: relative;
+  display: grid;
+  min-width: 0;
+  color: var(--foreground);
+}
+/* Inserting at the top pushes the rows down instead of the browser holding the scroll position still. */
+.scroller {
+  min-width: 0;
+  overflow-anchor: none;
+}
+@property --timeline-feather {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.scroller[data-scrolls] {
+  max-height: var(--timeline-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - var(--timeline-feather)),
+    transparent
+  );
+  transition: --timeline-feather var(--duration-standard) var(--ease-standard);
+}
+/* While more entries wait below, the last visible row fades into the edge instead of being cut. */
+.scroller[data-more] {
+  --timeline-feather: 36px;
+}
+.group {
+  position: relative;
+}
+.group[data-entering] {
+  overflow: clip;
+}
+/* Day labels stay pinned while their entries scroll under them. */
+.day {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: var(--leading-body);
+}
+.count {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.rolling {
+  display: inline-flex;
+}
+.place {
+  position: relative;
+  display: inline-flex;
+  overflow: clip;
+  overflow-clip-margin: 0.15em;
+}
+.rise {
+  position: relative;
+  display: inline-flex;
+}
+.riseLine {
+  display: inline-block;
+  white-space: nowrap;
+}
+.list {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  padding-left: calc(var(--marker) + var(--space-2));
+}
+.item[data-entering] {
+  overflow: clip;
+}
+.marker {
+  position: absolute;
+  z-index: 1;
+  top: var(--marker-top);
+  left: 0;
+  width: var(--marker);
+  height: var(--marker);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+/* A quiet node on a hairline ring. */
+.marker::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* The line runs from just under this marker to just above the next one and draws downward from its top. */
+.segment {
+  position: absolute;
+  top: calc(var(--marker-top) + var(--marker) + var(--line-gap));
+  bottom: calc(var(--line-gap) - var(--marker-top));
+  left: calc(var(--marker) / 2 - 0.5px);
+  width: 1px;
+  background: var(--border-strong);
+  transform-origin: 50% 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-3);
+  padding: 12px var(--space-3);
+}
+.title {
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+/* Times keep a steady column, so "9m" becoming "10m" never rewraps the title beside it. */
+.time {
+  display: flex;
+  min-width: 2.75rem;
+  justify-content: flex-end;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .row {
+    column-gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroller[data-scrolls] {
+    transition: --timeline-feather var(--duration-instant) var(--ease-standard);
+  }
+}

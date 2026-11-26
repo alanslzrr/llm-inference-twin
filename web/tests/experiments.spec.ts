@@ -82,9 +82,7 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   ).toBeDisabled();
   await page.getByRole("button", { name: "Revisar carga" }).focus();
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByText("82 de 132 peticiones compatibles."),
-  ).toBeVisible();
+  await expect(page.getByText("82 de 132 compatibles")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Iniciar experimento" }),
   ).toBeDisabled();
@@ -93,14 +91,17 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
     page.getByRole("button", { name: "Iniciar experimento" }),
   ).toBeEnabled();
   // A sustained campaign load replaces the review with its own population.
-  await page.getByLabel("Carga", { exact: true }).selectOption("tuning-medium");
+  await page.getByRole("combobox", { name: "Carga" }).click();
+  await page.getByRole("option", { name: "Ajuste · media" }).click();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Revisar carga" }).click();
-  await expect(page.getByText("Conversation · tuning")).toBeVisible();
-  await expect(
-    page.getByRole("option", { name: "Base · 1200 segundos" }),
-  ).toBeAttached();
+  await expect(page.getByText(/^tuning · /)).toBeVisible();
+  await expect(page.getByRole("button", { name: "×1 · 1200 s" })).toBeVisible();
   await page.getByRole("checkbox").check();
+  // Audit once the start button has faded to its enabled state.
+  await expect(
+    page.getByRole("button", { name: "Iniciar experimento" }),
+  ).toHaveCSS("opacity", "1");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({

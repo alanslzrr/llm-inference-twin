@@ -9,23 +9,37 @@ import {
   useContextLink,
   type Experiment,
   type Windows,
+  type WindowResult,
   type Page,
   type RequestEvent,
 } from "../lib/observation";
+import { label, states } from "../lib/labels";
+import { Details, Panel } from "./page";
+import { Badge } from "./ui/badge";
+import { Button } from "./ui/button";
+import { DataTable } from "./ui/data-table";
+import { Input } from "./ui/input";
+import { Select } from "./ui/select";
 
+const SLO_MS = 800;
 const reasons: Record<string, string> = {
-  invalid_replay: "Replay inválido",
-  window_open_or_pending: "Ventana abierta o pendientes",
-  insufficient_sample: "Muestra insuficiente (mínimo 100)",
-  missing_first_output: "Falta primera salida",
-  failed_or_censored_requests: "Peticiones fallidas o censuradas",
-  empty_cohort: "Sin envíos",
+  invalid_replay: "replay inválido",
+  window_open_or_pending: "ventana abierta",
+  insufficient_sample: "menos de 100 envíos",
+  missing_first_output: "falta primera salida",
+  failed_or_censored_requests: "peticiones fallidas",
+  empty_cohort: "sin envíos",
+  cut_by_pause: "cortada por un cambio de perfil",
 };
+const range = (w: WindowResult) =>
+  `${number(w.start_offset_s, 0)}–${number(w.end_offset_s, 0)}`;
+
+/** Narrows the windows and requests to an offset range kept in the URL. */
 export function IntervalFilter() {
   const search = useSearchParams();
   return (
     <form
-      className="observation-filters"
+      className="filters"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -42,33 +56,64 @@ export function IntervalFilter() {
         );
       }}
     >
-      <label>
-        Desde (s)
-        <input
-          key={`from${search.get("from_s")}`}
-          name="from_s"
-          type="number"
-          min="0"
-          step="any"
-          defaultValue={search.get("from_s") ?? "0"}
-        />
-      </label>
-      <label>
-        Hasta (s)
-        <input
-          key={`to${search.get("to_s")}`}
-          name="to_s"
-          type="number"
-          min="0"
-          step="any"
-          defaultValue={search.get("to_s") ?? ""}
-          placeholder="Sin límite"
-        />
-      </label>
-      <button className="button secondary">Aplicar intervalo</button>
+      <Input
+        key={`from${search.get("from_s")}`}
+        label="Desde (s)"
+        name="from_s"
+        type="number"
+        min="0"
+        step="any"
+        defaultValue={search.get("from_s") ?? "0"}
+      />
+      <Input
+        key={`to${search.get("to_s")}`}
+        label="Hasta (s)"
+        name="to_s"
+        type="number"
+        min="0"
+        step="any"
+        defaultValue={search.get("to_s") ?? ""}
+      />
+      <Button variant="secondary" type="submit">
+        Aplicar intervalo
+      </Button>
     </form>
   );
 }
+
+/** Observed P95 per window against the 800 ms objective. */
+function P95Chart({ windows }: { windows: WindowResult[] }) {
+  const max = Math.max(
+    SLO_MS,
+    ...windows.map((w) => w.observed_p95_ttft_ms ?? 0),
+  );
+  return (
+    <figure className="bars">
+      <figcaption>P95 de TTFT por ventana · objetivo {SLO_MS} ms</figcaption>
+      {windows.map((w) => {
+        const value = w.observed_p95_ttft_ms;
+        return (
+          <div className="bar-row" key={w.index}>
+            <span>{range(w)} s</span>
+            <div className="bar-track">
+              <span
+                className="bar"
+                data-over={(value ?? 0) > SLO_MS || undefined}
+                style={{ width: `${((value ?? 0) / max) * 100}%` }}
+              />
+              <span
+                className="bar-goal"
+                style={{ left: `${(SLO_MS / max) * 100}%` }}
+              />
+            </div>
+            <strong>{value === null ? "—" : `${number(value, 0)} ms`}</strong>
+          </div>
+        );
+      })}
+    </figure>
+  );
+}
+
 export function Results({
   id,
   requests = false,
@@ -86,148 +131,119 @@ export function Results({
   const { data, error } = useRead<Windows>(
     `/api/experiments/${id}/windows?${interval}`,
   );
-  const summary = useRead<Experiment>(`/api/experiments/${id}`);
-  const max = Math.max(
-    800,
-    ...(data?.items.map((w) => w.observed_p95_ttft_ms ?? 0) ?? []),
-  );
+  const summary = useRead<Experiment>(`/api/experiments/${id}`).data;
+  const valid = summary?.result?.valid_replay;
   return (
-    <section
-      className="panel observation-panel"
-      aria-label="Resultados históricos"
+    <Panel
+      title="Resultados"
+      label="Resultados medidos"
+      meta={
+        summary?.result && (
+          <Badge tone={valid ? "success" : "warning"}>
+            {valid ? "Replay verificado" : "Replay parcial"}
+          </Badge>
+        )
+      }
     >
-      <div className="panel-heading">
-        <div>
-          <h2>Resultados observados</h2>
-          <p>
-            Historial del experimento <code>{id}</code>
-          </p>
-        </div>
-        <span className="badge neutral">Mediciones · sin predicción</span>
-      </div>
-      <IntervalFilter />
-      <p className="muted">
-        El intervalo selecciona ventanas originales que se solapan; no vuelve a
-        calcular sus agregados. Peticiones por instante de envío (planificado si
-        no se envió).
-      </p>
-      {(error || summary.error) && (
-        <p role="alert">
-          No se pudo actualizar: {error || summary.error}. Se conserva la última
-          lectura histórica.
-        </p>
+      {summary && (
+        <Details
+          compact
+          items={[
+            ["Ejecución", <code key="id">{id.slice(0, 8)}</code>],
+            ["Estado", label(states, summary.state)],
+            [
+              "Perfil y ritmo",
+              `${String(summary.input.profile)} · ×${String(summary.input.speed_multiplier)}`,
+            ],
+            ["Registros", number(summary.resolved, 0)],
+            ["Guardado", date(summary.updated_at)],
+          ]}
+        />
       )}
-      {summary.data && (
-        <p>
-          Guardado: {date(summary.data.updated_at)} · estado{" "}
-          {summary.data.state} · perfil {String(summary.data.input.profile)} ·
-          ritmo ×{String(summary.data.input.speed_multiplier)} ·{" "}
-          {summary.data.resolved} registros.{" "}
-          {summary.data.result?.valid_replay
-            ? "Replay verificado; suficiencia por ventana."
-            : "Resultado parcial o inválido para calibrar."}
+      <IntervalFilter />
+      {error && (
+        <p role="alert" className="form-error">
+          No se pudo actualizar: {error}
         </p>
       )}
       {!data ? (
-        <p>Consultando resultados…</p>
+        <p className="muted">Cargando ventanas…</p>
       ) : !data.ready ? (
-        <p>{data.reason}</p>
+        <p className="muted">{data.reason}</p>
+      ) : !data.items.length ? (
+        <p className="muted">No hay ventanas en este intervalo.</p>
       ) : (
         <>
-          {!data.items.length && <p>No hay ventanas en este intervalo.</p>}
-          {!!data.items.length && (
-            <>
-              <figure className="window-chart">
-                <figcaption>
-                  P95 observado de TTFT por ventana (ms). Referencia inicial:
-                  800 ms; no implica cumplimiento validado.
-                </figcaption>
-                {data.items.map((w) => (
-                  <div className="chart-row" key={w.index}>
+          <P95Chart windows={data.items} />
+          <DataTable
+            label="Ventanas medidas"
+            rowKey="index"
+            rows={data.items}
+            columns={[
+              {
+                key: "start_offset_s",
+                label: "Ventana (s)",
+                numeric: false,
+                render: (_, w) => range(w),
+              },
+              {
+                key: "evaluable",
+                label: "Estado",
+                render: (_, w) => (
+                  <span className="cell-stack">
                     <span>
-                      {w.start_offset_s}–{w.end_offset_s} s
+                      {w.status === "final" ? "Final" : "Provisional"} ·{" "}
+                      {w.evaluable ? "Evaluable" : "No evaluable"}
                     </span>
-                    <div className="chart-track">
-                      <span
-                        className="chart-goal"
-                        style={{ left: `${(800 / max) * 100}%` }}
-                      />
-                      <span
-                        className="chart-bar"
-                        style={{
-                          width: `${((w.observed_p95_ttft_ms ?? 0) / max) * 100}%`,
-                        }}
-                      />
-                    </div>
-                    <strong>{number(w.observed_p95_ttft_ms)} ms</strong>
-                  </div>
-                ))}
-              </figure>
-              <div
-                className="table-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Ventanas medidas"
-              >
-                <table>
-                  <caption>
-                    Fuente: resumen persistido del replay · ventanas de{" "}
-                    {data.items[0].end_offset_s - data.items[0].start_offset_s}{" "}
-                    s
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th>Ventana (s)</th>
-                      <th>Calidad</th>
-                      <th>P95 observado (ms)</th>
-                      <th>P95 cerrado (ms)</th>
-                      <th>Completadas/s</th>
-                      <th>Tokens salida/s</th>
-                      <th>Envíos / completadas</th>
-                      <th>Fallos / sin primera salida</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.items.map((w) => (
-                      <tr key={w.index}>
-                        <th>
-                          {w.start_offset_s}–{w.end_offset_s}
-                        </th>
-                        <td>
-                          {w.status === "final" ? "Final" : "Provisional"} ·{" "}
-                          {w.evaluable ? "Evaluable" : "No evaluable"}
-                          <small>
-                            {w.reasons.map((r) => reasons[r] ?? r).join(" · ")}
-                          </small>
-                        </td>
-                        <td>{number(w.observed_p95_ttft_ms)}</td>
-                        <td>{number(w.p95_ttft_ms)}</td>
-                        <td>{number(w.completed_requests_per_second)}</td>
-                        <td>{number(w.output_tokens_per_second)}</td>
-                        <td>
-                          {w.sample_count} / {w.completion_count}
-                        </td>
-                        <td>
-                          {w.failures} / {w.missing_first_output}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="muted">
-                «—» significa sin valor disponible. Un P95 cerrado puede seguir
-                siendo no evaluable por muestra insuficiente o replay inválido.
-                Los fallos y las no enviadas se conservan en el detalle.
-              </p>
-            </>
-          )}
+                    {!!w.reasons.length && (
+                      <small>
+                        {w.reasons.map((r) => reasons[r] ?? r).join(", ")}
+                      </small>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "observed_p95_ttft_ms",
+                label: "P95 observado (ms)",
+                numeric: true,
+                render: (v) => number(v),
+              },
+              {
+                key: "p95_ttft_ms",
+                label: "P95 cerrado (ms)",
+                numeric: true,
+                render: (v) => number(v),
+              },
+              {
+                key: "completed_requests_per_second",
+                label: "Completadas/s",
+                numeric: true,
+                render: (v) => number(v),
+              },
+              {
+                key: "output_tokens_per_second",
+                label: "Tokens/s",
+                numeric: true,
+                render: (v) => number(v),
+              },
+              {
+                key: "sample_count",
+                label: "Envíos",
+                numeric: true,
+              },
+              {
+                key: "failures",
+                label: "Fallos",
+                numeric: true,
+              },
+            ]}
+          />
         </>
       )}
-      <div className="context-links">
-        <Link href={link("/experimentos", id)}>Ver peticiones y ejecución</Link>
-        <Link href={link("/actividad", id)}>Ver actividad de la ejecución</Link>
-        <Link href={link("/gemelo", id)}>Consultar estado del gemelo</Link>
+      <div className="links">
+        <Link href={link("/experimentos", id)}>Ver ejecución</Link>
+        <Link href={link("/actividad", id)}>Ver actividad</Link>
       </div>
       {requests && (
         <Requests
@@ -236,17 +252,27 @@ export function Results({
           interval={interval.toString()}
         />
       )}
-    </section>
+    </Panel>
   );
 }
+
+const requestStates: Record<string, string> = {
+  completed: "Completada",
+  not_sent: "No enviada",
+  incomplete: "Incompleta",
+  failed: "Fallida",
+  timeout: "Sin respuesta a tiempo",
+  cancelled: "Cancelada",
+};
+
 function Requests({ id, interval }: { id: string; interval: string }) {
-  const [state, setState] = useState("");
+  const [state, setState] = useState("all");
   const [cursor, setCursor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<(string | null)[]>([]);
   const [row, setRow] = useState<number | null>(null);
   const params = new URLSearchParams(interval);
   params.set("limit", "20");
-  if (state) params.set("state", state);
+  if (state !== "all") params.set("state", state);
   if (cursor) params.set("cursor", cursor);
   const { data, error } = useRead<Page<RequestEvent>>(
     `/api/experiments/${id}/requests?${params}`,
@@ -255,123 +281,115 @@ function Requests({ id, interval }: { id: string; interval: string }) {
     row !== null ? `/api/experiments/${id}/requests/${row}` : null,
     0,
   );
+  const page = (next: string | null, back: boolean) => {
+    setPrevious((p) => (back ? p.slice(0, -1) : [...p, cursor]));
+    setCursor(next);
+    setRow(null);
+  };
   return (
-    <div className="request-results">
-      <h3>Peticiones originales</h3>
-      <label>
-        Estado de petición
-        <select
+    <section className="subsection" aria-labelledby="requests-title">
+      <div className="subsection-header">
+        <h3 id="requests-title">Peticiones</h3>
+        <Select
+          label="Estado de petición"
           value={state}
-          onChange={(e) => {
-            setState(e.target.value);
+          onValueChange={(value) => {
+            setState(value);
             setCursor(null);
             setPrevious([]);
             setRow(null);
           }}
-        >
-          <option value="">Todos</option>
-          {[
-            "completed",
-            "not_sent",
-            "incomplete",
-            "failed",
-            "timeout",
-            "cancelled",
-          ].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-      </label>
-      {error && <p role="alert">No se pudo leer la página: {error}</p>}
-      {!data ? (
-        <p>Consultando peticiones…</p>
-      ) : !data.items.length ? (
-        <p>No hay peticiones que coincidan.</p>
-      ) : (
-        <div
-          className="table-scroll"
-          tabIndex={0}
-          role="region"
-          aria-label="Peticiones medidas"
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>Fila de origen</th>
-                <th>Estado</th>
-                <th>TTFT (ms)</th>
-                <th>Retraso de emisión (ms)</th>
-                <th>Detalle</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((event) => (
-                <tr key={event.source_row}>
-                  <th>{event.source_row}</th>
-                  <td>{event.state}</td>
-                  <td>{number(event.ttft_ms)}</td>
-                  <td>{number(event.emission_delay_ms)}</td>
-                  <td>
-                    <button
-                      className="button secondary"
-                      aria-expanded={row === event.source_row}
-                      onClick={() =>
-                        setRow(
-                          row === event.source_row ? null : event.source_row,
-                        )
-                      }
-                    >
-                      Petición {event.source_row}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          options={[
+            { value: "all", label: "Todas" },
+            ...Object.entries(requestStates).map(([value, name]) => ({
+              value,
+              label: name,
+            })),
+          ]}
+        />
+      </div>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
       )}
-      <div className="context-links">
-        <button
-          className="button secondary"
+      {!data ? (
+        <p className="muted">Cargando peticiones…</p>
+      ) : (
+        <DataTable
+          label="Peticiones medidas"
+          rowKey="source_row"
+          rows={data.items}
+          emptyMessage="No hay peticiones que coincidan."
+          columns={[
+            {
+              key: "source_row",
+              label: "Fila",
+              sortable: false,
+              render: (_, event) => (
+                <button
+                  type="button"
+                  className="row-link"
+                  aria-label={`Petición ${event.source_row}`}
+                  aria-expanded={row === event.source_row}
+                  onClick={() =>
+                    setRow(row === event.source_row ? null : event.source_row)
+                  }
+                >
+                  {event.source_row}
+                </button>
+              ),
+            },
+            {
+              key: "state",
+              label: "Estado",
+              sortable: false,
+              render: (v) => label(requestStates, String(v)),
+            },
+            {
+              key: "ttft_ms",
+              label: "TTFT (ms)",
+              numeric: true,
+              sortable: false,
+              render: (v) => number(v),
+            },
+            {
+              key: "emission_delay_ms",
+              label: "Retraso de envío (ms)",
+              numeric: true,
+              sortable: false,
+              render: (v) => number(v),
+            },
+          ]}
+        />
+      )}
+      <div className="pager">
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={!previous.length}
-          onClick={() => {
-            setCursor(previous.at(-1) ?? null);
-            setPrevious((p) => p.slice(0, -1));
-            setRow(null);
-          }}
+          onClick={() => page(previous.at(-1) ?? null, true)}
         >
-          Página anterior
-        </button>
-        <button
-          className="button secondary"
+          Anterior
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={!data?.next_cursor}
-          onClick={() => {
-            setPrevious((p) => [...p, cursor]);
-            setCursor(data!.next_cursor);
-            setRow(null);
-          }}
+          onClick={() => page(data!.next_cursor, false)}
         >
-          Página siguiente
-        </button>
+          Siguiente
+        </Button>
       </div>
       {row !== null && (
-        <section
-          className="request-detail"
-          aria-label={`Detalle de petición ${row}`}
-        >
-          <h4>Petición {row} · registro original</h4>
-          <p>
-            Tiempos monotónicos en ns; TTFT y retraso en ms. Tokens solicitados
-            y uso devuelto se conservan por separado.
-          </p>
+        <section className="record" aria-label={`Detalle de petición ${row}`}>
+          <h4>Petición {row}</h4>
           {detail.error && <p role="alert">{detail.error}</p>}
-          <pre tabIndex={0} aria-label="Contenido del registro">
-            {detail.data
-              ? JSON.stringify(detail.data, null, 2)
-              : "Consultando registro…"}
+          <pre tabIndex={0}>
+            {detail.data ? JSON.stringify(detail.data, null, 2) : "Cargando…"}
           </pre>
         </section>
       )}
-    </div>
+    </section>
   );
 }

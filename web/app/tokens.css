@@ -1,0 +1,109 @@
+/* Design tokens: neutral palette, spacing, radii, type and motion. */
+:root {
+  color-scheme: light;
+  --neutral-0: oklch(100% 0 0);
+  --neutral-1: oklch(99% 0 0);
+  --neutral-2: oklch(97.8% 0 0);
+  --neutral-8: oklch(46% 0 0);
+  --neutral-11: oklch(15% 0 0);
+  --background: var(--neutral-0);
+  --surface: var(--neutral-0);
+  --surface-raised: var(--neutral-0);
+  --surface-muted: var(--neutral-2);
+  --foreground: var(--neutral-11);
+  --text-secondary: var(--neutral-8);
+  /* Darkened so small text keeps a 4.5:1 contrast. */
+  --text-muted: oklch(53% 0 0);
+  --border: oklch(93.5% 0 0);
+  --border-subtle: oklch(96.5% 0 0);
+  --border-strong: oklch(82% 0 0);
+  --accent: oklch(33% 0 0);
+  --accent-strong: oklch(24% 0 0);
+  --accent-foreground: var(--background);
+  --control-on: oklch(23% 0 0);
+  --control-glyph: oklch(100% 0 0);
+  --success: oklch(49% 0.19 150);
+  --warning: oklch(58% 0.18 75);
+  --danger: oklch(54% 0.21 25);
+  --shadow-resting: 0 1px 2px oklch(0% 0 0/0.035);
+  --shadow-floating:
+    0 20px 48px oklch(0% 0 0/0.105), 0 3px 10px oklch(0% 0 0/0.045);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --radius-control: 1.125rem;
+  --radius-panel: 1.625rem;
+  --radius-surface: 2.125rem;
+  --radius-pill: 9999px;
+  --control-height-sm: 2.25rem;
+  --control-height-md: 2.75rem;
+  --control-height-lg: 3.125rem;
+  --font-display: var(--font-geist, "Geist Variable"), sans-serif;
+  --font-body: var(--font-inter, "Inter Variable"), sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --tracking-display: -0.03em;
+  --tracking-body: -0.01em;
+  --leading-display: 1.1;
+  --leading-body: 1.4;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: linear(
+    0,
+    0.0258,
+    0.09,
+    0.1763,
+    0.2732,
+    0.3724,
+    0.4683,
+    0.5573,
+    0.6376,
+    0.7082,
+    0.7689,
+    0.8202,
+    0.8628,
+    0.8976,
+    0.9256,
+    0.9476,
+    0.9648,
+    0.9778,
+    0.9875,
+    0.9945,
+    0.9994,
+    1.0026,
+    1.0047,
+    1.0058,
+    1.0062,
+    1.0062,
+    1.0059,
+    1.0055,
+    1.0049,
+    1.0043,
+    1.0036,
+    1.0031,
+    1.0025,
+    1.002,
+    1.0016,
+    1.0013,
+    1
+  );
+  --duration-instant: 0.12s;
+  --duration-fast: 0.16s;
+  --duration-standard: 0.24s;
+  --duration-considered: 0.48s;
+  --duration-spring: 0.58s;
+  --series-1: #1f7dcf;
+}

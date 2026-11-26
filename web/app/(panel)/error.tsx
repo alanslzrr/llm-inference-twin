@@ -1,12 +1,14 @@
 "use client";
+import { Button } from "../../components/ui/button";
+import { EmptyState } from "../../components/ui/empty-state";
 export default function Error({ reset }: { reset: () => void }) {
   return (
-    <section className="panel error-panel" role="alert">
-      <h1>No se pudo cargar esta vista</h1>
-      <p>Vuelve a intentarlo para consultar el estado.</p>
-      <button className="button primary" onClick={reset}>
-        Reintentar
-      </button>
-    </section>
+    <div role="alert">
+      <EmptyState
+        title="No se pudo cargar la vista"
+        description="El servicio de control no respondió."
+        action={<Button onClick={reset}>Reintentar</Button>}
+      />
+    </div>
   );
 }

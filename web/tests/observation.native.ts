@@ -105,9 +105,7 @@ test("native persisted observations match SQLite and immutable replay artifacts"
       path: path.join(evidence, "native-overview.png"),
       fullPage: true,
     });
-    await page
-      .getByRole("link", { name: "Ver peticiones y ejecución" })
-      .click();
+    await page.getByRole("link", { name: "Ver ejecución" }).click();
     await expect(
       page.getByRole("region", { name: "Peticiones medidas" }),
     ).toBeVisible();
@@ -115,7 +113,7 @@ test("native persisted observations match SQLite and immutable replay artifacts"
       .getByRole("button", { name: /^Petición [0-9]+$/ })
       .first()
       .click();
-    await expect(page.locator(".request-detail pre")).toContainText('"usage"');
+    await expect(page.locator(".record pre")).toContainText('"usage"');
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({
       path: path.join(evidence, "native-request.png"),
@@ -138,7 +136,7 @@ test("native persisted observations match SQLite and immutable replay artifacts"
       .click();
     await expect(page).toHaveURL(new RegExp(`id=${id}&from_s=0&to_s=300`));
     await expect(
-      page.getByRole("link", { name: `Abrir ejecución ${id}` }).first(),
+      page.getByRole("link", { name: id.slice(0, 8), exact: true }).first(),
     ).toBeVisible();
     writeFileSync(
       path.join(evidence, "persisted-audit.json"),
@@ -179,11 +177,9 @@ test("native live metrics identify owned profile with application running and dr
       report.observation = observation;
     }).toPass({ timeout: 180000, intervals: [2000] });
     await page.goto(`/servicio?id=${id}`);
-    await expect(
-      page.getByText("Motor conectado · identidad del modelo verificada", {
-        exact: true,
-      }),
-    ).toBeVisible();
+    const status = page.getByRole("region", { name: "Conexión" });
+    await expect(status).toContainText("Motor activo");
+    await expect(status).toContainText("Modelo verificado");
     await expect(
       page.getByText("serial", { exact: true }).first(),
     ).toBeVisible();

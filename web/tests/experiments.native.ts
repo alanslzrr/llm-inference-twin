@@ -28,10 +28,8 @@ async function detail(page: Page, id: string) {
 }
 async function start(page: Page, speed: string) {
   await page.getByRole("button", { name: "Revisar carga" }).click();
-  await expect(
-    page.getByText("82 de 132 peticiones compatibles."),
-  ).toBeVisible();
-  await page.getByRole("combobox", { name: /Ritmo/ }).selectOption(speed);
+  await expect(page.getByText("82 de 132 compatibles")).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(`^×${speed} · `) }).click();
   await page.getByRole("checkbox").check();
   await page.screenshot({
     path: path.join(evidence, "native-before-start.png"),
@@ -117,7 +115,7 @@ test("native complete replay, durable stop and stack restart never duplicate a r
   await expect(page).toHaveURL(new RegExp(completed.id));
   await page.reload();
   await expect(
-    page.getByText(completed.id, { exact: true }).first(),
+    page.getByText(completed.id.slice(0, 8), { exact: true }).first(),
   ).toBeVisible();
   await expect
     .poll(async () => terminal.has((await detail(page, completed.id)).state), {
@@ -130,7 +128,7 @@ test("native complete replay, durable stop and stack restart never duplicate a r
   expect((report.completed as { state: string }).state).toBe("completed");
   expect((report.completed as { resolved: number }).resolved).toBe(82);
   await expect(
-    page.getByRole("status").filter({ hasText: "Completado" }),
+    page.getByRole("status").filter({ hasText: /^Completado$/ }),
   ).toBeVisible({ timeout: 10000 });
   await page.screenshot({
     path: path.join(evidence, "native-completed.png"),
@@ -224,7 +222,7 @@ test("native complete replay, durable stop and stack restart never duplicate a r
   report.stage = "validated";
   save();
   await expect(
-    page.getByRole("status").filter({ hasText: "Detenido" }),
+    page.getByRole("status").filter({ hasText: /^Detenido$/ }),
   ).toBeVisible({ timeout: 10000 });
   await page.screenshot({
     path: path.join(evidence, "native-stopped.png"),

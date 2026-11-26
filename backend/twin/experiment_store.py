@@ -321,7 +321,11 @@ class Store:
 
     def change(self, id):
         with self.connect() as db:
-            row = db.execute("SELECT * FROM changes WHERE id=?", (id,)).fetchone()
+            row = db.execute(
+                "SELECT seq,id,actor,experiment_id,scenario_id,previous,profile,"
+                "state,phases,reason,result,created_at,updated_at FROM changes WHERE id=?",
+                (id,),
+            ).fetchone()
         if not row:
             raise Conflict("change_not_found", "El cambio de perfil no existe", 404)
         value = dict(row)
