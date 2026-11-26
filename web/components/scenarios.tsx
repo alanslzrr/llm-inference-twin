@@ -380,7 +380,7 @@ export function Scenarios({
         <section className="subsection" aria-labelledby="saved-title">
           <h3 id="saved-title">Escenarios guardados</h3>
           <DataTable
-            label="Escenarios guardados"
+            label="Historial de escenarios"
             rowKey="id"
             rows={history.data}
             columns={[
