@@ -19,3 +19,5 @@
 14. [Escenarios y recomendaciones](escenarios-y-recomendaciones.md): cálculo, regla de recomendación y resultados de CP-09.
 
 15. [Cambio autorizado de perfil](cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
+
+16. [Test final y aceptación](test-final-y-aceptacion.md): evaluación única del test reservado, previsión en frontera, comparación de políticas y resultados de CP-11.
