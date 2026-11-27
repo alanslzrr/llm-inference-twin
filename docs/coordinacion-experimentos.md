@@ -4,7 +4,7 @@
 
 ## Recorrido implementado
 
-En **Experimentos**, un operador revisa `calibration-smoke`, consulta sus 82 peticiones compatibles y sus 50 exclusiones por contexto, elige perfil y ritmo y confirma la selección. Preparar crea una revisión persistida del manifiesto con su hash y actor; no vuelve a descargar ni recorrer el CSV completo. Esta primera integración admitía el segmento de calibración validado en CP-04; desde CP-10 también se pueden elegir las cargas de calibración y ajuste de la campaña. El test permanece reservado y los intervalos arbitrarios no están habilitados.
+En **Experimentos**, un operador revisa `calibration-smoke`, consulta sus 82 peticiones compatibles y sus 50 exclusiones por contexto, elige perfil y ritmo y confirma la selección. Preparar crea una revisión persistida del manifiesto con su hash y actor; no vuelve a descargar ni recorrer el CSV completo. Esta primera integración admitía el segmento de calibración validado en CP-04; desde CP-10 también se pueden elegir las cargas de calibración y ajuste de la campaña, y desde CP-11 las dos cargas de test de la política en vivo. Los intervalos arbitrarios no están habilitados.
 
 Iniciar envía un UUID como clave idempotente. El servidor obtiene el actor de la sesión Better Auth y comprueba su permiso; ignora cualquier identidad propuesta por el navegador. Python exige además el secreto interno. Las mutaciones web requieren el origen de la aplicación y todas las respuestas evitan caché. Una respuesta 202 identifica una operación persistida; no afirma que el modelo esté listo.
 
