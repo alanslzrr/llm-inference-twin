@@ -266,3 +266,11 @@ Quería que el cambio de perfil fuera una acción real sobre el servicio y no un
 Doy la configuración por aplicada solo cuando el propio motor declara los argumentos esperados al arrancar, no porque el comando los incluya. Antes de aplicar vuelvo a validar la recomendación: si cambió la referencia o el perfil de partida, la rechazo. Fijé el límite de drenaje en 90 s a partir del peor caso de la campaña, 56 s, y si se supera cancelo el cambio y mantengo el perfil anterior.
 
 En las dos ejecuciones reales el gemelo acertó la primera ventana tras pasar a concurrente con un error del 0,05 % y del 0,15 %, y estimó que seguir en serial habría dejado el P95 un 34 % más alto. El cambio costó unos 52 s sin admitir llegadas, casi todo el arranque del motor. El detalle está en [cambio autorizado de perfil](cambio-de-perfil.md).
+
+## KD-23. Evaluación única del test reservado y previsión en frontera
+
+**CP-11 validado.**
+
+Ejecuté la partición reservada de test (17 y 18 de mayo) una sola vez con la referencia congelada de CP-08, sin reajustar parámetros ni cambiar umbrales. Para probar la política del gemelo en vivo añadí la previsión causal en cada frontera de ventana de 600 s, visible en Resumen y accionable desde Servicio con la misma confirmación compartida; si llega una previsión más reciente antes de confirmar, el cambio se rechaza.
+
+Con carga conocida, el simulador volvió a superar los criterios en test: error máximo en P95 de TTFT del 8,3 % en serial (87,5 % de cobertura) y del 10,2 % en concurrente (93,8 %), con error de rendimiento ≤ 1,6 % y abstención fuera de dominio. En cambio, la previsión causal degrada cuando varía el régimen entre ventanas y ningún perfil alcanza los 800 ms (0 falsos «cumple»). Con un coste real de reinicio de unos 51 s en las dos ejecuciones en vivo y con el perfil concurrente por delante en todos los regímenes, fijar concurrente ofrece mejor resultado neto que cambiar en vivo desde serial. Los resultados y límites están en [test final y aceptación](test-final-y-aceptacion.md).

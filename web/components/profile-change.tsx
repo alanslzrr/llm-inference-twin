@@ -10,6 +10,7 @@ import {
   useContextLink,
   useRead,
 } from "../lib/observation";
+import { NextWindow } from "./forecast";
 import { Details } from "./page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -92,6 +93,7 @@ export function ConfirmChange({
   target,
   profiles,
   scenarioId = null,
+  forecastIndex = null,
   onAccepted,
 }: {
   experimentId: string;
@@ -99,6 +101,7 @@ export function ConfirmChange({
   target: string;
   profiles?: Record<string, { max_num_seqs: number }>;
   scenarioId?: string | null;
+  forecastIndex?: number | null;
   onAccepted?: (id: string) => void;
 }) {
   const storage = "twin.pending-change";
@@ -106,6 +109,7 @@ export function ConfirmChange({
     experiment_id: experimentId,
     profile: target,
     scenario_id: scenarioId,
+    forecast_index: forecastIndex,
   };
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,6 +127,9 @@ export function ConfirmChange({
     ["Reinicio", "Sí · drenaje máximo de 90 s"],
     ...(scenarioId
       ? ([["Escenario", scenarioId.slice(0, 8)]] as [string, string][])
+      : []),
+    ...(forecastIndex !== null
+      ? ([["Previsión", `Ventana ${forecastIndex + 1}`]] as [string, string][])
       : []),
   ];
   async function apply() {
@@ -160,6 +167,12 @@ export function ConfirmChange({
         Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
         motor con {target} y reanuda la carga donde quedó.
       </p>
+      {forecastIndex !== null && (
+        <p className="muted">
+          Si llega una previsión más reciente, la orden se rechaza y hay que
+          revisarla.
+        </p>
+      )}
       {error && (
         <p role="alert" className="form-error">
           {error}
@@ -349,6 +362,18 @@ export function ProfileControl({
   return (
     <section className="subsection" aria-labelledby="change-title">
       <h3 id="change-title">Cambio de perfil</h3>
+      {experimentId && !pendingId && (
+        <NextWindow
+          experimentId={experimentId}
+          effective={effective}
+          profiles={profiles}
+          control={ready}
+          onAccepted={(id) => {
+            setFollowed(id);
+            setTarget(null);
+          }}
+        />
+      )}
       {ready ? (
         <div className="actions">
           {Object.keys(profiles)

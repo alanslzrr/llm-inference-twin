@@ -63,6 +63,11 @@ class Store:
             # Reviewed loads are named since CP-10; older previews were the smoke load.
             if "load" not in {c["name"] for c in db.execute("PRAGMA table_info(previews)")}:
                 db.execute("ALTER TABLE previews ADD COLUMN load TEXT")
+            # Changes may cite the live forecast that motivated them since CP-11.
+            if "forecast_index" not in {
+                c["name"] for c in db.execute("PRAGMA table_info(changes)")
+            }:
+                db.execute("ALTER TABLE changes ADD COLUMN forecast_index INTEGER")
 
     @contextmanager
     def connect(self):
@@ -274,6 +279,15 @@ class Store:
                 (id, event["source_row"], body),
             )
 
+    def forecast(self, id, entry):
+        """Recorded as the twin's own entry, distinct from operator actions."""
+        advice = entry["recommendation"]
+        detail = f"Ventana {entry['index'] + 1} · {advice['decision']}" + (
+            f" → {advice['profile']}" if advice["decision"] == "change" else ""
+        )
+        with self.connect() as db:
+            self.log(db, "twin", id, "twin_forecast", detail)
+
     def request_change(self, actor, key, payload, validate):
         """One pending change at a time; the durable key is checked before occupancy."""
         canonical = json.dumps(payload, sort_keys=True)
@@ -291,13 +305,14 @@ class Store:
             id, stamp = str(uuid4()), now()
             phases = json.dumps([{"phase": "accepted", "at": stamp}])
             db.execute(
-                "INSERT INTO changes(id,actor,experiment_id,scenario_id,previous,profile,state,"
-                "phases,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO changes(id,actor,experiment_id,scenario_id,forecast_index,previous,"
+                "profile,state,phases,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     id,
                     actor,
                     payload["experiment_id"],
                     payload["scenario_id"],
+                    payload.get("forecast_index"),
                     previous,
                     payload["profile"],
                     "accepted",
@@ -322,7 +337,7 @@ class Store:
     def change(self, id):
         with self.connect() as db:
             row = db.execute(
-                "SELECT seq,id,actor,experiment_id,scenario_id,previous,profile,"
+                "SELECT seq,id,actor,experiment_id,scenario_id,forecast_index,previous,profile,"
                 "state,phases,reason,result,created_at,updated_at FROM changes WHERE id=?",
                 (id,),
             ).fetchone()

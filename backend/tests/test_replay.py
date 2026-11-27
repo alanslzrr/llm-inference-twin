@@ -226,7 +226,7 @@ def test_invalid_replay_limits_rejected_before_http(limits):
         asyncio.run(replay(records(), [[1, 2], [3, 4]], 50_000_000, "http://test", "m", **limits))
 
 
-def test_tuning_is_explicit_and_test_cannot_be_enabled(tmp_path):
+def test_holdouts_open_only_when_named(tmp_path):
     directory = tmp_path / "load"
     directory.mkdir()
     # Partition gate executes before artifact access, including caller override.
@@ -237,6 +237,9 @@ def test_tuning_is_explicit_and_test_cannot_be_enabled(tmp_path):
         with pytest.raises(ValueError, match="holdouts"):
             load_prepared(directory, tmp_path / "selection", "hash")
     with pytest.raises(ValueError, match="holdouts"):
+        load_prepared(directory, tmp_path / "selection", "hash", allowed_partitions=("other",))
+    # Named, the test passes the gate; the campaign then requires the frozen reference.
+    with pytest.raises(KeyError):
         load_prepared(directory, tmp_path / "selection", "hash", allowed_partitions=("test",))
 
 
@@ -314,3 +317,41 @@ def test_failed_change_keeps_admissions_stopped():
     assert a["state"] == "completed"
     assert b["state"] == "not_sent" and b["error"].startswith("profile_change_failed")
     assert not result["summary"]["valid_replay"]
+
+
+def test_boundaries_hand_the_forecast_a_snapshot_without_touching_the_replay():
+    calls = []
+
+    def boundary(events, start, segment, index):
+        calls.append((segment, index, [e["state"] for e in events]))
+        raise RuntimeError("an advisory failure is ignored")
+
+    rows = [
+        {"source_row": i + 1, "input_tokens": 2, "output_tokens": 1, "scheduled_offset_ns": t}
+        for i, t in enumerate((100_000_000, 1_300_000_000))
+    ]
+
+    async def run():
+        async def handler(request):
+            return response()
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await replay(
+                rows,
+                [[1, 2], [3, 4]],
+                1_500_000_000,
+                "http://test",
+                "m",
+                client=client,
+                timeout_s=1,
+                p95_limit_ms=500,
+                max_limit_ms=500,
+                window_seconds=1,
+                minimum_samples=1,
+                on_boundary=boundary,
+            )
+
+    result = asyncio.run(run())
+    # At one second the first request is done and the second not yet sent.
+    assert calls == [(0, 1, ["completed", "pending"])]
+    assert result["summary"]["invalid_reasons"] == [], result["summary"]

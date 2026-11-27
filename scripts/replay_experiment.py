@@ -68,6 +68,7 @@ def run(
     should_stop=None,
     change_request=None,
     on_change=None,
+    on_boundary=None,
     allowed_partitions=("calibration",),
 ):
     if (
@@ -390,6 +391,14 @@ def run(
                         abort=abort,
                         on_event=event_done,
                         pause=switch,
+                        # The forecast is made for the profile serving at the boundary.
+                        on_boundary=(
+                            lambda events, start, segment, index: on_boundary(
+                                events, start, segment, index, engines[-1]["profile"]
+                            )
+                        )
+                        if on_boundary
+                        else None,
                     )
                 )
             record["replay"] = result

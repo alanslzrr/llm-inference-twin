@@ -4,13 +4,15 @@ import json
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, Field
 
 from twin.calibration_features import load_features
 from twin.calibration_model import predict
+from twin.calibration_status import frozen_model
 from twin.contracts import Contract, OperationState
 from twin.experiment_coordinator import ROOT
 from twin.experiment_store import Conflict
+from twin.forecasts import read as forecasts
 from twin.observation import observe
 from twin.scenarios import read
 
@@ -21,6 +23,7 @@ class ProfileChangeRequest(Contract):
     experiment_id: UUID
     profile: Literal["serial", "concurrent"]
     scenario_id: UUID | None = None
+    forecast_index: int | None = Field(default=None, ge=1)
 
 
 class ChangePhase(Contract):
@@ -34,6 +37,7 @@ class ProfileChange(Contract):
     actor: str
     experiment_id: UUID
     scenario_id: UUID | None
+    forecast_index: int | None
     previous: str
     profile: str
     state: OperationState
@@ -80,6 +84,29 @@ def revalidate(coordinator, payload):
             raise Conflict(
                 "scenario_mismatch",
                 "El escenario no recomienda este cambio desde el perfil actual.",
+            )
+    if payload["forecast_index"]:
+        latest = (forecasts(coordinator, payload["experiment_id"]) or [None])[-1]
+        advice = latest and latest["recommendation"]
+        model = frozen_model()
+        if (
+            not latest
+            or latest["index"] != payload["forecast_index"]
+            or not model
+            or latest["model_version"] != model["version"]
+        ):
+            raise Conflict(
+                "forecast_expired",
+                "Hay una previsión más reciente o la citada no existe. Revisa la nueva.",
+            )
+        if (
+            advice["decision"] != "change"
+            or advice["profile"] != payload["profile"]
+            or latest["current_profile"] != current
+        ):
+            raise Conflict(
+                "forecast_mismatch",
+                "La previsión no recomienda este cambio desde el perfil actual.",
             )
     return current
 

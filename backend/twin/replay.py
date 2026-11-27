@@ -22,12 +22,12 @@ def load_prepared(
 ):
     manifest = json.loads((directory / "manifest.json").read_text())
     if (
-        set(allowed_partitions) - {"calibration", "tuning"}
+        set(allowed_partitions) - {"calibration", "tuning", "test"}
         or manifest["state"] != "prepared"
         or manifest["load"]["partition"] not in allowed_partitions
     ):
         raise ValueError(
-            "Unauthorized partition; holdouts remain reserved unless tuning is explicitly enabled"
+            "Unauthorized partition; holdouts remain reserved unless explicitly enabled"
         )
     timeline(manifest["load"])
     if manifest["model_selection_sha256"] != sha256(selection_path):
@@ -120,9 +120,13 @@ async def replay(
     on_event=None,
     client=None,
     pause=None,
+    on_boundary=None,
 ):
     """`pause` holds admissions on request: `requested()`, `drain_seconds` and a blocking
-    `apply(drained)` that returns once the engine can resume, or raises to stop admissions."""
+    `apply(drained)` that returns once the engine can resume, or raises to stop admissions.
+
+    `on_boundary(events, segment_start_ns, segment, index)` runs at each window boundary of the
+    current segment with a snapshot of its events; it is advisory and never affects the replay."""
     speed = Decimal(str(speed_multiplier))
     if (
         not speed.is_finite()
@@ -236,6 +240,24 @@ async def replay(
             }
         )
 
+    async def boundaries():
+        width = window_seconds * 10**9
+        segment, k, seen = start_ns, 1, 0
+        while True:
+            await asyncio.sleep(0.25)
+            if len(pauses) > seen:  # windows restart with each resumed segment
+                segment, k, seen = pauses[-1]["resumed_ns"], 1, len(pauses)
+            if held() or time.monotonic_ns() < segment + k * width:
+                continue
+            first = pauses[-1]["next_index"] if pauses else 0
+            snapshot = [dict(e) for e in events[first:]]
+            try:
+                await asyncio.to_thread(on_boundary, snapshot, segment, seen, k)
+            except Exception:  # noqa: S110 - a failed forecast must not alter the measurement
+                pass
+            k += 1
+
+    watcher = asyncio.create_task(boundaries()) if on_boundary else None
     try:
         index = 0
         while index < len(events):
@@ -284,6 +306,8 @@ async def replay(
         if abort and abort.is_set() and "resource_or_operator_abort" not in issues:
             issues.append("resource_or_operator_abort")
     finally:
+        if watcher:
+            watcher.cancel()
         for task in tasks:
             if not task.done():
                 task.cancel()

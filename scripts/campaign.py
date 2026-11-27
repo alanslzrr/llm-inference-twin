@@ -19,6 +19,8 @@ from twin.experiment_store import Store  # noqa: E402
 from twin.trace_preparation import write_json  # noqa: E402
 from twin.traces import sha256  # noqa: E402
 
+STAGE_PARTITION = {"tuning": "tuning", "test": "test"}
+
 
 def execute(path, accepted_hash, stage, limit):
     campaign = verify_campaign(path, accepted_hash)
@@ -114,7 +116,7 @@ def execute(path, accepted_hash, stage, limit):
                     observe=observe,
                     on_request=lambda event, run_id=id: store.event(run_id, event),
                     should_stop=lambda run_id=id: bool(store.get(run_id)["stop_requested"]),
-                    allowed_partitions=("calibration",) if stage != "tuning" else ("tuning",),
+                    allowed_partitions=(STAGE_PARTITION.get(stage, "calibration"),),
                 )
             except (Exception, SystemExit, KeyboardInterrupt) as exc:
                 failure = f"{type(exc).__name__}: {exc}"
@@ -168,7 +170,9 @@ def main():
     start = sub.add_parser("execute")
     start.add_argument("--campaign", type=Path, required=True)
     start.add_argument("--accept-review-sha256", required=True)
-    start.add_argument("--stage", choices=["admission", "calibration", "tuning"], required=True)
+    start.add_argument(
+        "--stage", choices=["admission", "calibration", "tuning", "test"], required=True
+    )
     start.add_argument("--limit", type=int, default=1)
     args = parser.parse_args()
     if args.command == "prepare":
