@@ -21,3 +21,4 @@
 15. [Cambio autorizado de perfil](cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
 
 16. [Test final y aceptación](test-final-y-aceptacion.md): evaluación única del test reservado, previsión en frontera, comparación de políticas y resultados de CP-11.
+17. [Reproducción y entrega](reproduccion-y-entrega.md): instalación desde cero, arranque y parada, copia y restauración del estado, recuperación, demostración y trazabilidad RF-01–RF-12 de CP-12.
