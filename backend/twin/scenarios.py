@@ -32,6 +32,7 @@ class ScenarioRequest(Contract):
 
 class ScenarioSource(Contract):
     run_id: uuid.UUID
+    load_name: str | None = None
     profile: str
     duration_seconds: float
     requests: int
@@ -90,6 +91,11 @@ def eligible(model, record):
     )
 
 
+def _load_name(record):
+    name = (record.get("prepared_manifest") or {}).get("load", {}).get("name")
+    return name if isinstance(name, str) and name else None
+
+
 def sources():
     model = reference()
     found = []
@@ -99,6 +105,7 @@ def sources():
             found.append(
                 {
                     "run_id": path.parent.name,
+                    "load_name": _load_name(record),
                     "profile": record["profile"],
                     "duration_seconds": record["replay"]["duration_ns"] / 1e9,
                     "requests": len(record["replay"]["events"]),
@@ -291,6 +298,7 @@ def calculate(body, actor):
         },
         "source": {
             "run_id": str(body.source_run_id),
+            "load_name": _load_name(record),
             "profile": record["profile"],
             "duration_seconds": duration,
             "role": role(model, str(body.source_run_id)),
@@ -308,11 +316,30 @@ def calculate(body, actor):
     return scenario | {"current": True}
 
 
+def _with_load_name(scenario, cache):
+    source = scenario.get("source") or {}
+    if source.get("load_name"):
+        return scenario
+    run_id = source.get("run_id")
+    if not run_id:
+        return scenario
+    if run_id not in cache:
+        path = runs() / str(run_id) / "run.json"
+        try:
+            cache[run_id] = _load_name(json.loads(path.read_text())) if path.exists() else None
+        except (OSError, ValueError):
+            cache[run_id] = None
+    return scenario | {"source": source | {"load_name": cache[run_id]}}
+
+
 def current(scenarios):
     """A recommendation expires once the reference that produced it no longer verifies."""
     model = frozen_model()
     version = model["version"] if model else None
-    return [s | {"current": s["model_version"] == version} for s in scenarios]
+    cache: dict[str, str | None] = {}
+    return [
+        _with_load_name(s, cache) | {"current": s["model_version"] == version} for s in scenarios
+    ]
 
 
 def read(id):

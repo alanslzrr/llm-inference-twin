@@ -64,6 +64,7 @@ def record(profile="serial", speed=1):
         "speed_multiplier": speed,
         "selection_sha256": "s" * 64,
         "protocol": {"window_seconds": 600},
+        "prepared_manifest": {"load": {"name": "tuning-medium"}},
         "started_at": "2026-11-14T05:00:00+00:00",
         "replay": replay
         | {"duration_ns": 1200 * 10**9, "summary": {"valid_replay": True, "windows": windows}},
@@ -201,3 +202,17 @@ def test_change_only_when_current_misses_and_gain_exceeds_twin_error(
         [reason],
     )
     assert (result["limitations"] == ["no_profile_meets_slo"]) is limited
+
+
+def test_sources_and_saved_scenarios_expose_load_name(twin):
+    listed = scenarios.sources()
+    assert listed and listed[0]["load_name"] == "tuning-medium"
+    created = calculate(ScenarioRequest(source_run_id=UUID(SERIAL), current_profile="serial"), "op")
+    assert created["source"]["load_name"] == "tuning-medium"
+    # Legacy scenario JSON without load_name gets hydrated from run.json when read back.
+    saved_path = scenarios.storage() / f"{created['id']}.json"
+    saved = json.loads(saved_path.read_text())
+    saved["source"].pop("load_name", None)
+    saved_path.write_text(json.dumps(saved))
+    assert read(created["id"])["source"]["load_name"] == "tuning-medium"
+    assert recent(5)[0]["source"]["load_name"] == "tuning-medium"
