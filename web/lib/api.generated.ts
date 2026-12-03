@@ -455,6 +455,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Diagnostics */
+            diagnostics?: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Id
              * Format: uuid
@@ -986,6 +990,8 @@ export interface components {
         ScenarioSource: {
             /** Duration Seconds */
             duration_seconds: number;
+            /** Load Name */
+            load_name?: string | null;
             /** Profile */
             profile: string;
             /** Requests */

@@ -278,6 +278,18 @@
             "title": "Created At",
             "type": "string"
           },
+          "diagnostics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostics"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1478,6 +1490,17 @@
           "duration_seconds": {
             "title": "Duration Seconds",
             "type": "number"
+          },
+          "load_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Load Name"
           },
           "profile": {
             "title": "Profile",
