@@ -93,10 +93,12 @@
   --menu-y: -6px;
   box-sizing: border-box;
   z-index: 1000;
-  width: var(--radix-select-trigger-width);
-  /* A wide trigger never pushes the menu past its maximum. */
-  min-width: min(var(--radix-select-trigger-width), 24rem, calc(100vw - 20px));
-  max-width: min(24rem, calc(100vw - 20px));
+  width: max(var(--radix-select-trigger-width), 20rem);
+  min-width: min(
+    max(var(--radix-select-trigger-width), 20rem),
+    calc(100vw - 24px)
+  );
+  max-width: min(32rem, calc(100vw - 24px));
   max-height: min(320px, var(--radix-select-content-available-height));
   overflow: hidden;
   border: 1px solid var(--border);
@@ -121,11 +123,12 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 38px;
   border-radius: calc(var(--radius-control) - 4px);
-  padding: 0 34px 0 11px;
+  padding: 7px 34px 7px 11px;
   color: var(--foreground);
   font-size: var(--text-sm);
+  line-height: 1.35;
   cursor: default;
   outline: none;
   user-select: none;
