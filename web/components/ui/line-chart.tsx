@@ -134,8 +134,8 @@ const PALETTE = [
   "color-mix(in oklab, var(--foreground) 46%, var(--surface))",
   "color-mix(in oklab, var(--foreground) 26%, var(--surface))",
 ];
-const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const compact = new Intl.NumberFormat("en-US", {
+const grouped = new Intl.NumberFormat("es", { maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("es", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
@@ -762,10 +762,10 @@ export function LineChart({
     ? `${reading.label}: ${visible.map((line) => `${line.label} ${format(reading.values[line.key] ?? 0, line)}`).join(", ")}`
     : empty
       ? emptyLabel
-      : `${visible.length} of ${series.length} series shown`;
+      : `${visible.length} de ${series.length} series mostradas`;
   const summary = empty
     ? `${label}. ${emptyLabel}.`
-    : `${label}, ${data[0]!.label} to ${data[last]!.label}. ${visible.map((line) => `${line.label}, latest ${format(data[last]!.values[line.key] ?? 0, line)}`).join(". ")}.`;
+    : `${label}, de ${data[0]!.label} a ${data[last]!.label}. ${visible.map((line) => `${line.label}, último valor ${format(data[last]!.values[line.key] ?? 0, line)}`).join(". ")}.`;
   const picks = axisPicks(data, plotWidth);
   const allHidden = !empty && visible.length === 0;
   const tipX = reduced ? tipTargetX : tipSpringX,
@@ -782,7 +782,7 @@ export function LineChart({
         <div
           className={styles.legend}
           role="group"
-          aria-label={`${label} series`}
+          aria-label={`Series de ${label}`}
         >
           {series.map((line, at) => (
             <button
@@ -814,7 +814,7 @@ export function LineChart({
           style={{ height }}
           role={empty ? undefined : "slider"}
           tabIndex={empty ? -1 : 0}
-          aria-label={`${label}, explore by ${categoryLabel.toLowerCase()}`}
+          aria-label={`${label}, explorar por ${categoryLabel.toLowerCase()}`}
           aria-orientation={empty ? undefined : "horizontal"}
           aria-valuemin={empty ? undefined : 1}
           aria-valuemax={empty ? undefined : data.length}
@@ -1037,7 +1037,7 @@ export function LineChart({
         </div>
       )}
       <p className={styles.srOnly} aria-live="polite" aria-atomic="true">
-        {loading ? "Loading" : ""}
+        {loading ? "Cargando" : ""}
       </p>
     </figure>
   );

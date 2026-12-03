@@ -57,6 +57,8 @@ export interface BarChartProps {
   categoryLabel?: string;
   /** Draws the average as a reference line that springs to each new range. */
   showAverage?: boolean;
+  /** Optional headline value at rest; defaults to the arithmetic mean of data. */
+  summaryValue?: number;
   /** Plot height in pixels. */
   height?: number;
   formatValue?: (value: number) => string;
@@ -148,7 +150,7 @@ const TOP = 12,
   FILL = 0.58,
   MAX_BAR = 28,
   RADIUS = 4;
-const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const grouped = new Intl.NumberFormat("es", { maximumFractionDigits: 2 });
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
 
@@ -601,6 +603,7 @@ export function BarChart({
   valueLabel = "Valor",
   categoryLabel = "Categoría",
   showAverage = true,
+  summaryValue,
   height = 176,
   formatValue = (value) => grouped.format(value),
 }: BarChartProps) {
@@ -649,7 +652,8 @@ export function BarChart({
   const revealStep = Math.min(stagger.item, 0.36 / count);
   const index = active === null ? null : Math.min(active, last);
   const scrubbing = index !== null && last >= 0;
-  const shownValue = scrubbing ? data[index]!.value : average;
+  const restValue = summaryValue ?? average;
+  const shownValue = scrubbing ? data[index]!.value : restValue;
   // Headline copy moves the way the data did: a larger value rises from below, a later day arrives from below too.
   const [trend, setTrend] = useState({
     value: shownValue,
@@ -772,9 +776,7 @@ export function BarChart({
     () =>
       Math.round(height - (mean.get() / scale.get()) * (height - TOP)) + 0.5,
   );
-  const meanText = useTransform(
-    () => `Avg ${formatValue(Math.round(mean.get()))}`,
-  );
+  const meanText = useTransform(() => `Media ${formatValue(mean.get())}`);
 
   const pointAt = (clientX: number) => {
     const rect = plot.current?.getBoundingClientRect();
@@ -832,7 +834,7 @@ export function BarChart({
     (best, item) => (!best || item.value < best.value ? item : best),
     null,
   );
-  const summary = `${label}, ${period}. ${averageLabel} ${formatValue(Math.round(average))}${suffix}.${highest ? ` Highest ${highest.label}, ${formatValue(highest.value)}${suffix}.` : ""}${lowest && lowest !== highest ? ` Lowest ${lowest.label}, ${formatValue(lowest.value)}${suffix}.` : ""}`;
+  const summary = `${label}, ${period}. ${averageLabel} ${formatValue(restValue)}${suffix}.${highest ? ` Máximo ${highest.label}, ${formatValue(highest.value)}${suffix}.` : ""}${lowest && lowest !== highest ? ` Mínimo ${lowest.label}, ${formatValue(lowest.value)}${suffix}.` : ""}`;
   const shown = inView || reduced;
   const avoid = showAverage ? meanY : null;
 
@@ -851,9 +853,7 @@ export function BarChart({
         </span>
         <span className={styles.value}>
           <Roll
-            text={formatValue(
-              scrubbing ? data[index]!.value : Math.round(average),
-            )}
+            text={formatValue(shownValue)}
             direction={trend.valueWay}
             reduced={reduced}
           />
@@ -1001,7 +1001,7 @@ export function BarChart({
           className={styles.scrubber}
           role={data.length === 0 ? undefined : "slider"}
           tabIndex={data.length === 0 ? -1 : 0}
-          aria-label={`${label}, explore by ${categoryLabel.toLowerCase()}`}
+          aria-label={`${label}, explorar por ${categoryLabel.toLowerCase()}`}
           aria-orientation={data.length === 0 ? undefined : "horizontal"}
           aria-valuemin={data.length === 0 ? undefined : 1}
           aria-valuemax={data.length === 0 ? undefined : data.length}
@@ -1048,7 +1048,7 @@ export function BarChart({
       </div>
       <p className={styles.srOnly} aria-live="polite" aria-atomic="true">
         {known.changes || periodHistory.changed
-          ? `${period}. ${averageLabel} ${formatValue(Math.round(average))}${suffix}.`
+          ? `${period}. ${averageLabel} ${formatValue(restValue)}${suffix}.`
           : ""}
       </p>
     </figure>
