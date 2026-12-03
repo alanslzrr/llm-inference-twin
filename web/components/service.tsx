@@ -1,5 +1,5 @@
 "use client";
-import { EngineSignals, EngineStatus, RefreshButton } from "./engine";
+import { EngineSignals, EngineStatus, LiveSyncStatus } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
 import { ProfileControl } from "./profile-change";
 import { DataTable } from "./ui/data-table";
@@ -15,10 +15,7 @@ export function Service() {
   const selection = data?.selection;
   return (
     <>
-      <PageHeader
-        title="Servicio"
-        actions={<RefreshButton onClick={live.refresh} />}
-      />
+      <PageHeader title="Servicio" actions={<LiveSyncStatus live={live} />} />
       <EngineStatus live={live} />
       <EngineSignals live={live} />
       {data && selection && (

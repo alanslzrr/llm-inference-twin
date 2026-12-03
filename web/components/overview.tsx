@@ -2,14 +2,21 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Results } from "./results";
-import { EngineSignals, EngineStatus, RefreshButton } from "./engine";
+import { EngineSignals, EngineStatus, LiveSyncStatus } from "./engine";
 import { NextWindow } from "./forecast";
 import { PageHeader, Panel } from "./page";
 import { EmptyState } from "./ui/empty-state";
 import { Select } from "./ui/select";
-import { calibrationStatuses, label, states } from "../lib/labels";
+import {
+  calibrationStatuses,
+  label,
+  loadLabel,
+  profileShort,
+  states,
+} from "../lib/labels";
 import {
   date,
+  experimentLoadName,
   useContextLink,
   useObservation,
   useRead,
@@ -29,19 +36,21 @@ export function Overview() {
   const id = search.get("id") ?? runs.data?.items[0]?.id;
   const options = (runs.data?.items ?? []).map((r) => ({
     value: r.id,
-    label: `${date(r.created_at)} · ${label(states, r.state)} · ${r.id.slice(0, 8)}`,
+    label: `${loadLabel(experimentLoadName(r))} · ${profileShort[String(r.input.profile)] ?? String(r.input.profile)} · ${label(states, r.state)} · ${date(r.created_at)}`,
   }));
   if (id && !options.some((o) => o.value === id))
-    options.unshift({ value: id, label: id });
+    options.unshift({ value: id, label: `Ejecución ${id.slice(0, 8)}` });
   return (
     <>
       <PageHeader
         title="Resumen"
         actions={
-          <RefreshButton
-            onClick={() => {
+          <LiveSyncStatus
+            live={live}
+            onRetry={() => {
               live.refresh();
               calibration.refresh();
+              runs.refresh();
             }}
           />
         }
