@@ -105,6 +105,10 @@ export function Twin() {
       };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);
+  const worstOracle = oracleBars.reduce<(typeof oracleBars)[number] | null>(
+    (best, item) => (!best || item.value > best.value ? item : best),
+    null,
+  );
 
   return (
     <>
@@ -210,12 +214,17 @@ export function Twin() {
                   <h3>Error máximo de predicción en ajuste (P95 de TTFT)</h3>
                   <BarChart
                     label="Error máximo de P95 de TTFT en ajuste por perfil"
-                    period={`Límite admitido: ${Math.round(data.error_limits.p95_ttft_ms * 100)} % · menor es mejor`}
+                    period={
+                      worstOracle
+                        ? `${worstOracle.label} · límite admitido ${Math.round(data.error_limits.p95_ttft_ms * 100)} %`
+                        : `Límite admitido: ${Math.round(data.error_limits.p95_ttft_ms * 100)} % · menor es mejor`
+                    }
                     unit="%"
-                    averageLabel="Media de error"
+                    averageLabel="Peor error máx. P95"
                     valueLabel="Error máx. P95"
                     categoryLabel="Perfil"
                     showAverage={false}
+                    summaryValue={worstOracle?.value}
                     height={168}
                     formatValue={(v) => number(v, 1)}
                     data={oracleBars}

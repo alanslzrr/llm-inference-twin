@@ -70,12 +70,6 @@ type Source = {
   role: string;
   started_at: string;
 };
-const roles: Record<string, string> = {
-  admission: "admisión",
-  calibration: "calibración",
-  tuning: "ajuste",
-  independent: "test / independiente",
-};
 const abstentions: Record<string, string> = {
   outside_training_bounds: "Fuera del dominio calibrado",
   insufficient_samples: "Menos de 100 envíos",
@@ -161,9 +155,13 @@ function Apply({
 function Result({
   scenario,
   control,
+  saved = false,
+  matchesForm = true,
 }: {
   scenario: Scenario;
   control: Control;
+  saved?: boolean;
+  matchesForm?: boolean;
 }) {
   const { recommendation: r, input, assumptions } = scenario;
   const change =
@@ -186,6 +184,10 @@ function Result({
         value: Math.round((w.predicted!.p95_ttft_ms / 1000) * 100) / 100,
       })),
   );
+  const bestBar = comparisonBars.reduce<(typeof comparisonBars)[number] | null>(
+    (best, item) => (!best || item.value < best.value ? item : best),
+    null,
+  );
 
   const bannerTone =
     r.decision === "change"
@@ -194,15 +196,30 @@ function Result({
         ? "warning"
         : "neutral";
 
+  const baseLoad = loadLabel(scenario.source.load_name);
+  const baseProfile =
+    profileShort[scenario.source.profile] ?? scenario.source.profile;
+
   return (
     <section className="subsection" aria-label="Resultado del escenario">
       <div className="recommendation-banner" data-tone={bannerTone}>
         <div className="subsection-header">
-          <h3>{decision(r)}</h3>
+          <div className="banner-title">
+            {saved && (
+              <span className="banner-eyebrow">Escenario guardado</span>
+            )}
+            <h3>{decision(r)}</h3>
+          </div>
           <Badge tone={scenario.current ? "success" : "warning"}>
             {scenario.current ? "Vigente" : "Caducado"}
           </Badge>
         </div>
+        {saved && !matchesForm && (
+          <p className="muted">
+            Mostrando el escenario guardado de {baseLoad}. Pulsa «Calcular
+            escenario» para evaluar los parámetros actuales del formulario.
+          </p>
+        )}
         {!scenario.current && (
           <p role="alert" className="form-error">
             Calculado con otra versión de la referencia. Vuelve a calcularlo.
@@ -227,10 +244,7 @@ function Result({
       <Details
         compact
         items={[
-          [
-            "Carga base",
-            `${loadLabel(scenario.source.load_name)} · ${roles[scenario.source.role] ?? scenario.source.role}`,
-          ],
+          ["Carga base", `${baseLoad} · ${baseProfile}`],
           ["Variación aplicada", change],
           [
             "Horizonte",
@@ -245,12 +259,17 @@ function Result({
           <h4>Comparativa de latencia inicial prevista (P95 de TTFT)</h4>
           <BarChart
             label="Comparativa de P95 de TTFT previsto entre perfiles"
-            period={`Objetivo de servicio: ${assumptions.slo_p95_ttft_ms} ms (0,8 s) · menor es mejor`}
+            period={
+              bestBar
+                ? `${bestBar.label} · objetivo ${assumptions.slo_p95_ttft_ms} ms (0,8 s)`
+                : `Objetivo de servicio: ${assumptions.slo_p95_ttft_ms} ms (0,8 s) · menor es mejor`
+            }
             unit="s"
-            averageLabel="Media prevista"
+            averageLabel="Menor P95 previsto"
             valueLabel="P95 previsto"
             categoryLabel="Perfil"
             showAverage={false}
+            summaryValue={bestBar?.value}
             height={176}
             formatValue={(v) => number(v, 2)}
             data={comparisonBars}
@@ -275,6 +294,14 @@ function Result({
             observed: w.observed
               ? `${seconds(w.observed.p95_ttft_ms)} · ${percent(w.relative_errors?.p95_ttft_ms)}`
               : "—",
+            evaluable: w.evaluable,
+            stateTitle: w.evaluable
+              ? "Evaluable"
+              : (abstentions[w.reason ?? ""] ?? w.reason ?? "No evaluable"),
+            stateDetail:
+              !w.evaluable && w.outside.length
+                ? w.outside.map((k) => features[k] ?? k).join(", ")
+                : "",
             state: w.evaluable
               ? "Evaluable"
               : `${abstentions[w.reason ?? ""] ?? w.reason}${
@@ -304,10 +331,28 @@ function Result({
             key: "throughput",
             label: "Completadas/s",
             numeric: true,
-            render: (v) => number(v),
+            render: (v) => number(v, 2),
           },
-          { key: "observed", label: "Observado · error", sortable: false },
-          { key: "state", label: "Estado", sortable: false },
+          {
+            key: "observed",
+            label: "Observado · error",
+            sortable: false,
+            render: (v) => <span className="cell-nowrap">{String(v)}</span>,
+          },
+          {
+            key: "state",
+            label: "Estado",
+            sortable: false,
+            render: (_, row) =>
+              row.evaluable ? (
+                <span className="cell-nowrap">Evaluable</span>
+              ) : (
+                <span className="cell-stack cell-reason">
+                  <span>{row.stateTitle}</span>
+                  {row.stateDetail && <small>{row.stateDetail}</small>}
+                </span>
+              ),
+          },
         ]}
       />
     </section>
@@ -337,6 +382,7 @@ export function Scenarios({
     horizon_seconds: 600,
   });
   const [selected, setSelected] = useState<Scenario | null>(null);
+  const [justCalculatedId, setJustCalculatedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const firstSource = sources.data?.[0]?.run_id;
@@ -395,6 +441,7 @@ export function Scenarios({
       if (!response.ok)
         throw new Error(body.message ?? "No se pudo calcular el escenario.");
       setSelected(body);
+      setJustCalculatedId(body.id);
       history.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sin conexión");
@@ -411,6 +458,15 @@ export function Scenarios({
       : null) ??
     history.data?.[0] ??
     null;
+  const shownIsSaved = !!shown && shown.id !== justCalculatedId;
+  const formMatchesShown =
+    !!shown &&
+    shown.input.source_run_id === form.source_run_id &&
+    shown.input.current_profile === form.current_profile &&
+    shown.input.horizon_seconds === form.horizon_seconds &&
+    shown.input.change_start_s === form.change_start_s &&
+    shown.input.change_seconds === form.change_seconds &&
+    Math.round((shown.input.load_factor - 1) * 100) === form.change_percent;
 
   return (
     <Panel title="Simulador de escenarios" label="Escenarios y recomendación">
@@ -476,17 +532,25 @@ export function Scenarios({
           value={form.change_seconds}
           onChange={(e) => set("change_seconds", e.target.value)}
         />
+        <div className="scenario-submit">
+          <Button
+            className="wide"
+            loading={busy}
+            disabled={!form.source_run_id}
+            onClick={() => void calculate()}
+          >
+            Calcular escenario
+          </Button>
+        </div>
       </div>
-      <div className="scenario-actions">
-        <Button
-          loading={busy}
-          disabled={!form.source_run_id}
-          onClick={() => void calculate()}
-        >
-          Calcular escenario
-        </Button>
-      </div>
-      {shown && <Result scenario={shown} control={control} />}
+      {shown && (
+        <Result
+          scenario={shown}
+          control={control}
+          saved={shownIsSaved}
+          matchesForm={formMatchesShown}
+        />
+      )}
       {!!history.data?.length && (
         <section className="subsection" aria-labelledby="saved-title">
           <h3 id="saved-title">Escenarios guardados</h3>
@@ -503,7 +567,10 @@ export function Scenarios({
                     type="button"
                     className="row-link"
                     aria-pressed={shown?.id === s.id}
-                    onClick={() => setSelected(s)}
+                    onClick={() => {
+                      setSelected(s);
+                      setJustCalculatedId(null);
+                    }}
                   >
                     {date(s.created_at)}
                   </button>
