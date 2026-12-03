@@ -95,7 +95,7 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   await page.getByRole("option", { name: "Ajuste · media" }).click();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Revisar carga" }).click();
-  await expect(page.getByText(/^tuning · /)).toBeVisible();
+  await expect(page.getByText(/^Ajuste · /)).toBeVisible();
   await expect(page.getByRole("button", { name: "×1 · 1200 s" })).toBeVisible();
   await page.getByRole("checkbox").check();
   // Audit once the start button has faded to its enabled state.

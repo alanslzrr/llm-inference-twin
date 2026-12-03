@@ -116,12 +116,16 @@ test("a recommended profile change is confirmed, applied, verified and evaluated
   ).toContainText("Serial");
   await form.getByRole("button", { name: "Calcular escenario" }).click();
   await expect(
-    form.getByRole("heading", { name: "Cambiar a concurrent" }),
+    form.getByRole("heading", { name: "Cambiar a Concurrente (4 sec.)" }),
   ).toBeVisible();
   await form
-    .getByLabel("Autorizo reiniciar el motor con el perfil concurrent.")
+    .getByLabel(
+      "Autorizo reiniciar el motor con el perfil Concurrente (4 sec.).",
+    )
     .check();
-  await form.getByRole("button", { name: "Aplicar concurrent" }).click();
+  await form
+    .getByRole("button", { name: "Aplicar Concurrente (4 sec.)" })
+    .click();
   await expect(
     form.getByRole("region", { name: "Seguimiento del cambio" }),
   ).toBeVisible();

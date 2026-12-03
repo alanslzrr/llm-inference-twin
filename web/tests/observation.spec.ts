@@ -85,7 +85,7 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     ).toHaveAttribute("href", `/servicio?id=${id}&from_s=0&to_s=300`);
     await expect(
       page.getByRole("region", { name: "Ventanas medidas" }),
-    ).toContainText("20.463,468");
+    ).toContainText("20,46 s");
     await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
     await page.getByRole("link", { name: "Ver ejecución" }).click();
     await expect(page).toHaveURL(new RegExp(`id=${id}&from_s=0&to_s=300`));
@@ -385,7 +385,9 @@ test("profile change confirmation shows modified parameters and activity links t
   );
 
   await page.goto("/servicio");
-  await page.getByRole("button", { name: "Cambiar a concurrent" }).click();
+  await page
+    .getByRole("button", { name: "Cambiar a Concurrente (4 sec.)" })
+    .click();
   await expect(page.getByText("1 → 4", { exact: true })).toBeVisible();
   await expect(page.getByText("Sí · drenaje máximo de 90 s")).toBeVisible();
   await expect(
@@ -396,12 +398,12 @@ test("profile change confirmation shows modified parameters and activity links t
   await page.goto("/actividad");
   await page.locator("tbody button.row-link").first().click();
   const detail = page.getByRole("region", { name: "Detalle de la acción" });
-  await expect(detail).toContainText("serial → concurrent");
+  await expect(detail).toContainText("Serial (1 sec.) → Concurrente (4 sec.)");
   await expect(detail).toContainText(scenarioId);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await detail.getByRole("link", { name: "Ver escenario" }).click();
   await expect(page).toHaveURL(new RegExp(`scenario=${scenarioId}`));
   await expect(
-    page.getByRole("heading", { name: "Cambiar a concurrent" }),
+    page.getByRole("heading", { name: "Cambiar a Concurrente (4 sec.)" }),
   ).toBeVisible();
 });

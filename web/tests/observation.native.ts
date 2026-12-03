@@ -181,7 +181,7 @@ test("native live metrics identify owned profile with application running and dr
     await expect(status).toContainText("Motor activo");
     await expect(status).toContainText("Modelo verificado");
     await expect(
-      page.getByText("serial", { exact: true }).first(),
+      page.getByText("Serial (1 sec.)", { exact: true }).first(),
     ).toBeVisible();
     await page.screenshot({
       path: path.join(evidence, "native-live-service.png"),
