@@ -11,6 +11,7 @@ export const motionTokens = {
     enter: [0.16, 1, 0.3, 1],
     exit: [0.7, 0, 0.84, 0],
     standard: [0.22, 1, 0.36, 1],
+    inOut: [0.65, 0, 0.35, 1],
   },
   spring: {
     /** Presses, toggles, thumbs, and small indicators. Settles fast with a hint of life. */
