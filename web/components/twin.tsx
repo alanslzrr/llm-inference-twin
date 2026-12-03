@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import {
   date,
   number,
@@ -8,13 +10,21 @@ import {
   useObservation,
   useRead,
 } from "../lib/observation";
-import { calibrationStatuses, label, states } from "../lib/labels";
+import {
+  calibrationStatuses,
+  label,
+  profileShort,
+  states,
+} from "../lib/labels";
 import { RefreshButton } from "./engine";
 import { PageHeader, Panel } from "./page";
 import { Scenarios } from "./scenarios";
 import { Badge } from "./ui/badge";
+import { BarChart } from "./ui/bar-chart";
 import { DataTable } from "./ui/data-table";
 import { MetricCard } from "./ui/metric-card";
+import { SegmentedControl } from "./ui/segmented-control";
+
 type Report = {
   status: string;
   calibrated: boolean;
@@ -52,231 +62,337 @@ type Report = {
     state: string;
   }[];
 };
+
 const stages: Record<string, string> = {
   admission: "Admisión",
   calibration: "Calibración",
   tuning: "Ajuste",
 };
 const modes: Record<string, string> = {
-  oracle: "Oráculo",
-  causal: "Causal",
-  persistence: "Persistencia",
+  oracle: "Con carga conocida (oráculo)",
+  causal: "Solo historial previo (causal)",
+  persistence: "Sin modelo (persistencia)",
 };
 const features: [string, string][] = [
   ["arrival_rate", "Llegadas/s"],
   ["input_tokens_per_second", "Entrada (tokens/s)"],
   ["output_tokens_per_second", "Salida (tokens/s)"],
-  ["initial_outstanding", "Pendientes"],
+  ["initial_outstanding", "Pendientes iniciales"],
 ];
 
 export function Twin() {
   const link = useContextLink();
-  const { data, error, refresh } = useRead<Report>("/api/calibration");
+  const requestedScenario = useSearchParams().get("scenario");
+  const { data, error, refresh } = useRead<Report>("/api/calibration", 0);
   const live = useObservation();
+  const [view, setView] = useState<"scenarios" | "validation" | null>(
+    requestedScenario ? "scenarios" : null,
+  );
+  const activeView =
+    view ?? (data?.calibrated && !error ? "scenarios" : "validation");
   const profiles = Object.entries(data?.profiles ?? {});
+
+  const oracleBars = (data?.candidate_evaluations ?? [])
+    .map((c) => {
+      const oracle = c.metrics.find((m) => m.mode === "oracle");
+      const err = oracle?.errors.p95_ttft_ms?.maximum;
+      if (typeof err !== "number") return null;
+      return {
+        key: c.profile,
+        label: profileShort[c.profile] ?? c.profile,
+        axisLabel: c.profile === "serial" ? "Serial (1)" : "Concurrente (4)",
+        value: Math.round(err * 1000) / 10,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
   return (
     <>
       <PageHeader
         title="Gemelo"
-        actions={<RefreshButton onClick={refresh} />}
-      />
-      <Panel
-        title="Calibración"
-        meta={
-          <Badge tone={data?.calibrated && !error ? "success" : "neutral"}>
-            {data && !error
-              ? label(calibrationStatuses, data.status)
-              : "Sin estado"}
-          </Badge>
+        description="Simula cambios de carga antes de tocar el motor y revisa la precisión validada del simulador."
+        actions={
+          <div className="page-actions">
+            {data && !error && (
+              <Badge tone={data.calibrated ? "success" : "neutral"} dot>
+                {label(calibrationStatuses, data.status)}
+              </Badge>
+            )}
+            {error && <RefreshButton label="Reintentar" onClick={refresh} />}
+          </div>
         }
-      >
-        {error && (
-          <p role="alert" className="form-error">
-            No se pudo actualizar la calibración.
-          </p>
-        )}
-        {!data ? (
-          <p className="muted">Cargando…</p>
-        ) : (
-          <>
-            {!data.calibrated && (
-              <p>Sin referencia congelada: no hay predicciones.</p>
-            )}
-            {data.reason && <p className="muted">{data.reason}</p>}
-            <div className="metrics">
-              <MetricCard
-                label="Ensayos registrados"
-                value={data.recorded_trials}
-                context={`de ${data.planned_trials} previstos`}
-              />
-              <MetricCard
-                label="Error máximo admitido"
-                value={Math.round(data.error_limits.p95_ttft_ms * 100)}
-                suffix=" %"
-                context={`P95 de TTFT · ${number(data.error_limits.completed_requests_per_second * 100, 0)} % en completadas/s`}
-              />
-              <MetricCard
-                label="Cobertura mínima"
-                value={Math.round(data.minimum_coverage * 100)}
-                suffix=" %"
-                context="Ventanas de ajuste con predicción"
-              />
-            </div>
-            {!!profiles.length && (
-              <DataTable
-                label="Datos por perfil"
-                rowKey="profile"
-                rows={profiles.map(([profile, p]) => ({
-                  profile,
-                  runs: p.calibration_runs,
-                  calibration: p.evaluable_calibration_windows,
-                  tuning: p.evaluable_tuning_windows,
-                  ...Object.fromEntries(
-                    features.map(([key]) => [
-                      key,
-                      p.domain?.[key]
-                        ? `${number(p.domain[key][0])}–${number(p.domain[key][1])}`
-                        : "—",
-                    ]),
-                  ),
-                }))}
-                columns={[
-                  { key: "profile", label: "Perfil" },
-                  { key: "runs", label: "Ejecuciones", numeric: true },
-                  {
-                    key: "calibration",
-                    label: "Ventanas calibración",
-                    numeric: true,
-                  },
-                  { key: "tuning", label: "Ventanas ajuste", numeric: true },
-                  ...features.map(([key, name]) => ({
-                    key,
-                    label: name,
-                    sortable: false,
-                  })),
-                ]}
-              />
-            )}
-            {!!data.candidate_evaluations.length && (
-              <section className="subsection" aria-labelledby="tuning-title">
-                <h3 id="tuning-title">Error en ajuste</h3>
-                <p className="muted">
-                  Oráculo conoce la carga real; causal usa lo observado hasta la
-                  ventana; persistencia repite la ventana anterior. Solo el
-                  oráculo decide la congelación.
-                </p>
-                <DataTable
-                  label="Evaluación de candidatos"
-                  rowKey="key"
-                  rows={data.candidate_evaluations.flatMap((c) =>
-                    c.metrics.map((m) => ({
-                      key: `${c.profile}-${m.mode}`,
-                      profile: c.profile,
-                      mode: modes[m.mode] ?? m.mode,
-                      windows: `${m.predicted_windows} / ${m.total_windows}`,
-                      coverage: m.total_windows ? m.coverage : null,
-                      ttft: m.errors.p95_ttft_ms?.maximum ?? null,
-                      throughput:
-                        m.errors.completed_requests_per_second?.maximum ?? null,
-                      verdict:
-                        m.mode !== "oracle"
-                          ? "Informativo"
-                          : c.accepted
-                            ? "Superados"
-                            : m.total_windows
-                              ? "No superados"
-                              : "Pendientes",
-                    })),
-                  )}
-                  columns={[
-                    { key: "profile", label: "Perfil" },
-                    { key: "mode", label: "Modo" },
-                    {
-                      key: "windows",
-                      label: "Predichas / total",
-                      sortable: false,
-                    },
-                    {
-                      key: "coverage",
-                      label: "Cobertura",
-                      numeric: true,
-                      render: (v) => percent(v as number | null),
-                    },
-                    {
-                      key: "ttft",
-                      label: "Error máx. P95",
-                      numeric: true,
-                      render: (v) => percent(v as number | null),
-                    },
-                    {
-                      key: "throughput",
-                      label: "Error máx. completadas/s",
-                      numeric: true,
-                      render: (v) => percent(v as number | null),
-                    },
-                    { key: "verdict", label: "Criterios" },
-                  ]}
-                />
-              </section>
-            )}
-            {!!data.trial_outcomes.length && (
-              <section className="subsection" aria-labelledby="trials-title">
-                <h3 id="trials-title">Ensayos de la campaña</h3>
-                <DataTable
-                  label="Ensayos"
-                  rowKey="run_id"
-                  rows={data.trial_outcomes}
-                  columns={[
-                    { key: "trial_id", label: "Ensayo" },
-                    {
-                      key: "stage",
-                      label: "Etapa",
-                      render: (v) => label(stages, String(v)),
-                    },
-                    {
-                      key: "state",
-                      label: "Resultado",
-                      render: (v) => label(states, String(v)),
-                    },
-                    {
-                      key: "run_id",
-                      label: "Ejecución",
-                      sortable: false,
-                      render: (v) => (
-                        <Link
-                          href={link("/experimentos", String(v))}
-                          title={String(v)}
-                        >
-                          {String(v).slice(0, 8)}
-                        </Link>
-                      ),
-                    },
-                  ]}
-                />
-              </section>
-            )}
-            {data.updated_at && (
-              <p className="muted">
-                Informe del {date(data.updated_at)} · {data.campaign}
-              </p>
-            )}
-          </>
-        )}
-      </Panel>
-      {data?.calibrated && !error ? (
-        <Scenarios
-          profile={live.data?.engine.effective_profile ?? null}
-          control={{
-            experimentId: live.data?.active_experiment_id ?? null,
-            effective: live.data?.engine.effective_profile ?? null,
-            pendingId: live.data?.pending_change_id ?? null,
-            profiles: live.data?.selection.profiles,
-          }}
-        />
-      ) : (
-        <p className="muted">
-          Los escenarios necesitan una referencia congelada.
+      />
+
+      {error && (
+        <p role="alert" className="form-error">
+          No se pudo leer la calibración del gemelo.
         </p>
+      )}
+
+      {data && !error && (
+        <div className="toolbar">
+          <SegmentedControl
+            label="Vista del gemelo"
+            value={activeView}
+            onValueChange={(next) =>
+              setView(next as "scenarios" | "validation")
+            }
+            options={[
+              {
+                value: "scenarios",
+                label: "Simulador de escenarios",
+              },
+              {
+                value: "validation",
+                label: "Calibración y validación",
+              },
+            ]}
+          />
+        </div>
+      )}
+
+      {activeView === "scenarios" &&
+        (data?.calibrated && !error ? (
+          <Scenarios
+            profile={live.data?.engine.effective_profile ?? null}
+            control={{
+              experimentId: live.data?.active_experiment_id ?? null,
+              effective: live.data?.engine.effective_profile ?? null,
+              pendingId: live.data?.pending_change_id ?? null,
+              profiles: live.data?.selection.profiles,
+            }}
+          />
+        ) : (
+          <Panel title="Simulador de escenarios">
+            <p className="muted">
+              Los escenarios necesitan una referencia validada y congelada.
+            </p>
+          </Panel>
+        ))}
+
+      {activeView === "validation" && (
+        <Panel
+          title="Calibración y validación"
+          meta={
+            <Badge tone={data?.calibrated && !error ? "success" : "neutral"}>
+              {data && !error
+                ? label(calibrationStatuses, data.status)
+                : "Sin estado"}
+            </Badge>
+          }
+        >
+          {!data ? (
+            <p className="muted">Cargando…</p>
+          ) : (
+            <>
+              <p className="muted">
+                {data.calibrated
+                  ? "Los parámetros del simulador superaron los límites de error en la partición de ajuste y permanecen bloqueados para mantener una evaluación imparcial."
+                  : "Sin referencia validada: todavía no hay predicciones habilitadas."}
+              </p>
+              {data.reason && <p className="muted">{data.reason}</p>}
+              <div className="metrics">
+                <MetricCard
+                  label="Ensayos registrados"
+                  value={data.recorded_trials}
+                  context={`de ${data.planned_trials} previstos en campaña`}
+                />
+                <MetricCard
+                  label="Error máximo admitido"
+                  value={Math.round(data.error_limits.p95_ttft_ms * 100)}
+                  suffix=" %"
+                  context={`P95 de TTFT · ${number(data.error_limits.completed_requests_per_second * 100, 0)} % en completadas/s`}
+                />
+                <MetricCard
+                  label="Cobertura mínima"
+                  value={Math.round(data.minimum_coverage * 100)}
+                  suffix=" %"
+                  context="Ventanas de ajuste dentro del dominio calibrado"
+                />
+              </div>
+
+              {oracleBars.length > 0 && (
+                <div className="chart-box">
+                  <h3>Error máximo de predicción en ajuste (P95 de TTFT)</h3>
+                  <BarChart
+                    label="Error máximo de P95 de TTFT en ajuste por perfil"
+                    period={`Límite admitido: ${Math.round(data.error_limits.p95_ttft_ms * 100)} % · menor es mejor`}
+                    unit="%"
+                    averageLabel="Media de error"
+                    valueLabel="Error máx. P95"
+                    categoryLabel="Perfil"
+                    showAverage={false}
+                    height={168}
+                    formatValue={(v) => number(v, 1)}
+                    data={oracleBars}
+                  />
+                </div>
+              )}
+
+              {!!profiles.length && (
+                <section className="subsection" aria-labelledby="domain-title">
+                  <h3 id="domain-title">Dominio calibrado por perfil</h3>
+                  <p className="muted">
+                    Rangos de tráfico observados durante la calibración. Si un
+                    escenario supera estos límites, el gemelo se abstiene en
+                    lugar de extrapolar.
+                  </p>
+                  <DataTable
+                    label="Datos por perfil"
+                    rowKey="profile"
+                    rows={profiles.map(([profile, p]) => ({
+                      profile: profileShort[profile] ?? profile,
+                      runs: p.calibration_runs,
+                      calibration: p.evaluable_calibration_windows,
+                      tuning: p.evaluable_tuning_windows,
+                      ...Object.fromEntries(
+                        features.map(([key]) => [
+                          key,
+                          p.domain?.[key]
+                            ? `${number(p.domain[key][0], 2)}–${number(p.domain[key][1], 2)}`
+                            : "—",
+                        ]),
+                      ),
+                    }))}
+                    columns={[
+                      { key: "profile", label: "Perfil" },
+                      { key: "runs", label: "Ejecuciones", numeric: true },
+                      {
+                        key: "calibration",
+                        label: "Ventanas calibración",
+                        numeric: true,
+                      },
+                      {
+                        key: "tuning",
+                        label: "Ventanas ajuste",
+                        numeric: true,
+                      },
+                      ...features.map(([key, name]) => ({
+                        key,
+                        label: name,
+                        sortable: false,
+                      })),
+                    ]}
+                  />
+                </section>
+              )}
+
+              {!!data.candidate_evaluations.length && (
+                <section className="subsection" aria-labelledby="tuning-title">
+                  <h3 id="tuning-title">Evaluación por modo en ajuste</h3>
+                  <p className="muted">
+                    Solo el modo con carga conocida (usado al simular
+                    escenarios) decide la validación; los modos causal y de
+                    persistencia se muestran como referencia comparativa.
+                  </p>
+                  <DataTable
+                    label="Evaluación de candidatos"
+                    rowKey="key"
+                    rows={data.candidate_evaluations.flatMap((c) =>
+                      c.metrics.map((m) => ({
+                        key: `${c.profile}-${m.mode}`,
+                        profile: profileShort[c.profile] ?? c.profile,
+                        mode: modes[m.mode] ?? m.mode,
+                        windows: `${m.predicted_windows} / ${m.total_windows}`,
+                        coverage: m.total_windows ? m.coverage : null,
+                        ttft: m.errors.p95_ttft_ms?.maximum ?? null,
+                        throughput:
+                          m.errors.completed_requests_per_second?.maximum ??
+                          null,
+                        verdict:
+                          m.mode !== "oracle"
+                            ? "Referencia"
+                            : c.accepted
+                              ? "Superados"
+                              : m.total_windows
+                                ? "No superados"
+                                : "Pendientes",
+                      })),
+                    )}
+                    columns={[
+                      { key: "profile", label: "Perfil" },
+                      { key: "mode", label: "Modo de evaluación" },
+                      {
+                        key: "windows",
+                        label: "Ventanas predichas",
+                        sortable: false,
+                      },
+                      {
+                        key: "coverage",
+                        label: "Cobertura",
+                        numeric: true,
+                        render: (v) => percent(v as number | null),
+                      },
+                      {
+                        key: "ttft",
+                        label: "Error máx. P95",
+                        numeric: true,
+                        render: (v) => percent(v as number | null),
+                      },
+                      {
+                        key: "throughput",
+                        label: "Error máx. completadas/s",
+                        numeric: true,
+                        render: (v) => percent(v as number | null),
+                      },
+                      { key: "verdict", label: "Criterios" },
+                    ]}
+                  />
+                </section>
+              )}
+
+              {!!data.trial_outcomes.length && (
+                <details className="disclosure">
+                  <summary>
+                    <span>
+                      Ensayos de la campaña ({data.trial_outcomes.length})
+                    </span>
+                    <span className="muted">Mostrar / ocultar detalle</span>
+                  </summary>
+                  <div className="disclosure-body">
+                    <DataTable
+                      label="Ensayos"
+                      rowKey="run_id"
+                      rows={data.trial_outcomes}
+                      columns={[
+                        { key: "trial_id", label: "Ensayo" },
+                        {
+                          key: "stage",
+                          label: "Etapa",
+                          render: (v) => label(stages, String(v)),
+                        },
+                        {
+                          key: "state",
+                          label: "Resultado",
+                          render: (v) => label(states, String(v)),
+                        },
+                        {
+                          key: "run_id",
+                          label: "Ejecución",
+                          sortable: false,
+                          render: (v) => (
+                            <Link
+                              href={link("/experimentos", String(v))}
+                              title={String(v)}
+                            >
+                              {String(v).slice(0, 8)}
+                            </Link>
+                          ),
+                        },
+                      ]}
+                    />
+                  </div>
+                </details>
+              )}
+
+              {data.updated_at && (
+                <p className="muted">
+                  Informe del {date(data.updated_at)} · {data.campaign}
+                </p>
+              )}
+            </>
+          )}
+        </Panel>
       )}
     </>
   );

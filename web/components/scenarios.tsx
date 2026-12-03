@@ -1,14 +1,17 @@
 "use client";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { date, number, percent, seconds, useRead } from "../lib/observation";
+import { loadLabel, profileShort } from "../lib/labels";
 import { Details, Panel } from "./page";
 import { ChangeStatus, ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
+import { BarChart } from "./ui/bar-chart";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
+
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
 type Window = {
   index: number;
@@ -43,7 +46,12 @@ type Scenario = {
     slo_p95_ttft_ms: number;
     change_tolerance: number;
   };
-  source: { run_id: string; profile: string; role: string };
+  source: {
+    run_id: string;
+    load_name?: string | null;
+    profile: string;
+    role: string;
+  };
   profiles: Forecast[];
   recommendation: {
     decision: string;
@@ -55,6 +63,7 @@ type Scenario = {
 };
 type Source = {
   run_id: string;
+  load_name?: string | null;
   profile: string;
   duration_seconds: number;
   requests: number;
@@ -65,7 +74,7 @@ const roles: Record<string, string> = {
   admission: "admisión",
   calibration: "calibración",
   tuning: "ajuste",
-  independent: "independiente",
+  independent: "test / independiente",
 };
 const abstentions: Record<string, string> = {
   outside_training_bounds: "Fuera del dominio calibrado",
@@ -75,9 +84,9 @@ const abstentions: Record<string, string> = {
   missing_or_invalid_features: "Carga no válida",
 };
 const features: Record<string, string> = {
-  arrival_rate: "llegadas",
-  input_tokens_per_second: "entrada ofrecida",
-  output_tokens_per_second: "salida ofrecida",
+  arrival_rate: "llegadas/s",
+  input_tokens_per_second: "tokens de entrada/s",
+  output_tokens_per_second: "tokens de salida/s",
   initial_outstanding: "peticiones pendientes",
 };
 
@@ -86,19 +95,31 @@ function explain(scenario: Scenario, code: string) {
   const tolerance = percent(scenario.assumptions.change_tolerance);
   if (code === "current_meets_slo") return `El perfil actual cumple ${slo}.`;
   if (code === "improvement_exceeds_tolerance")
-    return `El perfil actual supera ${slo} y el otro reduce el P95 más de un ${tolerance}.`;
+    return `El perfil actual supera ${slo} y la alternativa reduce el P95 previsto en más de un ${tolerance}.`;
   if (code === "difference_within_tolerance")
-    return `El perfil actual supera ${slo}, pero el otro no reduce el P95 más de un ${tolerance}.`;
+    return `El perfil actual supera ${slo}, pero la mejora estimada no supera el margen de error del gemelo (${tolerance}).`;
   const [kind, profile] = code.split(":");
-  if (kind === "profile_not_evaluable") return `${profile} no es evaluable.`;
+  if (kind === "profile_not_evaluable")
+    return `${profileShort[profile] ?? profile} queda fuera del dominio evaluable.`;
   return code;
 }
+
 const decision = (r: Scenario["recommendation"]) =>
   r.decision === "keep"
-    ? `Mantener ${r.profile}`
+    ? `Mantener ${profileShort[r.profile ?? ""] ?? r.profile}`
     : r.decision === "change"
-      ? `Cambiar a ${r.profile}`
+      ? `Cambiar a ${profileShort[r.profile ?? ""] ?? r.profile}`
       : "No evaluable";
+
+function formatSourceLabel(source: Source, duplicated: boolean) {
+  const base = `${loadLabel(source.load_name)} · ${profileShort[source.profile] ?? source.profile} · ${source.requests} pet.`;
+  if (!duplicated) return base;
+  const day = new Date(source.started_at).toLocaleDateString("es", {
+    day: "2-digit",
+    month: "short",
+  });
+  return `${base} (${day})`;
+}
 
 type Control = {
   experimentId: string | null;
@@ -121,8 +142,8 @@ function Apply({
   if (!control.experimentId || control.effective !== input.current_profile)
     return (
       <p className="muted">
-        Se aplica mientras un experimento reproduce su carga con{" "}
-        {input.current_profile}.
+        Para aplicar este cambio en vivo, inicia un experimento con{" "}
+        {profileShort[input.current_profile] ?? input.current_profile}.
       </p>
     );
   return (
@@ -147,37 +168,70 @@ function Result({
   const { recommendation: r, input, assumptions } = scenario;
   const change =
     input.load_factor === 1 || input.change_seconds === 0
-      ? "Sin cambio"
+      ? "Sin cambio de intensidad"
       : `${input.load_factor > 1 ? "+" : ""}${number((input.load_factor - 1) * 100, 0)} % entre ${input.change_start_s} y ${input.change_start_s + input.change_seconds} s`;
+
+  const comparisonBars = scenario.profiles.flatMap((p) =>
+    p.windows
+      .filter((w) => w.evaluable && w.predicted)
+      .map((w) => ({
+        key: `${p.profile}-${w.index}`,
+        label: `${profileShort[p.profile] ?? p.profile} · Ventana ${w.index + 1}`,
+        axisLabel:
+          p.windows.length > 1
+            ? `${p.profile === "serial" ? "Serial" : "Conc."} V${w.index + 1}`
+            : p.profile === "serial"
+              ? "Serial (1)"
+              : "Concurrente (4)",
+        value: Math.round((w.predicted!.p95_ttft_ms / 1000) * 100) / 100,
+      })),
+  );
+
+  const bannerTone =
+    r.decision === "change"
+      ? "change"
+      : r.decision === "not_evaluable"
+        ? "warning"
+        : "neutral";
+
   return (
     <section className="subsection" aria-label="Resultado del escenario">
-      <div className="subsection-header">
-        <h3>{decision(r)}</h3>
-        <Badge tone={scenario.current ? "success" : "warning"}>
-          {scenario.current ? "Vigente" : "Caducado"}
-        </Badge>
-      </div>
-      {!scenario.current && (
-        <p role="alert" className="form-error">
-          Calculado con otra versión de la referencia. Vuelve a calcularlo.
-        </p>
-      )}
-      <ul className="reasons">
-        {r.reasons.map((code) => (
-          <li key={code}>{explain(scenario, code)}</li>
-        ))}
-        {r.limitations.includes("no_profile_meets_slo") && (
-          <li>Ningún perfil cumple {assumptions.slo_p95_ttft_ms} ms.</li>
+      <div className="recommendation-banner" data-tone={bannerTone}>
+        <div className="subsection-header">
+          <h3>{decision(r)}</h3>
+          <Badge tone={scenario.current ? "success" : "warning"}>
+            {scenario.current ? "Vigente" : "Caducado"}
+          </Badge>
+        </div>
+        {!scenario.current && (
+          <p role="alert" className="form-error">
+            Calculado con otra versión de la referencia. Vuelve a calcularlo.
+          </p>
         )}
-      </ul>
+        <ul className="reasons">
+          {r.reasons.map((code) => (
+            <li key={code}>{explain(scenario, code)}</li>
+          ))}
+          {r.limitations.includes("no_profile_meets_slo") && (
+            <li>
+              Ningún perfil baja del objetivo de {assumptions.slo_p95_ttft_ms}{" "}
+              ms; el gemelo compara cuál ofrece menor latencia.
+            </li>
+          )}
+        </ul>
+        {r.decision === "change" && scenario.current && (
+          <Apply key={scenario.id} scenario={scenario} control={control} />
+        )}
+      </div>
+
       <Details
         compact
         items={[
           [
-            "Carga",
-            `${scenario.source.run_id.slice(0, 8)} · ${scenario.source.profile} · ${roles[scenario.source.role] ?? scenario.source.role}`,
+            "Carga base",
+            `${loadLabel(scenario.source.load_name)} · ${roles[scenario.source.role] ?? scenario.source.role}`,
           ],
-          ["Cambio de llegadas", change],
+          ["Variación aplicada", change],
           [
             "Horizonte",
             `${input.horizon_seconds} s · ventanas de ${assumptions.window_seconds} s · cola vacía`,
@@ -185,13 +239,32 @@ function Result({
           ["Calculado", date(scenario.created_at)],
         ]}
       />
+
+      {comparisonBars.length >= 2 && (
+        <div className="chart-box">
+          <h4>Comparativa de latencia inicial prevista (P95 de TTFT)</h4>
+          <BarChart
+            label="Comparativa de P95 de TTFT previsto entre perfiles"
+            period={`Objetivo de servicio: ${assumptions.slo_p95_ttft_ms} ms (0,8 s) · menor es mejor`}
+            unit="s"
+            averageLabel="Media prevista"
+            valueLabel="P95 previsto"
+            categoryLabel="Perfil"
+            showAverage={false}
+            height={176}
+            formatValue={(v) => number(v, 2)}
+            data={comparisonBars}
+          />
+        </div>
+      )}
+
       <DataTable
         label="Estimación por perfil"
         rowKey="key"
         rows={scenario.profiles.flatMap((p) =>
           p.windows.map((w) => ({
             key: `${p.profile}-${w.index}`,
-            profile: p.profile,
+            profile: profileShort[p.profile] ?? p.profile,
             window: w.index + 1,
             samples: w.sample_count,
             p95: w.predicted?.p95_ttft_ms ?? null,
@@ -223,7 +296,7 @@ function Result({
           },
           {
             key: "margin",
-            label: `Margen sobre ${assumptions.slo_p95_ttft_ms} ms`,
+            label: `Exceso sobre ${assumptions.slo_p95_ttft_ms} ms`,
             numeric: true,
             render: (v) => seconds(v as number | null),
           },
@@ -237,9 +310,6 @@ function Result({
           { key: "state", label: "Estado", sortable: false },
         ]}
       />
-      {r.decision === "change" && scenario.current && (
-        <Apply key={scenario.id} scenario={scenario} control={control} />
-      )}
     </section>
   );
 }
@@ -279,6 +349,23 @@ export function Scenarios({
   useEffect(() => {
     if (profile) setForm((old) => ({ ...old, current_profile: profile }));
   }, [profile]);
+
+  const sourceOptions = useMemo(() => {
+    const items = sources.data ?? [];
+    const counts = new Map<string, number>();
+    for (const s of items) {
+      const k = `${s.load_name ?? ""}|${s.profile}|${s.requests}`;
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return items.map((s) => {
+      const k = `${s.load_name ?? ""}|${s.profile}|${s.requests}`;
+      return {
+        value: s.run_id,
+        label: formatSourceLabel(s, (counts.get(k) ?? 0) > 1),
+      };
+    });
+  }, [sources.data]);
+
   const set = (key: keyof typeof form, value: string) =>
     setForm((old) => ({
       ...old,
@@ -287,6 +374,7 @@ export function Scenarios({
           ? value
           : Number(value),
     }));
+
   async function calculate() {
     setBusy(true);
     setError(null);
@@ -314,6 +402,7 @@ export function Scenarios({
       setBusy(false);
     }
   }
+
   const shown =
     selected ??
     (requestedScenario
@@ -322,23 +411,28 @@ export function Scenarios({
       : null) ??
     history.data?.[0] ??
     null;
+
   return (
-    <Panel title="Escenarios" label="Escenarios y recomendación">
+    <Panel title="Simulador de escenarios" label="Escenarios y recomendación">
+      <p className="muted">
+        Elige un patrón de tráfico ya medido, simula un aumento o reducción de
+        llegadas y compara cómo responderían Serial (1 secuencia) y Concurrente
+        (4 secuencias) antes de tocar el motor.
+      </p>
       {(error || sources.error) && (
         <p role="alert" className="form-error">
           {error || sources.error}
         </p>
       )}
-      <div className="filters">
-        <Select
-          label="Carga registrada"
-          value={form.source_run_id || undefined}
-          onValueChange={(value) => set("source_run_id", value)}
-          options={(sources.data ?? []).map((s) => ({
-            value: s.run_id,
-            label: `${s.run_id.slice(0, 8)} · ${s.profile} · ${roles[s.role] ?? s.role} · ${s.requests} peticiones`,
-          }))}
-        />
+      <div className="scenario-form">
+        <div className="field-wide">
+          <Select
+            label="Carga registrada"
+            value={form.source_run_id || undefined}
+            onValueChange={(value) => set("source_run_id", value)}
+            options={sourceOptions}
+          />
+        </div>
         <Select
           label="Perfil actual"
           value={form.current_profile}
@@ -346,6 +440,15 @@ export function Scenarios({
           options={[
             { value: "serial", label: "Serial · 1 secuencia" },
             { value: "concurrent", label: "Concurrente · 4 secuencias" },
+          ]}
+        />
+        <Select
+          label="Horizonte"
+          value={String(form.horizon_seconds)}
+          onValueChange={(value) => set("horizon_seconds", value)}
+          options={[
+            { value: "600", label: "600 s · una ventana" },
+            { value: "1200", label: "1200 s · dos ventanas" },
           ]}
         />
         <Input
@@ -373,15 +476,8 @@ export function Scenarios({
           value={form.change_seconds}
           onChange={(e) => set("change_seconds", e.target.value)}
         />
-        <Select
-          label="Horizonte"
-          value={String(form.horizon_seconds)}
-          onValueChange={(value) => set("horizon_seconds", value)}
-          options={[
-            { value: "600", label: "600 s · una ventana" },
-            { value: "1200", label: "1200 s · dos ventanas" },
-          ]}
-        />
+      </div>
+      <div className="scenario-actions">
         <Button
           loading={busy}
           disabled={!form.source_run_id}
@@ -417,7 +513,7 @@ export function Scenarios({
                 key: "source",
                 label: "Carga",
                 sortable: false,
-                render: (_, s) => s.source.run_id.slice(0, 8),
+                render: (_, s) => loadLabel(s.source.load_name),
               },
               {
                 key: "recommendation",
