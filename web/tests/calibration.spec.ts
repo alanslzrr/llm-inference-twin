@@ -62,19 +62,22 @@ test("calibration evidence is protected and incomplete trials do not enable pred
   ).toBeVisible();
   await expect(page.getByText(/no hay predicciones/)).toBeVisible();
   await expect(
-    page.getByText("Los escenarios necesitan una referencia congelada."),
-  ).toBeVisible();
-  await expect(
     page.getByRole("button", { name: "Calcular escenario" }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: "Datos por perfil" }),
-  ).toContainText("serial");
+  ).toContainText("Serial (1 sec.)");
+  await page.getByText(/Ensayos de la campaña/).click();
   await expect(
     page.getByRole("link", { name: id.slice(0, 8), exact: true }),
   ).toHaveAttribute("href", `/experimentos?id=${id}&from_s=0&to_s=300`);
-  await page.getByRole("button", { name: "Actualizar", exact: true }).focus();
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Simulador de escenarios" }).click();
+  await expect(
+    page.getByText(
+      "Los escenarios necesitan una referencia validada y congelada.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Calibración y validación" }).click();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({
@@ -96,11 +99,14 @@ test("calibration evidence is protected and incomplete trials do not enable pred
   await page.route("**/api/calibration", (route) =>
     route.fulfill({ status: 503, json: { message: "offline" } }),
   );
-  await page.getByRole("button", { name: "Actualizar", exact: true }).click();
+  await page.reload();
   await expect(
     page
       .getByRole("alert")
-      .filter({ hasText: "No se pudo actualizar la calibración" }),
-  ).toContainText("No se pudo actualizar la calibración");
+      .filter({ hasText: "No se pudo leer la calibración del gemelo" }),
+  ).toContainText("No se pudo leer la calibración del gemelo");
   await expect(page.getByText("Sin estado", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Reintentar", exact: true }),
+  ).toBeVisible();
 });

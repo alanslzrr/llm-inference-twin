@@ -233,12 +233,12 @@ test("live observations mark stale and disconnected retained values without fabr
   await page.route("**/api/observation", (route) =>
     route.fulfill({ status: 503, json: { code: "backend_unavailable" } }),
   );
-  await page.getByRole("button", { name: "Actualizar", exact: true }).click();
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click();
   await expect(status).toContainText("Sin conexión");
   await expect(metrics).toContainText("Último valor conocido");
   await page.unroute("**/api/observation");
-  await page.getByRole("button", { name: "Actualizar", exact: true }).click();
-  await expect(status).toContainText(/Motor (activo|no accesible)/);
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click();
+  await expect(status).toContainText(/Motor (activo|en reposo)/);
 });
 
 test("profile change confirmation shows modified parameters and activity links to its scenario", async ({

@@ -76,7 +76,7 @@ test("login, invalid credentials, keyboard, navigation, contrast and logout", as
   await page.getByLabel("Contraseña", { exact: true }).press("Enter");
   await expect(page).toHaveURL(/\/resumen$/);
   await expect(page.getByRole("region", { name: "Conexión" })).toContainText(
-    /Motor (activo|no accesible)/,
+    /Motor (activo|en reposo)/,
   );
   await page.screenshot({
     path: path.join(evidence, "overview-desktop.png"),
@@ -216,8 +216,8 @@ test("mobile layout, loading, disconnection and retry", async ({ page }) => {
     fullPage: true,
   });
   await page.unroute("**/api/observation");
-  await page.getByRole("button", { name: "Actualizar" }).click();
-  await expect(status).toContainText(/Motor (activo|no accesible)/);
+  await page.getByRole("button", { name: "Reintentar" }).click();
+  await expect(status).toContainText(/Motor (activo|en reposo)/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
