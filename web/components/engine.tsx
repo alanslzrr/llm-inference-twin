@@ -1,25 +1,66 @@
 "use client";
 import type { ReactNode } from "react";
 import { RotateCw } from "lucide-react";
-import { useObservation } from "../lib/observation";
+import { useObservation, useSignalHistory } from "../lib/observation";
+import { profileShort } from "../lib/labels";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
+import { Gauge } from "./ui/gauge";
+import { LineChart } from "./ui/line-chart";
 import { MetricCard } from "./ui/metric-card";
+import { Sparkline } from "./ui/sparkline";
 
 type Live = ReturnType<typeof useObservation>;
 
 export function RefreshButton({
   onClick,
   busy = false,
+  label = "Actualizar",
 }: {
   onClick: () => void;
   busy?: boolean;
+  label?: string;
 }) {
   return (
     <Button variant="secondary" size="sm" loading={busy} onClick={onClick}>
       <RotateCw size={15} strokeWidth={1.75} aria-hidden />
-      Actualizar
+      {label}
     </Button>
+  );
+}
+
+/** Shows automatic live synchronization; offers manual retry only on failure or staleness. */
+export function LiveSyncStatus({
+  live,
+  onRetry,
+}: {
+  live: Live;
+  onRetry?: () => void;
+}) {
+  const state = live.error
+    ? "danger"
+    : live.stale
+      ? "warning"
+      : live.active
+        ? "live"
+        : "idle";
+  const text = live.error
+    ? "Sin conexión"
+    : live.stale
+      ? `Sin actualizar (${live.elapsed ?? 0} s)`
+      : live.active
+        ? "En vivo · cada 1,5 s"
+        : "Sincronización automática";
+  return (
+    <div className="page-actions">
+      <span className="live-status" aria-live="polite">
+        <span className="live-dot" data-state={state} aria-hidden />
+        {text}
+      </span>
+      {(live.error || live.stale) && (
+        <RefreshButton onClick={onRetry ?? live.refresh} label="Reintentar" />
+      )}
+    </div>
   );
 }
 
@@ -41,7 +82,13 @@ export function EngineStatus({
         ? (["neutral", "Comprobando"] as const)
         : engine.connected
           ? (["success", "Motor activo"] as const)
-          : (["neutral", "Motor no accesible"] as const);
+          : (["neutral", "Motor en reposo"] as const);
+  const profileLabel =
+    live.current && engine?.effective_profile
+      ? (profileShort[engine.effective_profile] ?? engine.effective_profile)
+      : live.current
+        ? "sin verificar"
+        : "no confirmado";
   return (
     <section className="status-bar" aria-label="Conexión" aria-live="polite">
       <Badge tone={tone} dot>
@@ -49,11 +96,7 @@ export function EngineStatus({
       </Badge>
       {engine?.connected && (
         <span>
-          {`${engine.model_verified ? "Modelo verificado" : "Modelo sin verificar"} · perfil ${
-            live.current
-              ? (engine.effective_profile ?? "sin verificar")
-              : "no confirmado"
-          }`}
+          {`${engine.model_verified ? "Modelo verificado" : "Modelo sin verificar"} · perfil ${profileLabel}`}
         </span>
       )}
       {elapsed !== null && <span className="muted">Hace {elapsed} s</span>}
@@ -62,40 +105,142 @@ export function EngineStatus({
   );
 }
 
-const signals: [string, string, string?][] = [
-  ["running", "En ejecución"],
-  ["waiting", "En cola"],
-  ["kv_cache", "Caché KV", " %"],
+const kvThresholds = [
+  { from: 0, tone: "success" as const, label: "Normal" },
+  { from: 60, tone: "warning" as const, label: "Alta" },
+  { from: 85, tone: "danger" as const, label: "Crítica" },
 ];
 
 export function EngineSignals({ live }: { live: Live }) {
+  const history = useSignalHistory(live);
   if (!live.data) return null;
+  const runningSignal = live.data.signals.running;
+  const waitingSignal = live.data.signals.waiting;
+  const kvSignal = live.data.signals.kv_cache;
+  const runningValue = runningSignal?.value ?? null;
+  const waitingValue = waitingSignal?.value ?? null;
+  const kvPercent =
+    kvSignal?.value == null ? null : Math.round(kvSignal.value * 1000) / 10;
+  const runningSeries = history
+    .map((s) => s.running)
+    .filter((v): v is number => v !== null);
+  const waitingSeries = history
+    .map((s) => s.waiting)
+    .filter((v): v is number => v !== null);
+  const labels = history.map((s) => s.label);
+  const contextOf = (quality?: string) =>
+    !live.current
+      ? "Último valor conocido"
+      : quality === "valid"
+        ? "Medido en vivo"
+        : "Motor detenido · sin dato";
+
   return (
-    <div className="metrics" role="group" aria-label="Señales del motor">
-      {signals.map(([key, name, suffix]) => {
-        const signal = live.data!.signals[key];
-        const value =
-          signal?.value == null
-            ? null
-            : key === "kv_cache"
-              ? Math.round(signal.value * 1000) / 10
-              : signal.value;
-        return (
+    <div className="stack">
+      <div
+        className="signal-layout"
+        role="group"
+        aria-label="Señales del motor"
+      >
+        <div className="signal-cards">
+          <div className="stack">
+            <MetricCard
+              label="En ejecución"
+              value={runningValue}
+              context={contextOf(runningSignal?.quality)}
+            />
+            {runningSeries.length >= 2 && (
+              <Sparkline
+                data={runningSeries}
+                labels={labels}
+                label="Tendencia de peticiones en ejecución"
+                value={`${runningValue ?? 0} activas`}
+                tone="accent"
+                area
+                interactive
+              />
+            )}
+          </div>
+          <div className="stack">
+            <MetricCard
+              label="En cola"
+              value={waitingValue}
+              context={contextOf(waitingSignal?.quality)}
+            />
+            {waitingSeries.length >= 2 && (
+              <Sparkline
+                data={waitingSeries}
+                labels={labels}
+                label="Tendencia de peticiones en cola"
+                value={`${waitingValue ?? 0} en espera`}
+                tone={waitingValue && waitingValue > 0 ? "warning" : "success"}
+                area
+                interactive
+              />
+            )}
+          </div>
+        </div>
+        {kvPercent !== null && live.current && kvSignal?.quality === "valid" ? (
+          <div className="gauge-card">
+            <Gauge
+              value={kvPercent}
+              min={0}
+              max={100}
+              label="Caché KV"
+              detail={`${kvPercent.toLocaleString("es", { maximumFractionDigits: 1 })} %`}
+              thresholds={kvThresholds}
+            />
+          </div>
+        ) : (
           <MetricCard
-            key={key}
-            label={name}
-            value={value}
-            suffix={suffix}
-            context={
-              !live.current
-                ? "Último valor conocido"
-                : signal?.quality === "valid"
-                  ? "Medido"
-                  : "Sin dato verificado"
-            }
+            label="Caché KV"
+            value={kvPercent}
+            suffix=" %"
+            context={contextOf(kvSignal?.quality)}
           />
-        );
-      })}
+        )}
+      </div>
+      {history.length >= 3 && (
+        <div className="chart-box">
+          <h3>Actividad del motor en vivo</h3>
+          <LineChart
+            label="Evolución en vivo de concurrencia y cola del motor"
+            height={180}
+            categoryLabel="Hora"
+            data={history.map((s) => ({
+              key: s.at,
+              label: s.label,
+              axisLabel: s.label,
+              values: {
+                running: s.running ?? 0,
+                waiting: s.waiting ?? 0,
+                kv: s.kvCache ?? 0,
+              },
+            }))}
+            series={[
+              {
+                key: "running",
+                label: "En ejecución",
+                color: "var(--series-1)",
+                area: true,
+              },
+              {
+                key: "waiting",
+                label: "En cola",
+                color: "var(--warning)",
+                area: false,
+              },
+              {
+                key: "kv",
+                label: "Caché KV (%)",
+                color: "var(--series-2)",
+                dashed: true,
+                area: false,
+              },
+            ]}
+          />
+        </div>
+      )}
     </div>
   );
 }

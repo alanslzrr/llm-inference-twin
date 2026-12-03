@@ -3,6 +3,23 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { components } from "./api.generated";
 export type Experiment = components["schemas"]["Experiment"];
+export function experimentLoadName(experiment: Experiment | null | undefined) {
+  const load = (experiment?.manifest as { load?: { name?: string } } | null)
+    ?.load;
+  return typeof load?.name === "string" ? load.name : null;
+}
+export function experimentPlannedRequests(
+  experiment: Experiment | null | undefined,
+) {
+  const population = (
+    experiment?.manifest as {
+      population?: { eligible?: { requests?: number } };
+    } | null
+  )?.population;
+  return typeof population?.eligible?.requests === "number"
+    ? population.eligible.requests
+    : null;
+}
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Observation = Omit<
   components["schemas"]["Observation"],
@@ -134,10 +151,21 @@ export function useContextLink() {
     return path + (query.size ? `?${query}` : "");
   };
 }
-/** Live observation with its age; `current` is false when it cannot be trusted. */
+/** Live observation with adaptive cadence (1.5 s while active, 5 s at rest). */
 export function useObservation() {
-  const { data, error, age, refresh } =
-    useRead<Observation>("/api/observation");
+  const [cadence, setCadence] = useState(5000);
+  const { data, error, age, refresh } = useRead<Observation>(
+    "/api/observation",
+    cadence,
+  );
+  const active =
+    !!data &&
+    (data.engine.connected ||
+      !!data.active_experiment_id ||
+      !!data.pending_change_id);
+  useEffect(() => {
+    setCadence(active ? 1500 : 5000);
+  }, [active]);
   const elapsed = data
     ? Math.max(
         age ?? 0,
@@ -151,8 +179,51 @@ export function useObservation() {
     refresh,
     elapsed,
     stale,
+    active,
+    cadence,
     current: !!data && !error && !stale,
   };
+}
+export type SignalSample = {
+  at: string;
+  label: string;
+  running: number | null;
+  waiting: number | null;
+  kvCache: number | null;
+};
+/** Accumulates measured engine samples in memory while the tab stays open. */
+export function useSignalHistory(live: ReturnType<typeof useObservation>) {
+  const [samples, setSamples] = useState<SignalSample[]>([]);
+  const observedAt = live.data?.observed_at;
+  const connected = live.data?.engine.connected;
+  const current = live.current;
+  const signals = live.data?.signals;
+  useEffect(() => {
+    if (!observedAt || !current || !connected || !signals) return;
+    const readSignal = (key: string, scale = 1) => {
+      const s = signals[key];
+      return s?.quality === "valid" && typeof s.value === "number"
+        ? Math.round(s.value * scale * 10) / 10
+        : null;
+    };
+    const running = readSignal("running");
+    const waiting = readSignal("waiting");
+    const kvCache = readSignal("kv_cache", 100);
+    if (running === null && waiting === null && kvCache === null) return;
+    const label = new Date(observedAt).toLocaleTimeString("es", {
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    setSamples((previous) => {
+      if (previous[previous.length - 1]?.at === observedAt) return previous;
+      return [
+        ...previous.slice(-29),
+        { at: observedAt, label, running, waiting, kvCache },
+      ];
+    });
+  }, [observedAt, current, connected, signals]);
+  return samples;
 }
 export const number = (value: unknown, digits = 3) =>
   typeof value === "number" && Number.isFinite(value)
