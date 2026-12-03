@@ -113,11 +113,14 @@ export function Twin() {
         description="Simula cambios de carga antes de tocar el motor y revisa la precisión validada del simulador."
         actions={
           <div className="page-actions">
-            {data && !error && (
-              <Badge tone={data.calibrated ? "success" : "neutral"} dot>
-                {label(calibrationStatuses, data.status)}
-              </Badge>
-            )}
+            <Badge
+              tone={data?.calibrated && !error ? "success" : "neutral"}
+              dot
+            >
+              {data && !error
+                ? label(calibrationStatuses, data.status)
+                : "Sin estado"}
+            </Badge>
             {error && <RefreshButton label="Reintentar" onClick={refresh} />}
           </div>
         }
@@ -171,16 +174,7 @@ export function Twin() {
         ))}
 
       {activeView === "validation" && (
-        <Panel
-          title="Calibración y validación"
-          meta={
-            <Badge tone={data?.calibrated && !error ? "success" : "neutral"}>
-              {data && !error
-                ? label(calibrationStatuses, data.status)
-                : "Sin estado"}
-            </Badge>
-          }
-        >
+        <Panel title="Calibración y validación">
           {!data ? (
             <p className="muted">Cargando…</p>
           ) : (
