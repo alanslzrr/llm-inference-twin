@@ -2,8 +2,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { components } from "../lib/api.generated";
-import { actions, label, states, terminal, tone } from "../lib/labels";
-import { date, number, useContextLink } from "../lib/observation";
+import {
+  actions,
+  explainDiagnostics,
+  label,
+  loadLabel,
+  profileShort,
+  states,
+  terminal,
+  tone,
+  type ExperimentDiagnostics,
+} from "../lib/labels";
+import {
+  date,
+  experimentLoadName,
+  experimentPlannedRequests,
+  number,
+  useContextLink,
+} from "../lib/observation";
 import { RefreshButton } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
 import { Results } from "./results";
@@ -15,6 +31,7 @@ import { DataTable } from "./ui/data-table";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
 import { Input } from "./ui/input";
+import { Progress } from "./ui/progress";
 import { SegmentedControl } from "./ui/segmented-control";
 import { Select } from "./ui/select";
 import { Timeline } from "./ui/timeline";
@@ -174,9 +191,11 @@ export function Experiments() {
       sessionStorage.removeItem("twin.pending-experiment");
     }
   }, []);
+  const active = runs.some((r) => !terminal.has(r.state));
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    const cadence = active ? 1500 : 4000;
     async function poll() {
       try {
         await refresh(controller.signal);
@@ -185,14 +204,14 @@ export function Experiments() {
         if (!controller.signal.aborted)
           setPollError(e instanceof Error ? e.message : "Sin conexión");
       }
-      if (!controller.signal.aborted) timer = setTimeout(poll, 3000);
+      if (!controller.signal.aborted) timer = setTimeout(poll, cadence);
     }
     void poll();
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [refresh, active]);
   async function action(work: () => Promise<void>) {
     if (gate.current) return;
     gate.current = true;
@@ -282,18 +301,42 @@ export function Experiments() {
     ]);
     setNextCursor(page.next_cursor);
   }
-  const active = runs.some((r) => !terminal.has(r.state));
   const population = preview?.manifest.population;
   const seconds = preview ? preview.manifest.duration_ns / 1e9 : 0;
+  const selectedLoad = experimentLoadName(selected);
+  const selectedPlanned = experimentPlannedRequests(selected);
+  const diagnosticMessage = selected
+    ? explainDiagnostics(
+        selected.diagnostics as ExperimentDiagnostics | null | undefined,
+        selected.state,
+      )
+    : null;
   return (
     <>
       <PageHeader
         title="Experimentos"
         actions={
-          <RefreshButton
-            busy={busy}
-            onClick={() => void action(() => refresh())}
-          />
+          <div className="page-actions">
+            <span className="live-status" aria-live="polite">
+              <span
+                className="live-dot"
+                data-state={pollError ? "danger" : active ? "live" : "idle"}
+                aria-hidden
+              />
+              {pollError
+                ? "Sin conexión"
+                : active
+                  ? "En vivo · cada 1,5 s"
+                  : "Sincronización automática"}
+            </span>
+            {pollError && (
+              <RefreshButton
+                busy={busy}
+                label="Reintentar"
+                onClick={() => void action(() => refresh())}
+              />
+            )}
+          </div>
         }
       />
       <Alert
@@ -422,9 +465,18 @@ export function Experiments() {
             <>
               <Details
                 items={[
-                  ["ID", <code key="id">{selected.id.slice(0, 8)}</code>],
+                  ["Carga", loadLabel(selectedLoad)],
+                  [
+                    "Perfil y ritmo",
+                    `${profileShort[String(selected.input.profile)] ?? String(selected.input.profile)} · ×${String(selected.input.speed_multiplier)}`,
+                  ],
                   ["Fase", label(states, selected.phase)],
-                  ["Registros", number(selected.resolved, 0)],
+                  [
+                    "Peticiones registradas",
+                    selectedPlanned
+                      ? `${number(selected.resolved, 0)} de ${number(selectedPlanned, 0)}`
+                      : number(selected.resolved, 0),
+                  ],
                   ...(selected.result
                     ? ([
                         [
@@ -435,10 +487,36 @@ export function Experiments() {
                         ],
                       ] as [string, string][])
                     : []),
+                  [
+                    "Referencia",
+                    <code key="id">{selected.id.slice(0, 8)}</code>,
+                  ],
                 ]}
               />
-              {selected.reason && (
-                <p>{outcomes[selected.state] ?? selected.reason}</p>
+              {selectedPlanned && selectedPlanned > 0 && (
+                <Progress
+                  value={selected.resolved}
+                  max={selectedPlanned}
+                  label={
+                    terminal.has(selected.state)
+                      ? "Progreso final registrado"
+                      : "Avance del experimento"
+                  }
+                  showValue
+                />
+              )}
+              {diagnosticMessage ? (
+                <Alert
+                  tone={selected.state === "failed" ? "danger" : "warning"}
+                  title="Motivo de detención"
+                  open
+                >
+                  {diagnosticMessage}
+                </Alert>
+              ) : (
+                selected.reason && (
+                  <p>{outcomes[selected.state] ?? selected.reason}</p>
+                )
               )}
               {!terminal.has(selected.state) && (
                 <Dialog
@@ -602,6 +680,12 @@ export function Experiments() {
                 ),
               },
               {
+                key: "manifest",
+                label: "Carga",
+                sortable: false,
+                render: (_, run) => loadLabel(experimentLoadName(run)),
+              },
+              {
                 key: "state",
                 label: "Estado",
                 render: (v) => label(states, String(v)),
@@ -610,11 +694,13 @@ export function Experiments() {
                 key: "input",
                 label: "Perfil",
                 sortable: false,
-                render: (_, run) => String(run.input.profile),
+                render: (_, run) =>
+                  profileShort[String(run.input.profile)] ??
+                  String(run.input.profile),
               },
               {
                 key: "id",
-                label: "ID",
+                label: "Referencia",
                 sortable: false,
                 render: (v) => <code>{String(v).slice(0, 8)}</code>,
               },

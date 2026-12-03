@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   date,
+  experimentLoadName,
   number,
   useRead,
   useContextLink,
@@ -13,12 +14,22 @@ import {
   type Page,
   type RequestEvent,
 } from "../lib/observation";
-import { label, states } from "../lib/labels";
+import {
+  explainDiagnostics,
+  label,
+  loadLabel,
+  profileShort,
+  states,
+  type ExperimentDiagnostics,
+} from "../lib/labels";
 import { Details, Panel } from "./page";
+import { Alert } from "./ui/alert";
 import { Badge } from "./ui/badge";
+import { BarChart } from "./ui/bar-chart";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
+import { LineChart } from "./ui/line-chart";
 import { Select } from "./ui/select";
 
 const SLO_MS = 800;
@@ -81,36 +92,92 @@ export function IntervalFilter() {
   );
 }
 
-/** Observed P95 per window against the 800 ms objective. */
-function P95Chart({ windows }: { windows: WindowResult[] }) {
-  const max = Math.max(
-    SLO_MS,
-    ...windows.map((w) => w.observed_p95_ttft_ms ?? 0),
+/** Observed P95 per window and request-level TTFT evolution against the 800 ms objective. */
+function ResultCharts({
+  id,
+  interval,
+  windows,
+}: {
+  id: string;
+  interval: string;
+  windows: WindowResult[];
+}) {
+  const params = new URLSearchParams(interval);
+  params.set("state", "completed");
+  params.set("limit", "200");
+  const completed = useRead<Page<RequestEvent>>(
+    `/api/experiments/${id}/requests?${params}`,
+    0,
   );
+  const points = [...(completed.data?.items ?? [])]
+    .filter((e) => typeof e.ttft_ms === "number")
+    .sort((a, b) => a.source_row - b.source_row);
+  const windowBars = windows
+    .filter((w) => typeof w.observed_p95_ttft_ms === "number")
+    .map((w) => ({
+      key: String(w.index),
+      label: `Ventana ${w.index + 1} (${range(w)} s)`,
+      axisLabel: `${range(w)} s`,
+      value: Math.round((w.observed_p95_ttft_ms ?? 0) / 10) / 100,
+    }));
+  const step = Math.max(1, Math.ceil(points.length / 6));
   return (
-    <figure className="bars">
-      <figcaption>P95 de TTFT por ventana · objetivo {SLO_MS} ms</figcaption>
-      {windows.map((w) => {
-        const value = w.observed_p95_ttft_ms;
-        return (
-          <div className="bar-row" key={w.index}>
-            <span>{range(w)} s</span>
-            <div className="bar-track">
-              <span
-                className="bar"
-                data-over={(value ?? 0) > SLO_MS || undefined}
-                style={{ width: `${((value ?? 0) / max) * 100}%` }}
-              />
-              <span
-                className="bar-goal"
-                style={{ left: `${(SLO_MS / max) * 100}%` }}
-              />
-            </div>
-            <strong>{value === null ? "—" : `${number(value, 0)} ms`}</strong>
-          </div>
-        );
-      })}
-    </figure>
+    <div className="chart-grid">
+      <div className="chart-box">
+        <h3>Latencia inicial (TTFT) por petición</h3>
+        <LineChart
+          label="Evolución de TTFT por petición completada frente al objetivo de 800 ms"
+          height={210}
+          unit="s"
+          categoryLabel="Petición"
+          emptyLabel="Sin peticiones completadas en este intervalo"
+          formatValue={(v) => `${number(v, 2)} s`}
+          formatTick={(v) => `${number(v, 1)} s`}
+          data={points.map((e, i) => ({
+            key: String(e.source_row),
+            label: `Petición #${e.source_row}`,
+            axisLabel:
+              i === 0 || i === points.length - 1 || i % step === 0
+                ? `#${e.source_row}`
+                : undefined,
+            values: {
+              ttft: Math.round(((e.ttft_ms ?? 0) / 1000) * 100) / 100,
+              goal: SLO_MS / 1000,
+            },
+          }))}
+          series={[
+            {
+              key: "ttft",
+              label: "TTFT medido",
+              color: "var(--series-1)",
+              area: true,
+            },
+            {
+              key: "goal",
+              label: "Objetivo (0,8 s)",
+              color: "var(--danger)",
+              dashed: true,
+              area: false,
+            },
+          ]}
+        />
+      </div>
+      <div className="chart-box">
+        <h3>P95 de TTFT observado por ventana</h3>
+        <BarChart
+          label="P95 de TTFT observado por ventana"
+          period={`Objetivo de servicio: ${SLO_MS} ms (0,8 s)`}
+          unit="s"
+          averageLabel="Media de ventanas"
+          valueLabel="P95 observado"
+          categoryLabel="Ventana"
+          showAverage={windowBars.length > 1}
+          height={180}
+          formatValue={(v) => number(v, 2)}
+          data={windowBars}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -133,6 +200,15 @@ export function Results({
   );
   const summary = useRead<Experiment>(`/api/experiments/${id}`).data;
   const valid = summary?.result?.valid_replay;
+  const diagnostic = summary
+    ? explainDiagnostics(
+        summary.diagnostics as ExperimentDiagnostics | null | undefined,
+        summary.state,
+      )
+    : null;
+  const stateCounts = (
+    summary?.result as { states?: Record<string, number> } | null | undefined
+  )?.states;
   return (
     <Panel
       title="Resultados"
@@ -149,16 +225,26 @@ export function Results({
         <Details
           compact
           items={[
-            ["Ejecución", <code key="id">{id.slice(0, 8)}</code>],
+            ["Carga", loadLabel(experimentLoadName(summary))],
             ["Estado", label(states, summary.state)],
             [
               "Perfil y ritmo",
-              `${String(summary.input.profile)} · ×${String(summary.input.speed_multiplier)}`,
+              `${profileShort[String(summary.input.profile)] ?? String(summary.input.profile)} · ×${String(summary.input.speed_multiplier)}`,
             ],
-            ["Registros", number(summary.resolved, 0)],
+            [
+              "Registros",
+              stateCounts
+                ? `${number(stateCounts.completed ?? 0, 0)} completadas · ${number(summary.resolved, 0)} totales`
+                : number(summary.resolved, 0),
+            ],
             ["Guardado", date(summary.updated_at)],
           ]}
         />
+      )}
+      {diagnostic && (
+        <Alert tone="warning" title="Motivo del replay parcial" open>
+          {diagnostic}
+        </Alert>
       )}
       <IntervalFilter />
       {error && (
@@ -174,7 +260,11 @@ export function Results({
         <p className="muted">No hay ventanas en este intervalo.</p>
       ) : (
         <>
-          <P95Chart windows={data.items} />
+          <ResultCharts
+            id={id}
+            interval={interval.toString()}
+            windows={data.items}
+          />
           <DataTable
             label="Ventanas medidas"
             rowKey="index"
