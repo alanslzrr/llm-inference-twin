@@ -281,7 +281,7 @@
 .tickText {
   display: block;
   transform: translateY(-50%);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--text-xs);
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -295,7 +295,7 @@
 .axisLabel {
   position: absolute;
   top: 8px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: var(--text-xs);
   line-height: 1;
   white-space: nowrap;

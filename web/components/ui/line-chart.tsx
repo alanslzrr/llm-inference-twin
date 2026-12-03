@@ -960,7 +960,7 @@ export function LineChart({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: fadeFast }}
               >
-                {empty ? emptyLabel : "Choose a series to show"}
+                {empty ? emptyLabel : "Selecciona una serie para mostrar"}
               </motion.p>
             )}
             {loading && empty && (
@@ -989,30 +989,21 @@ export function LineChart({
           </AnimatePresence>
         </div>
         <div className={styles.axis} aria-hidden="true">
-          <AnimatePresence initial={false}>
-            {picks.map((at) => {
-              const share = last > 0 ? at / last : 0.5;
-              return (
-                <motion.span
-                  key={`${data[at]!.key}:${data[at]!.axisLabel}`}
-                  className={styles.axisLabel}
-                  style={{
-                    left: `${share * 100}%`,
-                    translateX: `${-share * 100}%`,
-                  }}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: fadeFast }}
-                  transition={{
-                    duration: duration.standard,
-                    ease: [...ease.standard],
-                  }}
-                >
-                  {data[at]!.axisLabel}
-                </motion.span>
-              );
-            })}
-          </AnimatePresence>
+          {picks.map((at) => {
+            const share = last > 0 ? at / last : 0.5;
+            return (
+              <span
+                key={`${data[at]!.key}:${data[at]!.axisLabel}`}
+                className={styles.axisLabel}
+                style={{
+                  left: `${share * 100}%`,
+                  transform: `translateX(${-share * 100}%)`,
+                }}
+              >
+                {data[at]!.axisLabel}
+              </span>
+            );
+          })}
         </div>
       </div>
       <p className={styles.srOnly}>{summary}</p>
