@@ -229,6 +229,7 @@ code {
   white-space: nowrap;
 }
 .icon-button {
+  --press-scale: 0.96;
   width: var(--control-height-sm);
   padding: 0;
 }
@@ -731,6 +732,7 @@ code {
   gap: var(--space-4);
 }
 .wide {
+  --press-scale: 0.985;
   width: 100%;
 }
 

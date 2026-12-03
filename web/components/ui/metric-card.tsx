@@ -23,13 +23,14 @@ interface MetricCardProps {
 const rise: Variants = {
   hidden: (direction: number) => ({
     opacity: 0,
-    y: `${0.3 * direction}em`,
+    transform: `translateY(${0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.standard,
       ease: [...motionTokens.ease.enter],
@@ -37,7 +38,7 @@ const rise: Variants = {
   },
   gone: (direction: number) => ({
     opacity: 0,
-    y: `${-0.3 * direction}em`,
+    transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
@@ -46,11 +47,12 @@ const rise: Variants = {
   }),
 };
 const fade: Variants = {
-  hidden: { opacity: 0, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, transform: "translateY(0em)", filter: "blur(0px)" },
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.instant,
       ease: [...motionTokens.ease.standard],
@@ -58,7 +60,7 @@ const fade: Variants = {
   },
   gone: {
     opacity: 0,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
     transition: {
       duration: motionTokens.duration.instant,

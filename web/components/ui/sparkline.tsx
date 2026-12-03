@@ -49,13 +49,14 @@ export interface SparklineProps {
 const rise: Variants = {
   hidden: (direction: number) => ({
     opacity: 0,
-    y: `${0.3 * direction}em`,
+    transform: `translateY(${0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.standard,
       ease: [...motionTokens.ease.enter],
@@ -63,7 +64,7 @@ const rise: Variants = {
   },
   gone: (direction: number) => ({
     opacity: 0,
-    y: `${-0.3 * direction}em`,
+    transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
@@ -72,11 +73,12 @@ const rise: Variants = {
   }),
 };
 const fade: Variants = {
-  hidden: { opacity: 0, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, transform: "translateY(0em)", filter: "blur(0px)" },
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.instant,
       ease: [...motionTokens.ease.standard],
@@ -84,7 +86,7 @@ const fade: Variants = {
   },
   gone: {
     opacity: 0,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
     transition: {
       duration: motionTokens.duration.instant,
@@ -133,60 +135,34 @@ function chunksOf(text: string, whole: boolean): Chunk[] {
   }));
 }
 
-/** Text that changes rolls in place, like a numeric content transition; `morph` springs the wrapper to the new width so nothing beside it jumps. */
+/** Text that changes rolls in place without animating layout width. */
 function Roll({
   text,
   direction,
   whole = false,
-  morph = false,
   tone,
 }: {
   text: string;
   direction?: number;
   whole?: boolean;
-  morph?: boolean;
   tone?: string;
 }) {
   const reduceMotion = useLiveReducedMotion();
-  const sizer = useRef<HTMLSpanElement>(null);
-  const width = useMotionValue<number | "auto">("auto");
   const [shown, setShown] = useState({ text, direction: 1 });
   if (shown.text !== text)
     setShown({
       text,
       direction: direction ?? (amountIn(text) < amountIn(shown.text) ? -1 : 1),
     });
-  useEffect(() => {
-    const node = sizer.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    let measured: string | null = null;
-    // Layout size, not the transformed rect, so a scaling parent never leaves the text clipped. Only a new text springs; font loads jump.
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const next = entry.borderBoxSize?.[0]?.inlineSize ?? node.offsetWidth;
-      if (measured !== null && measured !== node.textContent && !reduceMotion)
-        animate(width, next, motionTokens.spring.morph);
-      else width.jump(next);
-      measured = node.textContent;
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [morph, reduceMotion, width]);
   const numeric = !whole && !/\p{L}/u.test(text);
   const variants = reduceMotion ? fade : rise;
   const anchor = numeric ? "right" : "left";
   return (
-    <motion.span
+    <span
       className={styles.roll}
       data-end={numeric || undefined}
       data-whole={whole || undefined}
-      style={morph ? { width } : undefined}
     >
-      {morph && (
-        <span ref={sizer} className={styles.sizer} aria-hidden="true">
-          {text}
-        </span>
-      )}
       {/* Expose the current text once while decorative pieces animate in and out. */}
       <span className={styles.srOnly}>{text}</span>
       <span className={styles.track} aria-hidden="true">
@@ -228,7 +204,7 @@ function Roll({
           ))}
         </AnimatePresence>
       </span>
-    </motion.span>
+    </span>
   );
 }
 
@@ -303,39 +279,57 @@ function heightAt(shape: Point[], x: number) {
   return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
-/** Every drawn string for one frame, in the chart's own pixels so strokes and dots stay round at any width. */
-function geometryOf(shape: Point[], w: number, h: number, at: number) {
+/** Shape paths and cumulative arc lengths, computed only when the curve or plot size changes. */
+function shapeGeometry(shape: Point[], w: number, h: number) {
   const toY = (y: number) => inset + (1 - y) * (h - inset * 2);
   const points = shape.map(([x, y]): Point => [x * w, toY(y)]);
   const pairs = points.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`);
-  const cx = at * w,
-    cy = toY(heightAt(shape, at));
+  const cumLen = new Float64Array(points.length);
+  for (let index = 1; index < points.length; index++) {
+    cumLen[index] =
+      cumLen[index - 1]! +
+      Math.hypot(
+        points[index]![0] - points[index - 1]![0],
+        points[index]![1] - points[index - 1]![1],
+      );
+  }
   return {
     points,
+    cumLen,
     line: pairs.join(" "),
     trail: `M${pairs.join("L")}`,
     fill: `M${pairs.join("L")}L${w},${h}L0,${h}Z`,
-    dot: `${cx},${cy} ${cx},${cy}`,
-    cx,
   };
 }
 
-/** Where the pen is along the line once `progress` of its length is drawn, so the fill follows the tip. */
-function tipAt(points: Point[], progress: number) {
-  const steps = points
-    .slice(1)
-    .map(([x, y], index) =>
-      Math.hypot(x - points[index]![0], y - points[index]![1]),
-    );
-  let left = progress * steps.reduce((sum, step) => sum + step, 0);
-  for (let index = 0; index < steps.length; index++) {
-    const step = steps[index]!,
-      from = points[index]![0];
-    if (left <= step)
-      return from + (points[index + 1]![0] - from) * (step ? left / step : 1);
-    left -= step;
+/** Cursor coordinates on the current curve without rebuilding path strings. */
+function cursorGeometry(shape: Point[], w: number, h: number, at: number) {
+  const toY = (y: number) => inset + (1 - y) * (h - inset * 2);
+  const cx = at * w,
+    cy = toY(heightAt(shape, at));
+  return { dot: `${cx},${cy} ${cx},${cy}`, cx };
+}
+
+/** Where the pen is along the line once `progress` of its length is drawn, using precomputed arc lengths. */
+function tipAt(points: Point[], cumLen: Float64Array, progress: number) {
+  const lastIndex = points.length - 1;
+  if (lastIndex <= 0) return points[0]?.[0] ?? 0;
+  const total = cumLen[lastIndex]!;
+  if (total <= 0) return points[lastIndex]![0];
+  const target = progress * total;
+  let low = 0,
+    high = lastIndex;
+  while (high - low > 1) {
+    const middle = (low + high) >> 1;
+    if (cumLen[middle]! < target) low = middle;
+    else high = middle;
   }
-  return points[points.length - 1]![0];
+  const segLen = cumLen[high]! - cumLen[low]!;
+  const from = points[low]![0];
+  return (
+    from +
+    (points[high]![0] - from) * (segLen ? (target - cumLen[low]!) / segLen : 1)
+  );
 }
 
 export function Sparkline({
@@ -385,46 +379,73 @@ export function Sparkline({
           : Math.sign(index - moved.index) || 1,
     });
 
-  const [first] = useState(() => geometryOf(target, width, height, 1));
+  const [firstShape] = useState(() => shapeGeometry(target, width, height));
+  const [firstCursor] = useState(() =>
+    cursorGeometry(target, width, height, 1),
+  );
   const shape = useRef(target);
   const size = useRef(box);
+  const cachedCurve = useRef({
+    points: firstShape.points,
+    cumLen: firstShape.cumLen,
+  });
+  const plotRect = useRef<{ left: number; width: number } | null>(null);
+  const activeRef = useRef<number | null>(active);
+  useLayoutEffect(() => {
+    activeRef.current = active;
+  });
   const drawn = useMotionValue(0),
     cursor = useMotionValue(1);
-  const line = useMotionValue(first.line),
-    trail = useMotionValue(first.trail),
-    fill = useMotionValue(first.fill),
-    dot = useMotionValue(first.dot);
-  const cursorX = useMotionValue(first.cx),
-    lit = useMotionValue(first.cx + cap + 16),
-    dim = useMotionValue(first.cx + cap),
+  const line = useMotionValue(firstShape.line),
+    trail = useMotionValue(firstShape.trail),
+    fill = useMotionValue(firstShape.fill),
+    dot = useMotionValue(firstCursor.dot);
+  const cursorX = useMotionValue(firstCursor.cx),
+    lit = useMotionValue(firstCursor.cx + cap + 16),
+    dim = useMotionValue(firstCursor.cx + cap),
     reveal = useMotionValue(0);
   const lineOpacity = useTransform(drawn, (progress) =>
     progress > 0.001 ? 1 : 0,
   );
 
-  // One writer for every drawn attribute: the morphing shape, the cursor, the pen and the measured size all repaint through here.
-  const paint = useCallback(() => {
-    const { w, h } = size.current,
-      progress = drawn.get();
-    const next = geometryOf(shape.current, w, h, cursor.get());
-    line.set(next.line);
-    trail.set(next.trail);
-    fill.set(next.fill);
+  // Split writers so cursor scrubbing and draw-in never rebuild SVG path strings or arc lengths every frame.
+  const paintCursor = useCallback(() => {
+    const { w, h } = size.current;
+    const next = cursorGeometry(shape.current, w, h, cursor.get());
     dot.set(next.dot);
     cursorX.set(next.cx);
     lit.set(next.cx + cap + 16);
     dim.set(next.cx + cap);
-    reveal.set(progress >= 1 ? w + 32 : tipAt(next.points, progress) + 16);
-  }, [cursor, cursorX, dim, dot, drawn, fill, line, lit, reveal, trail]);
-  useMotionValueEvent(cursor, "change", paint);
-  useMotionValueEvent(drawn, "change", paint);
+  }, [cursor, cursorX, dim, dot, lit]);
+
+  const paintReveal = useCallback(() => {
+    const { w } = size.current;
+    const progress = drawn.get();
+    const { points, cumLen } = cachedCurve.current;
+    reveal.set(progress >= 1 ? w + 32 : tipAt(points, cumLen, progress) + 16);
+  }, [drawn, reveal]);
+
+  const paintShape = useCallback(() => {
+    const { w, h } = size.current;
+    const next = shapeGeometry(shape.current, w, h);
+    cachedCurve.current = { points: next.points, cumLen: next.cumLen };
+    line.set(next.line);
+    trail.set(next.trail);
+    fill.set(next.fill);
+    paintCursor();
+    paintReveal();
+  }, [fill, line, paintCursor, paintReveal, trail]);
+
+  useMotionValueEvent(cursor, "change", paintCursor);
+  useMotionValueEvent(drawn, "change", paintReveal);
 
   // The chart draws in its own pixels: measure the width, keep the height in proportion.
   useLayoutEffect(() => {
     const node = plot.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      const w = node.clientWidth;
+    const observer = new ResizeObserver(([entry]) => {
+      const w = entry?.contentRect.width ?? node.clientWidth;
+      plotRect.current = null;
       if (w)
         setBox((current) =>
           Math.abs(current.w - w) < 0.5
@@ -437,8 +458,8 @@ export function Sparkline({
   }, [height, width]);
   useLayoutEffect(() => {
     size.current = box;
-    paint();
-  }, [box, paint]);
+    paintShape();
+  }, [box, paintShape]);
 
   // The line draws left to right once it is seen, the fill follows the pen, then the end dot lands.
   useEffect(() => {
@@ -462,7 +483,7 @@ export function Sparkline({
     if (from === target) return;
     if (reduceMotion) {
       shape.current = target;
-      paint();
+      paintShape();
       return;
     }
     const xs = [...new Set([...grid, ...target.map(([x]) => x)])].sort(
@@ -477,15 +498,15 @@ export function Sparkline({
           x,
           start[at]! + (goal[at]! - start[at]!) * progress,
         ]);
-        paint();
+        paintShape();
       },
       onComplete: () => {
         shape.current = target;
-        paint();
+        paintShape();
       },
     });
     return () => controls.stop();
-  }, [paint, reduceMotion, target]);
+  }, [paintShape, reduceMotion, target]);
 
   // The cursor springs to the scrubbed point and rides the line between points; leaving sends it home to the latest value.
   useEffect(() => {
@@ -510,8 +531,20 @@ export function Sparkline({
       : value === undefined
         ? [point, when].filter(Boolean).join(" · ")
         : (when ?? `${index + 1} of ${last + 1}`);
-  const pointAt = (clientX: number) => {
+  const readRect = () => {
     const rect = plot.current?.getBoundingClientRect();
+    plotRect.current = rect?.width
+      ? { left: rect.left, width: rect.width }
+      : null;
+    return plotRect.current;
+  };
+  const selectActive = (next: number | null) => {
+    if (next === activeRef.current) return;
+    activeRef.current = next;
+    setActive(next);
+  };
+  const pointAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
     return rect?.width
       ? Math.max(
           0,
@@ -525,7 +558,7 @@ export function Sparkline({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && scrubbing) {
       event.preventDefault();
-      setActive(null);
+      selectActive(null);
       return;
     }
     const from = index ?? last,
@@ -544,7 +577,7 @@ export function Sparkline({
     )[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setActive(Math.max(0, Math.min(last, next)));
+    selectActive(Math.max(0, Math.min(last, next)));
   };
   const scrub =
     interactive && !empty
@@ -556,23 +589,36 @@ export function Sparkline({
           "aria-valuemax": last + 1,
           "aria-valuenow": (index ?? last) + 1,
           "aria-valuetext": `${when ?? (index === null ? "Latest" : `Point ${index + 1} of ${last + 1}`)}: ${point}`,
+          onPointerEnter: () => {
+            readRect();
+          },
           onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
             if (event.pointerType !== "mouse")
               event.currentTarget.setPointerCapture?.(event.pointerId);
-            setActive(pointAt(event.clientX));
+            readRect();
+            selectActive(pointAt(event.clientX));
           },
           onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
             if (event.pointerType === "mouse" || event.buttons)
-              setActive(pointAt(event.clientX));
+              selectActive(pointAt(event.clientX));
           },
           onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
-            if (event.pointerType !== "mouse") setActive(null);
+            if (event.pointerType !== "mouse") {
+              plotRect.current = null;
+              selectActive(null);
+            }
           },
           onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
-            if (event.pointerType === "mouse") setActive(null);
+            if (event.pointerType === "mouse") {
+              plotRect.current = null;
+              selectActive(null);
+            }
           },
-          onPointerCancel: () => setActive(null),
-          onBlur: () => setActive(null),
+          onPointerCancel: () => {
+            plotRect.current = null;
+            selectActive(null);
+          },
+          onBlur: () => selectActive(null),
           onKeyDown,
         }
       : {};
@@ -584,7 +630,7 @@ export function Sparkline({
         </span>
         {headline !== undefined && (
           <strong>
-            <Roll text={headline} morph />
+            <Roll text={headline} />
           </strong>
         )}
         <small className={styles[tone]}>
@@ -592,7 +638,6 @@ export function Sparkline({
             text={aside}
             direction={scrubbing ? moved.direction : undefined}
             tone={scrubbing ? styles.point : undefined}
-            morph
           />
         </small>
       </figcaption>

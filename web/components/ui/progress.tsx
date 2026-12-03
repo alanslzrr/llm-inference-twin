@@ -35,25 +35,25 @@ const exitFast: Transition = {
 };
 const textIn: TargetAndTransition = {
   opacity: 0,
-  y: "0.3em",
+  transform: "translateY(0.3em) scale(1)",
   filter: `blur(${motionTokens.blur.soft}px)`,
 };
 const textOut: TargetAndTransition = {
   opacity: 0,
-  y: "-0.3em",
+  transform: "translateY(-0.3em) scale(1)",
   filter: `blur(${motionTokens.blur.subtle}px)`,
   transition: exitFast,
 };
 const iconIn: TargetAndTransition = {
   opacity: 0,
-  scale: 0.92,
+  transform: "translateY(0em) scale(0.92)",
   filter: `blur(${motionTokens.blur.subtle}px)`,
 };
 const shown: TargetAndTransition = {
   opacity: 1,
-  y: "0em",
-  scale: 1,
+  transform: "translateY(0em) scale(1)",
   filter: "blur(0px)",
+  transitionEnd: { filter: "none", transform: "none" },
 };
 const fadeInstant: Transition = {
   duration: motionTokens.duration.instant,
@@ -78,7 +78,7 @@ function Swap({
     let cancelled = false;
     if (reduce) {
       controls.stop();
-      controls.set({ y: "0em", scale: 1, filter: "blur(0px)" });
+      controls.set({ transform: "none", filter: "none" });
       controls
         .start({
           opacity: present ? 1 : 0,
@@ -116,7 +116,7 @@ function CompletionMark({ reduce }: { reduce: boolean }) {
     let cancelled = false;
     if (liveReduced) {
       controls.stop();
-      controls.set({ y: "0em", scale: 1, filter: "blur(0px)" });
+      controls.set({ transform: "none", filter: "none" });
       controls
         .start({
           opacity: present ? 1 : 0,
@@ -173,9 +173,10 @@ export function Progress({
   // One spring drives both the fill and the counted label, so the number always matches the bar.
   const progress = useMotionValue(percentage);
   // The fill slides in from the left instead of scaling, so its rounded end keeps its shape at every value.
-  const x = useTransform(
+  const transform = useTransform(
     progress,
-    (latest) => `${Math.min(Math.max(latest, 0), 100) - 100}%`,
+    (latest) =>
+      `translate3d(${Math.min(Math.max(latest, 0), 100) - 100}%, 0, 0)`,
   );
   const counted = useTransform(
     progress,
@@ -243,7 +244,7 @@ export function Progress({
           </div>
         ) : null}
         <div className={styles.track}>
-          <motion.span className={styles.fill} style={{ x }} />
+          <motion.span className={styles.fill} style={{ transform }} />
         </div>
       </div>
     </MotionPreference.Provider>

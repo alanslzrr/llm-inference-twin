@@ -342,6 +342,7 @@ function TickLabel({
   format: (value: number) => string;
 }) {
   const y = useRowY(value, scale, height);
+  const transform = useTransform(() => `translate3d(0, ${y.get()}px, 0)`);
   // A tick label makes way where the average label sits beside it.
   const opacity = useTransform(() =>
     avoid ? clamp((Math.abs(y.get() - avoid.get()) - 10) / 6, 0, 1) : 1,
@@ -349,7 +350,7 @@ function TickLabel({
   return (
     <motion.span
       className={styles.tick}
-      style={{ y }}
+      style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: fadeFast }}
@@ -379,11 +380,14 @@ function AxisLabel({
 }) {
   const slot = usePlace(place, reduced);
   // Centred under its bar and carried by the zoom. A label at either end keeps the nudge that holds it inside the settled plot.
-  const x = useTransform(() => centerOf(frame, slot.get()) - size / 2 + shift);
+  const transform = useTransform(
+    () =>
+      `translate3d(${centerOf(frame, slot.get()) - size / 2 + shift}px, 0, 0)`,
+  );
   return (
     <motion.span
       className={styles.axisLabel}
-      style={{ x }}
+      style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: fadeFast }}
@@ -441,33 +445,35 @@ function fittingLabels(
 const rise: Variants = {
   hidden: (direction: number) => ({
     opacity: 0,
-    y: `${0.3 * direction}em`,
+    transform: `translateY(${0.3 * direction}em)`,
     filter: `blur(${blur.soft}px)`,
   }),
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: { duration: duration.standard, ease: [...ease.enter] },
   },
   gone: (direction: number) => ({
     opacity: 0,
-    y: `${-0.3 * direction}em`,
+    transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${blur.subtle}px)`,
     transition: { duration: duration.instant, ease: [...ease.exit] },
   }),
 };
 const fade: Variants = {
-  hidden: { opacity: 0, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, transform: "translateY(0em)", filter: "blur(0px)" },
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: { duration: duration.fast, ease: [...ease.standard] },
   },
   gone: {
     opacity: 0,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
     transition: { duration: duration.instant, ease: [...ease.standard] },
   },
@@ -506,84 +512,114 @@ function Swap({
   );
 }
 
-/** A number rolls digit by digit, keyed by place from the right, so unchanged digits hold still. Its width springs to fit, so the unit beside it glides instead of jumping. */
+const FALLBACK_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+/** A number rolls digit by digit, keyed by place from the right, so unchanged digits hold still. The unit glides via compositor translate3d without animating width. */
 function Roll({
   text,
+  unit,
   direction,
   reduced,
 }: {
   text: string;
+  unit?: string;
   direction: number;
   reduced: boolean;
 }) {
-  const sizer = useRef<HTMLSpanElement>(null);
-  const width = useMotionValue<number | "auto">("auto");
+  const digitsRef = useRef<HTMLSpanElement>(null);
+  const unitRef = useRef<HTMLSpanElement>(null);
+  const prevWidthRef = useRef<number | null>(null);
+  const unitAnimRef = useRef<Animation | null>(null);
   useLayoutEffect(() => {
-    if (reduced) width.jump("auto");
-  }, [reduced, width]);
-  useLayoutEffect(() => {
-    const node = sizer.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    let measured: string | null = null;
-    // Only a new value springs; a late web font or a resize jumps straight to fit.
-    const observer = new ResizeObserver(() => {
-      const next = node.offsetWidth;
-      if (measured !== null && measured !== node.textContent && !reduced)
-        animate(width, next, grow);
-      else width.jump(next);
-      measured = node.textContent;
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [reduced, width]);
+    const digits = digitsRef.current;
+    if (!digits) return;
+    const nextWidth = digits.offsetWidth;
+    const prevWidth = prevWidthRef.current;
+    prevWidthRef.current = nextWidth;
+    const unitNode = unitRef.current;
+    if (
+      !unitNode ||
+      reduced ||
+      prevWidth === null ||
+      prevWidth === nextWidth ||
+      typeof unitNode.animate !== "function"
+    )
+      return;
+    const delta = prevWidth - nextWidth;
+    unitAnimRef.current?.cancel();
+    const keyframes = [
+      { transform: `translate3d(${delta}px, 0, 0)` },
+      { transform: "translate3d(0, 0, 0)" },
+    ];
+    try {
+      const easing =
+        getComputedStyle(document.documentElement)
+          .getPropertyValue("--ease-spring")
+          .trim() || FALLBACK_EASE;
+      unitAnimRef.current = unitNode.animate(keyframes, {
+        duration: 260,
+        easing,
+      });
+    } catch {
+      unitAnimRef.current = unitNode.animate(keyframes, {
+        duration: 260,
+        easing: FALLBACK_EASE,
+      });
+    }
+  }, [text, reduced]);
+  useEffect(() => () => unitAnimRef.current?.cancel(), []);
   const chars = [...text];
   const variants = reduced ? fade : rise;
   return (
-    <motion.span className={styles.roll} style={{ width }}>
-      <span ref={sizer} className={styles.sizer} aria-hidden="true">
-        {text}
-      </span>
-      <span className={styles.digits}>
-        <AnimatePresence
-          key={reduced ? "reduced" : "normal"}
-          mode="popLayout"
-          initial={false}
-          custom={direction}
-          anchorX="right"
-        >
-          {chars.map((char, index) => (
-            <motion.span
-              key={`p${chars.length - index}`}
-              className={styles.digit}
-              custom={direction}
-              variants={variants}
-              initial="hidden"
-              animate="shown"
-              exit="gone"
-            >
-              <AnimatePresence
-                mode="popLayout"
-                initial={false}
+    <>
+      <span className={styles.roll}>
+        <span ref={digitsRef} className={styles.digits}>
+          <AnimatePresence
+            key={reduced ? "reduced" : "normal"}
+            mode="popLayout"
+            initial={false}
+            custom={direction}
+            anchorX="right"
+          >
+            {chars.map((char, index) => (
+              <motion.span
+                key={`p${chars.length - index}`}
+                className={styles.digit}
                 custom={direction}
-                anchorX="right"
+                variants={variants}
+                initial="hidden"
+                animate="shown"
+                exit="gone"
               >
-                <motion.span
-                  key={char}
-                  className={styles.digit}
+                <AnimatePresence
+                  mode="popLayout"
+                  initial={false}
                   custom={direction}
-                  variants={variants}
-                  initial="hidden"
-                  animate="shown"
-                  exit="gone"
+                  anchorX="right"
                 >
-                  {char}
-                </motion.span>
-              </AnimatePresence>
-            </motion.span>
-          ))}
-        </AnimatePresence>
+                  <motion.span
+                    key={char}
+                    className={styles.digit}
+                    custom={direction}
+                    variants={variants}
+                    initial="hidden"
+                    animate="shown"
+                    exit="gone"
+                  >
+                    {char}
+                  </motion.span>
+                </AnimatePresence>
+              </motion.span>
+            ))}
+          </AnimatePresence>
+        </span>
       </span>
-    </motion.span>
+      {unit && (
+        <span ref={unitRef} className={styles.unit}>
+          {unit}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -692,6 +728,11 @@ export function BarChart({
   const [plotWidth, setPlotWidth] = useState(0);
   const [labelSizes, setLabelSizes] = useState<Record<string, number>>({});
   const measure = useRef<HTMLSpanElement>(null);
+  const plotRect = useRef<{ right: number; width: number } | null>(null);
+  const activeRef = useRef<number | null>(active);
+  useLayoutEffect(() => {
+    activeRef.current = active;
+  });
   const labelTexts = [
     ...new Set(
       data
@@ -703,22 +744,37 @@ export function BarChart({
     const node = plot.current,
       ruler = measure.current;
     if (!node || !ruler) return;
-    const read = () => {
-      width.set(node.clientWidth);
-      setPlotWidth(node.clientWidth);
+    const readWidth = () => {
+      const nextWidth = node.clientWidth;
+      plotRect.current = null;
+      if (width.get() !== nextWidth) width.set(nextWidth);
+      setPlotWidth((current) => (current === nextWidth ? current : nextWidth));
+    };
+    const readLabels = () => {
       const sizes: Record<string, number> = {};
       ruler.querySelectorAll<HTMLElement>("[data-text]").forEach((item) => {
         sizes[item.dataset.text ?? ""] = item.offsetWidth;
       });
       setLabelSizes((current) =>
+        Object.keys(sizes).length === Object.keys(current).length &&
         Object.keys(sizes).every((text) => current[text] === sizes[text])
           ? current
           : sizes,
       );
     };
-    read();
+    readWidth();
+    readLabels();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(read);
+    const observer = new ResizeObserver((entries) => {
+      let plotResized = false;
+      let rulerResized = false;
+      for (const entry of entries) {
+        if (entry.target === node) plotResized = true;
+        else if (entry.target === ruler) rulerResized = true;
+      }
+      if (plotResized) readWidth();
+      if (rulerResized) readLabels();
+    });
     observer.observe(node);
     observer.observe(ruler);
     return () => observer.disconnect();
@@ -780,10 +836,25 @@ export function BarChart({
     () =>
       Math.round(height - (mean.get() / scale.get()) * (height - TOP)) + 0.5,
   );
+  const meanTransform = useTransform(
+    () => `translate3d(0, ${meanY.get()}px, 0)`,
+  );
   const meanText = useTransform(() => `Media ${formatValue(mean.get())}`);
 
-  const pointAt = (clientX: number) => {
+  const readRect = () => {
     const rect = plot.current?.getBoundingClientRect();
+    plotRect.current = rect?.width
+      ? { right: rect.right, width: rect.width }
+      : null;
+    return plotRect.current;
+  };
+  const selectActive = (next: number | null) => {
+    if (next === activeRef.current) return;
+    activeRef.current = next;
+    setActive(next);
+  };
+  const pointAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
     if (!rect?.width) return last;
     const place = Math.floor(((rect.right - clientX) / rect.width) * count);
     return clamp(last - place, 0, last);
@@ -791,7 +862,7 @@ export function BarChart({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && scrubbing) {
       event.preventDefault();
-      setActive(null);
+      selectActive(null);
       return;
     }
     const from = index ?? last + 1,
@@ -810,19 +881,26 @@ export function BarChart({
     )[event.key];
     if (next === undefined || last < 0) return;
     event.preventDefault();
-    setActive(clamp(next, 0, last));
+    selectActive(clamp(next, 0, last));
+  };
+  const onPointerEnter = () => {
+    readRect();
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== "mouse")
       event.currentTarget.setPointerCapture?.(event.pointerId);
-    setActive(pointAt(event.clientX));
+    readRect();
+    selectActive(pointAt(event.clientX));
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "mouse" || event.buttons)
-      setActive(pointAt(event.clientX));
+      selectActive(pointAt(event.clientX));
   };
   const release = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== "mouse") setActive(null);
+    if (event.pointerType !== "mouse") {
+      plotRect.current = null;
+      selectActive(null);
+    }
   };
 
   const scrubbed = scrubbing ? data[index] : null;
@@ -858,10 +936,10 @@ export function BarChart({
         <span className={styles.value}>
           <Roll
             text={formatValue(shownValue)}
+            unit={unit}
             direction={trend.valueWay}
             reduced={reduced}
           />
-          {unit && <span className={styles.unit}>{unit}</span>}
         </span>
         <span className={styles.when}>
           <Swap
@@ -964,7 +1042,7 @@ export function BarChart({
           {showAverage && (
             <motion.span
               className={styles.meanLabel}
-              style={{ y: meanY }}
+              style={{ transform: meanTransform }}
               initial={false}
               animate={{ opacity: shown ? 1 : 0 }}
               transition={
@@ -1019,15 +1097,22 @@ export function BarChart({
           aria-valuemax={data.length === 0 ? undefined : data.length}
           aria-valuenow={data.length === 0 ? undefined : (index ?? last) + 1}
           aria-valuetext={data.length === 0 ? undefined : valueText}
+          onPointerEnter={onPointerEnter}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={release}
-          onPointerCancel={() => setActive(null)}
+          onPointerCancel={() => {
+            plotRect.current = null;
+            selectActive(null);
+          }}
           onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") setActive(null);
+            if (event.pointerType === "mouse") {
+              plotRect.current = null;
+              selectActive(null);
+            }
           }}
           onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
+          onBlur={() => selectActive(null)}
           onFocus={(event) => {
             if (event.currentTarget.matches(":focus-visible") && last >= 0)
               setActive((current) => current ?? last);

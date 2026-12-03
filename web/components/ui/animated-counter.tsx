@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
   AnimatePresence,
   animate,
@@ -75,7 +75,10 @@ function Glyph({
     position,
     (current) => ((((digit - current) % 10) + 15) % 10) - 5,
   );
-  const y = useTransform(offset, (current) => `${current}em`);
+  const transform = useTransform(
+    offset,
+    (current) => `translate3d(0, ${current}em, 0)`,
+  );
   const opacity = useTransform(offset, (current) =>
     Math.max(0, 1 - Math.abs(current)),
   );
@@ -90,7 +93,7 @@ function Glyph({
   return (
     <motion.span
       className={styles.glyph}
-      style={{ y, opacity, filter, visibility }}
+      style={{ transform, opacity, filter, visibility }}
     >
       {digit}
     </motion.span>
@@ -98,16 +101,22 @@ function Glyph({
 }
 
 const presence = {
-  initial: { width: 0, opacity: 0 },
-  animate: { width: "auto", opacity: 1 },
-  exit: { width: 0, opacity: 0 },
+  initial: { opacity: 0, transform: "scale(0.92)" },
+  animate: {
+    opacity: 1,
+    transform: "scale(1)",
+    transitionEnd: { transform: "none" },
+  },
+  exit: { opacity: 0, transform: "scale(0.92)" },
 };
 const reducedPresence = {
-  width: { duration: 0 },
-  opacity: {
-    duration: motionTokens.duration.instant,
-    ease: [...motionTokens.ease.standard],
-  },
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+};
+const reducedTransition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
 } as const;
 
 /** A digit wheel. It always turns in the direction the whole number moved, wrapping 9 → 0 like an odometer. */
@@ -117,12 +126,14 @@ function Column({
   armed,
   delay,
   reduceMotion,
+  ref,
 }: {
   digit: number;
   direction: number;
   armed: boolean;
   delay: number;
   reduceMotion: boolean;
+  ref?: Ref<HTMLSpanElement>;
 }) {
   const position = useMotionValue(armed ? 0 : digit);
   const wheel = useRef({
@@ -153,9 +164,10 @@ function Column({
   }, [armed, delay, digit, direction, position, reduceMotion]);
   return (
     <motion.span
+      ref={ref}
       className={styles.column}
-      {...presence}
-      transition={reduceMotion ? reducedPresence : motionTokens.spring.morph}
+      {...(reduceMotion ? reducedPresence : presence)}
+      transition={reduceMotion ? reducedTransition : motionTokens.spring.morph}
     >
       <span className={styles.sizer}>0</span>
       {DIGITS.map((item) => (
@@ -190,7 +202,7 @@ export function AnimatedCounter({
     <span data-ui="" ref={ref} className={styles.counter}>
       <span className={styles.srOnly}>{text}</span>
       <span className={styles.value} aria-hidden="true">
-        <AnimatePresence initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {parts.map((part) =>
             "digit" in part ? (
               <Column
@@ -205,9 +217,9 @@ export function AnimatedCounter({
               <motion.span
                 key={part.key}
                 className={styles.symbol}
-                {...presence}
+                {...(reduceMotion ? reducedPresence : presence)}
                 transition={
-                  reduceMotion ? reducedPresence : motionTokens.spring.morph
+                  reduceMotion ? reducedTransition : motionTokens.spring.morph
                 }
               >
                 {part.text}

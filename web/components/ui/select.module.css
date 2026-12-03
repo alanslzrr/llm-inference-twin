@@ -28,8 +28,7 @@
   cursor: pointer;
   transition:
     border-color var(--duration-fast) var(--ease-standard),
-    background-color var(--duration-fast) var(--ease-standard),
-    box-shadow var(--duration-fast) var(--ease-standard);
+    background-color var(--duration-fast) var(--ease-standard);
 }
 @media (hover: hover) and (pointer: fine) {
   .trigger:hover:not([data-disabled]) {
@@ -45,8 +44,7 @@
 .trigger:active:not([data-disabled]) {
   transition:
     border-color var(--duration-instant) var(--ease-exit),
-    background-color var(--duration-instant) var(--ease-exit),
-    box-shadow var(--duration-instant) var(--ease-exit);
+    background-color var(--duration-instant) var(--ease-exit);
 }
 .trigger:focus-visible {
   border-color: var(--border-strong);
@@ -191,8 +189,7 @@
   .trigger:active:not([data-disabled]) {
     transition:
       border-color var(--duration-instant) var(--ease-standard),
-      background-color var(--duration-instant) var(--ease-standard),
-      box-shadow var(--duration-instant) var(--ease-standard);
+      background-color var(--duration-instant) var(--ease-standard);
   }
   .chevron {
     transition: color var(--duration-instant) var(--ease-standard);

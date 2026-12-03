@@ -86,13 +86,24 @@ function SortGlyph({
         initial={false}
         animate={
           active
-            ? { opacity: 1, scale: 1, filter: blur(0) }
+            ? {
+                opacity: 1,
+                scale: 1,
+                filter: blur(0),
+                transitionEnd: { filter: "none" },
+              }
             : reduced
-              ? { opacity: 0, scale: 1, filter: blur(0) }
+              ? {
+                  opacity: 0,
+                  scale: 1,
+                  filter: blur(0),
+                  transitionEnd: { filter: "none" },
+                }
               : {
                   opacity: 0,
                   scale: 0.92,
                   filter: blur(motionTokens.blur.subtle),
+                  transitionEnd: { filter: "none" },
                 }
         }
         transition={transition}
@@ -311,30 +322,46 @@ export function DataTable<T extends Record<string, unknown>>({
           </thead>
           <tbody role="rowgroup">
             {sortedRows.length ? (
-              sortedRows.map((row, index) => (
-                <motion.tr
-                  key={keys[index]}
-                  role="row"
-                  layout={reduced ? false : "position"}
-                  layoutDependency={order}
-                  transition={motionTokens.spring.smooth}
-                >
-                  {columns.map((column, columnIndex) => (
-                    <td
-                      key={column.key}
-                      role="cell"
-                      data-label={column.label}
-                      data-primary={columnIndex === 0 || undefined}
-                      data-sorted={sort?.key === column.key || undefined}
-                      data-numeric={numeric.has(column.key) || undefined}
-                    >
-                      {column.render
-                        ? column.render(row[column.key], row)
-                        : String(row[column.key] ?? "—")}
-                    </td>
-                  ))}
-                </motion.tr>
-              ))
+              sortedRows.map((row, index) => {
+                const cells = columns.map((column, columnIndex) => (
+                  <td
+                    key={column.key}
+                    role="cell"
+                    data-label={column.label}
+                    data-primary={columnIndex === 0 || undefined}
+                    data-sorted={sort?.key === column.key || undefined}
+                    data-numeric={numeric.has(column.key) || undefined}
+                  >
+                    {column.render
+                      ? column.render(row[column.key], row)
+                      : String(row[column.key] ?? "—")}
+                  </td>
+                ));
+                if (!hasSortable) {
+                  return (
+                    <tr key={keys[index]} role="row">
+                      {cells}
+                    </tr>
+                  );
+                }
+                return (
+                  <motion.tr
+                    key={keys[index]}
+                    role="row"
+                    layout={
+                      reduced || sortedRows.length > 40 ? false : "position"
+                    }
+                    layoutDependency={
+                      sort
+                        ? `${sort.key}:${sort.direction}:${order}`
+                        : "unsorted"
+                    }
+                    transition={motionTokens.spring.smooth}
+                  >
+                    {cells}
+                  </motion.tr>
+                );
+              })
             ) : (
               <tr role="row">
                 <td

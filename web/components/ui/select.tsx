@@ -24,13 +24,14 @@ interface SelectProps extends Pick<
 const valueRoll: Variants = {
   enter: (direction: number) => ({
     opacity: 0,
-    y: `${direction * 0.35}em`,
+    transform: `translateY(${direction * 0.35}em)`,
     filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   center: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.standard,
       ease: [...motionTokens.ease.enter],
@@ -38,7 +39,7 @@ const valueRoll: Variants = {
   },
   exit: (direction: number) => ({
     opacity: 0,
-    y: `${direction * -0.3}em`,
+    transform: `translateY(${direction * -0.3}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
@@ -51,8 +52,9 @@ const valueFade: Variants = {
   enter: { opacity: 0 },
   center: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.instant,
       ease: [...motionTokens.ease.standard],

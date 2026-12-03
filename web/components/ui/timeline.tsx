@@ -91,16 +91,21 @@ function RiseText({
                 ? { opacity: 0 }
                 : {
                     opacity: 0,
-                    y: `${0.3 * dir}em`,
+                    transform: `translateY(${0.3 * dir}em)`,
                     filter: `blur(${motionTokens.blur.soft}px)`,
                   },
-            to: { opacity: 1, y: "0em", filter: "blur(0px)" },
+            to: {
+              opacity: 1,
+              transform: "translateY(0em)",
+              filter: "blur(0px)",
+              transitionEnd: { filter: "none", transform: "none" },
+            },
             gone: (dir: number) =>
               reduced
                 ? { opacity: 0, transition: reducedFade }
                 : {
                     opacity: 0,
-                    y: `${-0.3 * dir}em`,
+                    transform: `translateY(${-0.3 * dir}em)`,
                     filter: `blur(${motionTokens.blur.subtle}px)`,
                     transition: {
                       duration: motionTokens.duration.fast,
@@ -255,14 +260,14 @@ function TimelineRow({
   const shown = revealDelay !== null;
   const delay = (revealDelay ?? 0) + (fresh ? 0.12 : 0);
   const pop: Transition = reduced
-    ? { scale: { duration: 0 }, opacity: reducedFade }
+    ? { transform: { duration: 0 }, opacity: reducedFade }
     : {
         ...motionTokens.spring.morph,
         delay,
         opacity: { duration: motionTokens.duration.fast, ease: enter, delay },
       };
   const draw: Transition = reduced
-    ? { scaleY: { duration: 0 }, opacity: reducedFade }
+    ? { transform: { duration: 0 }, opacity: reducedFade }
     : {
         ...motionTokens.spring.smooth,
         delay: delay + 0.06,
@@ -305,16 +310,34 @@ function TimelineRow({
       <motion.span
         className={styles.marker}
         aria-hidden="true"
-        initial={reduced ? { opacity: 0 } : { scale: 0.92, opacity: 0 }}
-        animate={shown ? { scale: 1, opacity: 1 } : undefined}
+        initial={
+          reduced ? { opacity: 0 } : { transform: "scale(0.92)", opacity: 0 }
+        }
+        animate={
+          shown
+            ? {
+                transform: "scale(1)",
+                opacity: 1,
+                transitionEnd: { transform: "none" },
+              }
+            : undefined
+        }
         transition={pop}
       />
       {!last && (
         <motion.span
           className={styles.segment}
           aria-hidden="true"
-          initial={reduced ? { opacity: 0 } : { scaleY: 0 }}
-          animate={shown ? { scaleY: 1, opacity: 1 } : undefined}
+          initial={reduced ? { opacity: 0 } : { transform: "scaleY(0)" }}
+          animate={
+            shown
+              ? {
+                  transform: "scaleY(1)",
+                  opacity: 1,
+                  transitionEnd: { transform: "none" },
+                }
+              : undefined
+          }
           transition={draw}
         />
       )}
@@ -326,17 +349,26 @@ function TimelineRow({
               ? { opacity: 0 }
               : {
                   opacity: 0,
-                  y: -10,
+                  transform: "translateY(-10px)",
                   filter: `blur(${motionTokens.blur.soft}px)`,
                 }
             : false
         }
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        animate={
+          fresh
+            ? {
+                opacity: 1,
+                transform: "translateY(0px)",
+                filter: "blur(0px)",
+                transitionEnd: { filter: "none", transform: "none" },
+              }
+            : undefined
+        }
         transition={
           reduced
             ? reducedFade
             : {
-                y: motionTokens.spring.smooth,
+                transform: motionTokens.spring.smooth,
                 opacity: {
                   duration: motionTokens.duration.standard,
                   ease: enter,
@@ -396,28 +428,36 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
     const scroller = scrollerRef.current,
       track = trackRef.current;
     if (!scrolls || !scroller || !track) return;
+    let hasMore = false;
+    let frameId = 0;
     const update = () => {
+      frameId = 0;
       const more =
         scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop > 2;
-      if (more !== scroller.hasAttribute("data-more")) {
+      if (more !== hasMore) {
+        hasMore = more;
         if (more) scroller.dataset.more = "";
         else delete scroller.dataset.more;
       }
     };
+    const scheduleUpdate = () => {
+      if (!frameId) frameId = requestAnimationFrame(update);
+    };
     update();
-    scroller.addEventListener("scroll", update, { passive: true });
-    const observer = new ResizeObserver(update);
+    scroller.addEventListener("scroll", scheduleUpdate, { passive: true });
+    const observer = new ResizeObserver(scheduleUpdate);
     observer.observe(scroller);
     observer.observe(track);
     // Exit nodes can stop affecting the observed box before their painted overflow is removed.
-    const mutations = new MutationObserver(update);
+    const mutations = new MutationObserver(scheduleUpdate);
     mutations.observe(track, {
       childList: true,
       characterData: true,
       subtree: true,
     });
     return () => {
-      scroller.removeEventListener("scroll", update);
+      if (frameId) cancelAnimationFrame(frameId);
+      scroller.removeEventListener("scroll", scheduleUpdate);
       observer.disconnect();
       mutations.disconnect();
       delete scroller.dataset.more;

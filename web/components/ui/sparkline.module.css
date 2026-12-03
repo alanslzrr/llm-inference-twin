@@ -81,14 +81,6 @@
   text-overflow: ellipsis;
   vertical-align: top;
 }
-.sizer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  visibility: hidden;
-  white-space: pre;
-  pointer-events: none;
-}
 
 /* The plot is the scrubber: hover or drag across it, or focus it and use the arrow keys. Vertical swipes still scroll the page. */
 .plot {

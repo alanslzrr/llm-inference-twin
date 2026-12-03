@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AnimatePresence,
   animate,
@@ -36,13 +36,14 @@ export interface GaugeProps {
 const rise: Variants = {
   hidden: (direction: number) => ({
     opacity: 0,
-    y: `${0.3 * direction}em`,
+    transform: `translateY(${0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.standard,
       ease: [...motionTokens.ease.enter],
@@ -50,7 +51,7 @@ const rise: Variants = {
   },
   gone: (direction: number) => ({
     opacity: 0,
-    y: `${-0.3 * direction}em`,
+    transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
@@ -60,11 +61,12 @@ const rise: Variants = {
 };
 // Same keys as `rise` so the settled style is identical whichever branch renders on the server.
 const fade: Variants = {
-  hidden: { opacity: 0, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, transform: "translateY(0em)", filter: "blur(0px)" },
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.instant,
       ease: [...motionTokens.ease.standard],
@@ -72,7 +74,7 @@ const fade: Variants = {
   },
   gone: {
     opacity: 0,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
     transition: {
       duration: motionTokens.duration.instant,
@@ -133,10 +135,14 @@ export function Gauge({
   const representedValue = Math.min(safeMax, Math.max(min, value));
   const percentage = (representedValue - min) / (safeMax - min);
   const displayValue = Math.round(percentage * 100);
-  const bands = [...(thresholds ?? [])].sort((a, b) => a.from - b.from);
-  const bandAt = (at: number, reconstructed = false) =>
-    bands
-      .filter((threshold) => {
+  const bands = useMemo(
+    () => [...(thresholds ?? [])].sort((a, b) => a.from - b.from),
+    [thresholds],
+  );
+  const bandAt = useCallback(
+    (at: number, reconstructed = false) => {
+      let matched: GaugeThreshold | undefined;
+      for (const threshold of bands) {
         // Only reconstructed animated values need tolerance for floating-point
         // roundoff; the host value itself must not cross a threshold early.
         const tolerance =
@@ -147,11 +153,16 @@ export function Gauge({
               Number.EPSILON *
               Math.max(1, Math.abs(at), Math.abs(threshold.from))
             : 0;
-        return at >= threshold.from || threshold.from - at <= tolerance;
-      })
-      .pop();
+        if (at >= threshold.from || threshold.from - at <= tolerance)
+          matched = threshold;
+      }
+      return matched;
+    },
+    [bands],
+  );
   const band = bandAt(representedValue);
   const ref = useRef<HTMLElement>(null);
+  const numberRef = useRef<HTMLSpanElement>(null);
   const sizer = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
   const reduceMotion = useLiveReducedMotion();
@@ -159,6 +170,7 @@ export function Gauge({
   const count = useMotionValue(0);
   const digitsWidth = useMotionValue<number | "auto">("auto");
   const [filled, setFilled] = useState(false);
+  const revealedRef = useRef(false);
   const [live, setLive] = useState(band);
   const path = useTransform(sweep, ringPath);
   // The cap fades in over the first sliver instead of popping in as a dot.
@@ -181,24 +193,29 @@ export function Gauge({
     if (reduceMotion) {
       sweep.jump(percentage);
       count.jump(percentage * 100);
+      revealedRef.current = true;
       const frame = requestAnimationFrame(() => setFilled(true));
       return () => cancelAnimationFrame(frame);
     }
     if (!inView) return;
+    const settled = revealedRef.current;
     const ui = animate(
       sweep,
       percentage,
-      filled ? motionTokens.spring.morph : reveal,
+      settled ? motionTokens.spring.morph : reveal,
     );
     const number = animate(count, percentage * 100, {
-      ...(filled ? motionTokens.spring.smooth : reveal),
-      onComplete: () => setFilled(true),
+      ...(settled ? motionTokens.spring.smooth : reveal),
+      onComplete: () => {
+        revealedRef.current = true;
+        setFilled(true);
+      },
     });
     return () => {
       ui.stop();
       number.stop();
     };
-  }, [count, filled, inView, percentage, reduceMotion, sweep]);
+  }, [count, inView, percentage, reduceMotion, sweep]);
 
   // The state arrives as the first fill lands. After that it follows the number on screen, so the color and label change exactly as the count crosses a threshold.
   useMotionValueEvent(count, "change", (current) => {
@@ -211,6 +228,7 @@ export function Gauge({
       if (changed) setLive(next);
     } else if (inView && Math.abs(current - percentage * 100) < 1) {
       if (changed) setLive(next);
+      revealedRef.current = true;
       setFilled(true);
     }
   });
@@ -225,25 +243,49 @@ export function Gauge({
         ? previous
         : next,
     );
-  }, [thresholds, min, safeMax, count]);
+  }, [bandAt, min, safeMax, count]);
   const shown = reduceMotion || !filled ? band : live;
   const activeTone = shown?.tone ?? tone;
 
-  // Digits are right aligned in a box sized to the target number, so the ones column never jumps while counting and the group recentres on a spring.
+  // Digits reserve the target width immediately (no per-frame width animation); the centered group recenters via compositor translate3d.
   useEffect(() => {
     const node = sizer.current;
     if (!node || typeof ResizeObserver === "undefined") return;
-    let measured: string | null = null;
+    let measuredText: string | null = null;
+    let measuredWidth: number | null = null;
+    let recenterAnim: Animation | null = null;
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
       const next = entry.borderBoxSize?.[0]?.inlineSize ?? node.offsetWidth;
-      if (measured !== null && measured !== node.textContent && !reduceMotion)
-        animate(digitsWidth, next, motionTokens.spring.smooth);
-      else digitsWidth.jump(next);
-      measured = node.textContent;
+      digitsWidth.jump(next);
+      const group = numberRef.current;
+      if (
+        measuredText !== null &&
+        measuredText !== node.textContent &&
+        measuredWidth !== null &&
+        measuredWidth !== next &&
+        !reduceMotion &&
+        group &&
+        typeof group.animate === "function"
+      ) {
+        const delta = (measuredWidth - next) / 2;
+        recenterAnim?.cancel();
+        recenterAnim = group.animate(
+          [
+            { transform: `translate3d(${delta}px, 0, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        );
+      }
+      measuredText = node.textContent;
+      measuredWidth = next;
     });
     observer.observe(node);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      recenterAnim?.cancel();
+    };
   }, [digitsWidth, reduceMotion]);
 
   return (
@@ -270,7 +312,7 @@ export function Gauge({
           />
         </svg>
         <div className={styles.readout} aria-hidden="true">
-          <span className={styles.number}>
+          <span ref={numberRef} className={styles.number}>
             <motion.span
               className={styles.digits}
               style={{ width: digitsWidth }}

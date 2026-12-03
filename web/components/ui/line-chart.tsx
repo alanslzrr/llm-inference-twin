@@ -337,10 +337,11 @@ function TickLabel({
   format: (value: number) => string;
 }) {
   const y = useRowY(value, scale, height);
+  const transform = useTransform(() => `translate3d(0, ${y.get()}px, 0)`);
   return (
     <motion.span
       className={styles.tick}
-      style={{ y }}
+      style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: fadeFast }}
@@ -467,6 +468,11 @@ export function LineChart({
 
   const width = useRef(0);
   const [plotWidth, setPlotWidth] = useState(0);
+  const plotRect = useRef<{ left: number; width: number } | null>(null);
+  const activeRef = useRef<number | null>(active);
+  useLayoutEffect(() => {
+    activeRef.current = active;
+  });
   const tipSize = useRef({ w: 0, h: 0 });
   const tracks = useRef(new Map<string, Track>());
   const drawn = useMotionValue(0);
@@ -480,8 +486,8 @@ export function LineChart({
     live.current = { series, hidden };
   });
 
-  // One writer for every drawn attribute: morphs, toggles, the scale, the crosshair, and the measured size all repaint through here.
-  const paint = useCallback(() => {
+  // Split writers so cursor scrubbing and draw-in never rebuild SVG path strings every frame.
+  const paintCursor = useCallback(() => {
     const w = width.current;
     if (!w) return;
     const lo = scale.min.get(),
@@ -490,6 +496,45 @@ export function LineChart({
       TOP + (1 - fractionOf(value, lo, hi) * presence) * (height - TOP);
     const at = cursor.get();
     const dotYs: number[] = [];
+    for (const line of live.current.series) {
+      const track = tracks.current.get(line.key);
+      if (!track || !track.shape.length) continue;
+      const p = track.presence;
+      const dot = dots.current.get(line.key);
+      if (dot) {
+        const cy = toY(valueAt(track.shape, at), p);
+        dot.setAttribute("cx", (at * w).toFixed(1));
+        dot.setAttribute("cy", cy.toFixed(1));
+        if (p > 0.5) dotYs.push(cy);
+      }
+    }
+    const cx = Math.round(at * w) + 0.5;
+    crosshair.current?.setAttribute("x1", String(cx));
+    crosshair.current?.setAttribute("x2", String(cx));
+    // The tooltip sits beside the crosshair, flips sides before it would leave the plot, and centres on the points it describes.
+    const { w: tw, h: th } = tipSize.current;
+    let x = cx + GAP;
+    if (x + tw > w) x = cx - GAP - tw;
+    tipTargetX.set(clamp(x, 0, Math.max(0, w - tw)));
+    const middle = dotYs.length
+      ? dotYs.reduce((sum, value) => sum + value, 0) / dotYs.length
+      : height / 2;
+    tipTargetY.set(clamp(middle - th / 2, 0, Math.max(0, height - th)));
+  }, [cursor, height, scale.max, scale.min, tipTargetX, tipTargetY]);
+
+  const paintClip = useCallback(() => {
+    const w = width.current;
+    if (!w) return;
+    clip.current?.setAttribute("width", String(drawn.get() * (w + 16)));
+  }, [drawn]);
+
+  const paintPaths = useCallback(() => {
+    const w = width.current;
+    if (!w) return;
+    const lo = scale.min.get(),
+      hi = scale.max.get();
+    const toY = (value: number, presence = 1) =>
+      TOP + (1 - fractionOf(value, lo, hi) * presence) * (height - TOP);
     for (const line of live.current.series) {
       const track = tracks.current.get(line.key);
       if (!track) continue;
@@ -504,53 +549,67 @@ export function LineChart({
         ?.setAttribute("d", path ? `${path}L${w},${height}L0,${height}Z` : "");
       const group = groups.current.get(line.key);
       if (group) group.style.opacity = String(p);
-      const dot = dots.current.get(line.key);
-      if (dot && track.shape.length) {
-        const cy = y(valueAt(track.shape, at));
-        dot.setAttribute("cx", (at * w).toFixed(1));
-        dot.setAttribute("cy", cy.toFixed(1));
-        if (p > 0.5) dotYs.push(cy);
-      }
     }
-    clip.current?.setAttribute("width", String(drawn.get() * (w + 16)));
-    const cx = Math.round(at * w) + 0.5;
-    crosshair.current?.setAttribute("x1", String(cx));
-    crosshair.current?.setAttribute("x2", String(cx));
-    // The tooltip sits beside the crosshair, flips sides before it would leave the plot, and centres on the points it describes.
-    const { w: tw, h: th } = tipSize.current;
-    let x = cx + GAP;
-    if (x + tw > w) x = cx - GAP - tw;
-    tipTargetX.set(clamp(x, 0, Math.max(0, w - tw)));
-    const middle = dotYs.length
-      ? dotYs.reduce((sum, value) => sum + value, 0) / dotYs.length
-      : height / 2;
-    tipTargetY.set(clamp(middle - th / 2, 0, Math.max(0, height - th)));
-  }, [cursor, drawn, height, scale.max, scale.min, tipTargetX, tipTargetY]);
-  useMotionValueEvent(cursor, "change", paint);
-  useMotionValueEvent(drawn, "change", paint);
-  useMotionValueEvent(scale.min, "change", paint);
-  useMotionValueEvent(scale.max, "change", paint);
-  useLayoutEffect(paint);
+    paintCursor();
+  }, [height, paintCursor, scale.max, scale.min]);
+
+  useMotionValueEvent(cursor, "change", paintCursor);
+  useMotionValueEvent(drawn, "change", paintClip);
+  useMotionValueEvent(scale.min, "change", paintPaths);
+  useMotionValueEvent(scale.max, "change", paintPaths);
+  const seriesLayoutKey = series
+    .map((line, at) => `${line.key}:${(line.area ?? at === 0) ? 1 : 0}`)
+    .join("|");
+  useLayoutEffect(() => {
+    paintPaths();
+    paintClip();
+  }, [paintClip, paintPaths, seriesLayoutKey]);
 
   // The plot draws in its own pixels: measure the width, follow resizes, and size the tooltip for its flip.
   useLayoutEffect(() => {
     const node = plot.current,
       bubble = tip.current;
     if (!node) return;
-    const read = () => {
-      width.current = node.clientWidth;
-      setPlotWidth(node.clientWidth);
-      if (bubble)
-        tipSize.current = { w: bubble.offsetWidth, h: bubble.offsetHeight };
-      paint();
+    const syncPlot = () => {
+      const nextWidth = node.clientWidth;
+      width.current = nextWidth;
+      plotRect.current = null;
+      setPlotWidth((current) => (current === nextWidth ? current : nextWidth));
+      paintPaths();
+      paintClip();
     };
-    read();
+    const syncTip = (entry?: ResizeObserverEntry) => {
+      if (!bubble) return;
+      const box = entry?.borderBoxSize?.[0];
+      tipSize.current = box
+        ? { w: box.inlineSize, h: box.blockSize }
+        : { w: bubble.offsetWidth, h: bubble.offsetHeight };
+      paintCursor();
+    };
+    if (bubble)
+      tipSize.current = { w: bubble.offsetWidth, h: bubble.offsetHeight };
+    syncPlot();
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(read);
+    const observer = new ResizeObserver((entries) => {
+      let plotResized = false;
+      let tipEntry: ResizeObserverEntry | undefined;
+      for (const entry of entries) {
+        if (entry.target === node) plotResized = true;
+        else if (entry.target === bubble) tipEntry = entry;
+      }
+      if (tipEntry) {
+        const box = tipEntry.borderBoxSize?.[0];
+        tipSize.current = box
+          ? { w: box.inlineSize, h: box.blockSize }
+          : { w: bubble!.offsetWidth, h: bubble!.offsetHeight };
+      }
+      if (plotResized) syncPlot();
+      else if (tipEntry) syncTip(tipEntry);
+    });
     observer.observe(node);
     if (bubble) observer.observe(bubble);
     return () => observer.disconnect();
-  }, [paint]);
+  }, [paintClip, paintCursor, paintPaths]);
 
   // New data morphs every line from the shape on screen, sampled on shared x positions so a range that gains or loses points still flows.
   const morph = useRef<{ stop: () => void } | null>(null);
@@ -589,7 +648,7 @@ export function LineChart({
     }
     morph.current?.stop();
     if (!moves.length) {
-      paint();
+      paintPaths();
       return;
     }
     morph.current = animate(0, 1, {
@@ -603,15 +662,15 @@ export function LineChart({
               mixFinite(move.from[at]!, move.to[at]!, progress),
             ]),
           });
-        paint();
+        paintPaths();
       },
       onComplete: () => {
         for (const move of moves) update(move.track, { shape: move.target });
-        paint();
+        paintPaths();
       },
     });
     return () => morph.current?.stop();
-  }, [paint, reduced, targets]);
+  }, [paintPaths, reduced, targets]);
 
   // A hidden series flattens into the baseline as it fades; the ones that stay rescale around it.
   const hiddenKey = JSON.stringify(hidden);
@@ -629,13 +688,13 @@ export function LineChart({
           ...settle,
           onUpdate: (value) => {
             update(track, { presence: value });
-            paint();
+            paintPaths();
           },
         }),
       });
     }
-    paint();
-  }, [hiddenKey, paint, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+    paintPaths();
+  }, [hiddenKey, paintPaths, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (reduced) {
@@ -711,8 +770,20 @@ export function LineChart({
     onActive.current?.(index, activeDatum);
   }, [index, activeSignature]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pointAt = (clientX: number) => {
+  const readRect = () => {
     const rect = plot.current?.getBoundingClientRect();
+    plotRect.current = rect?.width
+      ? { left: rect.left, width: rect.width }
+      : null;
+    return plotRect.current;
+  };
+  const selectActive = (next: number | null) => {
+    if (next === activeRef.current) return;
+    activeRef.current = next;
+    setActive(next);
+  };
+  const pointAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
     if (!rect?.width || last < 1) return Math.max(0, last);
     return clamp(
       Math.round(((clientX - rect.left) / rect.width) * last),
@@ -723,7 +794,7 @@ export function LineChart({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && scrubbing) {
       event.preventDefault();
-      setActive(null);
+      selectActive(null);
       return;
     }
     const from = index ?? last + 1,
@@ -742,17 +813,21 @@ export function LineChart({
     )[event.key];
     if (next === undefined || empty) return;
     event.preventDefault();
-    setActive(clamp(next, 0, last));
+    selectActive(clamp(next, 0, last));
+  };
+  const onPointerEnter = () => {
+    if (!empty) readRect();
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (empty) return;
     if (event.pointerType !== "mouse")
       event.currentTarget.setPointerCapture?.(event.pointerId);
-    setActive(pointAt(event.clientX));
+    readRect();
+    selectActive(pointAt(event.clientX));
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     if (!empty && (event.pointerType === "mouse" || event.buttons))
-      setActive(pointAt(event.clientX));
+      selectActive(pointAt(event.clientX));
   };
 
   const format = (value: number, line: LineChartSeries) =>
@@ -770,6 +845,9 @@ export function LineChart({
   const allHidden = !empty && visible.length === 0;
   const tipX = reduced ? tipTargetX : tipSpringX,
     tipY = reduced ? tipTargetY : tipSpringY;
+  const tipTransform = useTransform(
+    () => `translate3d(${tipX.get()}px, ${tipY.get()}px, 0)`,
+  );
 
   return (
     <figure
@@ -820,17 +898,27 @@ export function LineChart({
           aria-valuemax={empty ? undefined : data.length}
           aria-valuenow={empty ? undefined : (index ?? last) + 1}
           aria-valuetext={empty ? undefined : valueText}
+          onPointerEnter={onPointerEnter}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={(event) => {
-            if (event.pointerType !== "mouse") setActive(null);
+            if (event.pointerType !== "mouse") {
+              plotRect.current = null;
+              selectActive(null);
+            }
           }}
-          onPointerCancel={() => setActive(null)}
+          onPointerCancel={() => {
+            plotRect.current = null;
+            selectActive(null);
+          }}
           onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") setActive(null);
+            if (event.pointerType === "mouse") {
+              plotRect.current = null;
+              selectActive(null);
+            }
           }}
           onKeyDown={onKeyDown}
-          onBlur={() => setActive(null)}
+          onBlur={() => selectActive(null)}
           onFocus={(event) => {
             if (event.currentTarget.matches(":focus-visible") && !empty)
               setActive((current) => current ?? last);
@@ -924,7 +1012,7 @@ export function LineChart({
           <motion.div
             ref={tip}
             className={styles.tooltip}
-            style={{ x: tipX, y: tipY }}
+            style={{ transform: tipTransform }}
             aria-hidden="true"
           >
             <p className={styles.tipTitle}>

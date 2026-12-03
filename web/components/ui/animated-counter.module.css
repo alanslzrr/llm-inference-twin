@@ -54,9 +54,3 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-  .column,
-  .symbol {
-    width: auto !important;
-  }
-}

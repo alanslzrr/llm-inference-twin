@@ -43,25 +43,25 @@ const exitFast: Transition = {
 };
 const textIn: TargetAndTransition = {
   opacity: 0,
-  y: "0.3em",
+  transform: "translateY(0.3em) scale(1)",
   filter: `blur(${motionTokens.blur.soft}px)`,
 };
 const textOut: TargetAndTransition = {
   opacity: 0,
-  y: "-0.3em",
+  transform: "translateY(-0.3em) scale(1)",
   filter: `blur(${motionTokens.blur.subtle}px)`,
   transition: exitFast,
 };
 const iconIn: TargetAndTransition = {
   opacity: 0,
-  scale: 0.92,
+  transform: "translateY(0em) scale(0.92)",
   filter: `blur(${motionTokens.blur.subtle}px)`,
 };
 const shown: TargetAndTransition = {
   opacity: 1,
-  y: "0em",
-  scale: 1,
+  transform: "translateY(0em) scale(1)",
   filter: "blur(0px)",
+  transitionEnd: { filter: "none", transform: "none" },
 };
 const fadeOut: TargetAndTransition = {
   opacity: 0,
@@ -87,7 +87,7 @@ function Swap(props: HTMLMotionProps<"span">) {
     if (!present && reduceStarted) safeToRemove?.();
     else if (present && reduce) {
       controls.stop();
-      controls.set({ y: 0, scale: 1, filter: "blur(0px)" });
+      controls.set({ transform: "none", filter: "none" });
       controls.start({
         opacity: 1,
         transition: fadeIn,
