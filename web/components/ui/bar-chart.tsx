@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -749,10 +750,26 @@ export function BarChart({
   const [plotWidth, setPlotWidth] = useState(0);
   const [labelSizes, setLabelSizes] = useState<Record<string, number>>({});
   const measure = useRef<HTMLSpanElement>(null);
-  const plotRect = useRef<{ right: number; width: number } | null>(null);
+  const plotRect = useRef<{
+    left: number;
+    right: number;
+    width: number;
+  } | null>(null);
   const activeRef = useRef<number | null>(active);
+  const reducedRef = useRef(reduced);
+  const dragRef = useRef<{
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    axis: "pending" | "horizontal";
+  } | null>(null);
+  const directDragRef = useRef(false);
+  const cursorAnimRef = useRef<{ stop: () => void } | null>(null);
+  const lastTouchAtRef = useRef(-Infinity);
   useLayoutEffect(() => {
     activeRef.current = active;
+    reducedRef.current = reduced;
   });
   const labelTexts = [
     ...new Set(
@@ -839,20 +856,57 @@ export function BarChart({
     );
   }, [average, inView, mean, meanRevealDelay, reduced]);
 
-  // The cursor appears on the first scrubbed bar and glides between the ones after it.
+  // Direct drags move the cursor 1:1 with the pointer; discrete hover/keyboard jumps glide between bar centers.
   const wasScrubbing = useRef(false);
+  const settleCursor = useCallback(
+    (targetIndex: number | null) => {
+      cursorAnimRef.current?.stop();
+      cursorAnimRef.current = null;
+      if (targetIndex === null || last < 0) return;
+      const place = last - targetIndex;
+      if (reducedRef.current) {
+        cursor.jump(place);
+        return;
+      }
+      const controls = animate(cursor, place, glide);
+      cursorAnimRef.current = controls;
+    },
+    [cursor, last],
+  );
   useEffect(() => {
     if (index === null) {
       wasScrubbing.current = false;
+      cursorAnimRef.current?.stop();
+      cursorAnimRef.current = null;
+      if (last < 0) {
+        dragRef.current = null;
+        directDragRef.current = false;
+      }
+      return;
+    }
+    if (directDragRef.current) {
+      wasScrubbing.current = true;
       return;
     }
     const place = last - index;
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
     if (reduced || !wasScrubbing.current) cursor.jump(place);
     wasScrubbing.current = true;
     if (reduced) return;
     const controls = animate(cursor, place, glide);
-    return () => controls.stop();
+    cursorAnimRef.current = controls;
+    return () => {
+      controls.stop();
+      if (cursorAnimRef.current === controls) cursorAnimRef.current = null;
+    };
   }, [cursor, index, last, reduced]);
+  useEffect(
+    () => () => {
+      cursorAnimRef.current?.stop();
+    },
+    [],
+  );
 
   const cursorX = useTransform(
     () => Math.round(centerOf(frame, cursor.get())) + 0.5,
@@ -869,7 +923,7 @@ export function BarChart({
   const readRect = () => {
     const rect = plot.current?.getBoundingClientRect();
     plotRect.current = rect?.width
-      ? { right: rect.right, width: rect.width }
+      ? { left: rect.left, right: rect.right, width: rect.width }
       : null;
     return plotRect.current;
   };
@@ -884,6 +938,28 @@ export function BarChart({
     const place = Math.floor(((rect.right - clientX) / rect.width) * count);
     return clamp(last - place, 0, last);
   };
+  const placeAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
+    if (!rect?.width) return 0;
+    const x = clamp(clientX - rect.left, 1, Math.max(1, rect.width - 1));
+    return ((rect.width - x) / rect.width) * count - 0.5;
+  };
+  const trackDirectly = (clientX: number) => {
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
+    cursor.jump(placeAt(clientX));
+    selectActive(pointAt(clientX));
+  };
+  const releaseCapture = (target: HTMLDivElement, pointerId: number) => {
+    if (target.hasPointerCapture?.(pointerId)) {
+      try {
+        target.releasePointerCapture(pointerId);
+      } catch {}
+    }
+  };
+  const isSyntheticMouse = (event: PointerEvent<HTMLDivElement>) =>
+    event.pointerType === "mouse" &&
+    performance.now() - lastTouchAtRef.current < 500;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && scrubbing) {
       event.preventDefault();
@@ -908,21 +984,118 @@ export function BarChart({
     event.preventDefault();
     selectActive(clamp(next, 0, last));
   };
-  const onPointerEnter = () => {
+  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    if (last < 0 || event.pointerType !== "mouse" || isSyntheticMouse(event))
+      return;
     readRect();
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (last < 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (dragRef.current !== null) return;
     if (event.pointerType !== "mouse")
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      lastTouchAtRef.current = performance.now();
     readRect();
-    selectActive(pointAt(event.clientX));
+    const isMouse = event.pointerType === "mouse";
+    dragRef.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      axis: isMouse ? "horizontal" : "pending",
+    };
+    directDragRef.current = true;
+    if (isMouse) {
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {}
+    }
+    trackDirectly(event.clientX);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === "mouse" || event.buttons)
+    if (last < 0) return;
+    const drag = dragRef.current;
+    if (drag) {
+      if (event.pointerId !== drag.pointerId) return;
+      if (drag.pointerType === "mouse" && event.buttons === 0) {
+        dragRef.current = null;
+        directDragRef.current = false;
+        releaseCapture(event.currentTarget, event.pointerId);
+        settleCursor(activeRef.current);
+        return;
+      }
+      if (drag.axis === "pending") {
+        const dx = Math.abs(event.clientX - drag.startX);
+        const dy = Math.abs(event.clientY - drag.startY);
+        if (dy > 6 && dy > dx) {
+          dragRef.current = null;
+          directDragRef.current = false;
+          plotRect.current = null;
+          selectActive(null);
+          return;
+        }
+        if (dx >= 4 && dx >= dy) {
+          drag.axis = "horizontal";
+          try {
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          } catch {}
+        }
+      }
+      trackDirectly(event.clientX);
+      return;
+    }
+    if (event.pointerType === "mouse" && !isSyntheticMouse(event)) {
       selectActive(pointAt(event.clientX));
+    }
   };
   const release = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse")
+      lastTouchAtRef.current = performance.now();
+    const drag = dragRef.current;
+    if (drag && event.pointerId === drag.pointerId) {
+      const wasMouse = drag.pointerType === "mouse";
+      dragRef.current = null;
+      directDragRef.current = false;
+      releaseCapture(event.currentTarget, event.pointerId);
+      if (!wasMouse) {
+        plotRect.current = null;
+        selectActive(null);
+        return;
+      }
+      const rect = event.currentTarget.getBoundingClientRect();
+      const inside =
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      if (!inside) {
+        plotRect.current = null;
+        selectActive(null);
+      } else {
+        settleCursor(activeRef.current);
+      }
+      return;
+    }
     if (event.pointerType !== "mouse") {
+      plotRect.current = null;
+      selectActive(null);
+    }
+  };
+  const cancelDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse")
+      lastTouchAtRef.current = performance.now();
+    const shouldRelease =
+      dragRef.current !== null && event.pointerId === dragRef.current.pointerId;
+    dragRef.current = null;
+    directDragRef.current = false;
+    plotRect.current = null;
+    if (shouldRelease) releaseCapture(event.currentTarget, event.pointerId);
+    selectActive(null);
+  };
+  const onLostPointerCapture = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current && event.pointerId === dragRef.current.pointerId) {
+      dragRef.current = null;
+      directDragRef.current = false;
       plotRect.current = null;
       selectActive(null);
     }
@@ -1133,12 +1306,10 @@ export function BarChart({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={release}
-          onPointerCancel={() => {
-            plotRect.current = null;
-            selectActive(null);
-          }}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={onLostPointerCapture}
           onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") {
+            if (event.pointerType === "mouse" && !dragRef.current) {
               plotRect.current = null;
               selectActive(null);
             }

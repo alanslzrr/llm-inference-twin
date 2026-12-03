@@ -15,6 +15,7 @@
   line-height: var(--leading-body);
   white-space: nowrap;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
     color var(--duration-fast) var(--ease-standard),
@@ -150,6 +151,15 @@
 .sm {
   min-height: var(--control-height-sm);
   padding-inline: var(--space-3);
+}
+.sm::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
 }
 .lg {
   min-height: var(--control-height-lg);

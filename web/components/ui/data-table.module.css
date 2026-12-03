@@ -110,6 +110,7 @@
 }
 
 .sortButton {
+  position: relative;
   display: flex;
   width: 100%;
   height: 44px;
@@ -122,6 +123,7 @@
   font: inherit;
   letter-spacing: inherit;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .table th[data-numeric] .sortButton {
@@ -226,8 +228,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    padding: var(--space-1) var(--space-2);
+    padding: 6px var(--space-2);
     overflow-x: auto;
+    overscroll-behavior-x: contain;
     border-bottom: 1px solid var(--border);
     scrollbar-width: none;
   }
@@ -250,6 +253,11 @@
     transition:
       background-color var(--duration-fast) var(--ease-standard),
       color var(--duration-fast) var(--ease-standard);
+  }
+  .table th .sortButton::before {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
   }
   .table th[data-sorted] .sortButton {
     background: var(--surface-muted);

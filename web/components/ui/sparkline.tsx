@@ -119,6 +119,17 @@ const reducedFade = {
   duration: motionTokens.duration.instant,
   ease: [...motionTokens.ease.standard],
 } as const;
+const glide = (() => {
+  const { visualDuration, bounce } = motionTokens.spring.snappy;
+  const root = (2 * Math.PI) / (visualDuration * 1.2);
+  return {
+    type: "spring" as const,
+    stiffness: root * root,
+    damping: 2 * (1 - bounce) * root,
+    restDelta: 0.0001,
+    restSpeed: 0.0002,
+  };
+})();
 
 type Chunk = { slot: string; key: string; text: string };
 /** A number keeps its unchanged digits still, keyed by place from the right. Words key on everything up to them, so only the first changed word and what follows it roll. */
@@ -396,8 +407,20 @@ export function Sparkline({
   });
   const plotRect = useRef<{ left: number; width: number } | null>(null);
   const activeRef = useRef<number | null>(active);
+  const reducedRef = useRef(reduceMotion);
+  const dragRef = useRef<{
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    axis: "pending" | "horizontal";
+  } | null>(null);
+  const directDragRef = useRef(false);
+  const cursorAnimRef = useRef<{ stop: () => void } | null>(null);
+  const lastTouchAtRef = useRef(-Infinity);
   useLayoutEffect(() => {
     activeRef.current = active;
+    reducedRef.current = reduceMotion;
   });
   const drawn = useMotionValue(0),
     cursor = useMotionValue(1);
@@ -513,16 +536,49 @@ export function Sparkline({
     return () => controls.stop();
   }, [paintShape, reduceMotion, target]);
 
-  // The cursor springs to the scrubbed point and rides the line between points; leaving sends it home to the latest value.
+  // Direct drags follow the pointer 1:1 along the line; discrete jumps and release-to-rest glide smoothly.
+  const settleCursor = useCallback(
+    (targetIndex: number | null) => {
+      cursorAnimRef.current?.stop();
+      cursorAnimRef.current = null;
+      const to = targetIndex === null || last === 0 ? 1 : targetIndex / last;
+      if (reducedRef.current) {
+        cursor.jump(to);
+        paintCursor();
+        return;
+      }
+      const controls = animate(cursor, to, glide);
+      cursorAnimRef.current = controls;
+    },
+    [cursor, last, paintCursor],
+  );
   useEffect(() => {
+    if (directDragRef.current) return;
+    if (empty || !interactive) {
+      dragRef.current = null;
+      directDragRef.current = false;
+    }
     const to = index === null || last === 0 ? 1 : index / last;
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
     if (reduceMotion) {
       cursor.jump(to);
+      paintCursor();
       return;
     }
-    const controls = animate(cursor, to, motionTokens.spring.snappy);
-    return () => controls.stop();
-  }, [cursor, index, last, reduceMotion]);
+    const controls = animate(cursor, to, glide);
+    cursorAnimRef.current = controls;
+    return () => {
+      controls.stop();
+      if (cursorAnimRef.current === controls) cursorAnimRef.current = null;
+    };
+  }, [cursor, empty, index, interactive, last, paintCursor, reduceMotion]);
+  useEffect(
+    () => () => {
+      cursorAnimRef.current?.stop();
+    },
+    [],
+  );
 
   const scrubbing = index !== null;
   const format = (at: number) =>
@@ -560,6 +616,35 @@ export function Sparkline({
         )
       : last;
   };
+  const ratioAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
+    if (!rect?.width) return 1;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  };
+  const trackDirectly = (clientX: number) => {
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
+    const ratio = ratioAt(clientX);
+    const unchanged = cursor.get() === ratio;
+    cursor.jump(ratio);
+    if (unchanged) paintCursor();
+    selectActive(pointAt(clientX));
+  };
+  const releaseCapture = (target: HTMLDivElement, pointerId: number) => {
+    if (target.hasPointerCapture?.(pointerId)) {
+      try {
+        target.releasePointerCapture(pointerId);
+      } catch {}
+    }
+  };
+  const isSyntheticMouse = (event: PointerEvent<HTMLDivElement>) =>
+    event.pointerType === "mouse" &&
+    performance.now() - lastTouchAtRef.current < 500;
+  const finishToRest = () => {
+    const wasNull = activeRef.current === null;
+    selectActive(null);
+    if (wasNull) settleCursor(null);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && scrubbing) {
       event.preventDefault();
@@ -594,34 +679,131 @@ export function Sparkline({
           "aria-valuemax": last + 1,
           "aria-valuenow": (index ?? last) + 1,
           "aria-valuetext": `${when ?? (index === null ? "Latest" : `Point ${index + 1} of ${last + 1}`)}: ${point}`,
-          onPointerEnter: () => {
+          onPointerEnter: (event: PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType !== "mouse" || isSyntheticMouse(event))
+              return;
             readRect();
           },
           onPointerDown: (event: PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType === "mouse" && event.button !== 0) return;
+            if (dragRef.current !== null) return;
             if (event.pointerType !== "mouse")
-              event.currentTarget.setPointerCapture?.(event.pointerId);
+              lastTouchAtRef.current = performance.now();
             readRect();
-            selectActive(pointAt(event.clientX));
+            const isMouse = event.pointerType === "mouse";
+            dragRef.current = {
+              pointerId: event.pointerId,
+              pointerType: event.pointerType,
+              startX: event.clientX,
+              startY: event.clientY,
+              axis: isMouse ? "horizontal" : "pending",
+            };
+            directDragRef.current = true;
+            if (isMouse) {
+              try {
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+              } catch {}
+            }
+            trackDirectly(event.clientX);
           },
           onPointerMove: (event: PointerEvent<HTMLDivElement>) => {
-            if (event.pointerType === "mouse" || event.buttons)
+            const drag = dragRef.current;
+            if (drag) {
+              if (event.pointerId !== drag.pointerId) return;
+              if (drag.pointerType === "mouse" && event.buttons === 0) {
+                dragRef.current = null;
+                directDragRef.current = false;
+                releaseCapture(event.currentTarget, event.pointerId);
+                settleCursor(activeRef.current);
+                return;
+              }
+              if (drag.axis === "pending") {
+                const dx = Math.abs(event.clientX - drag.startX);
+                const dy = Math.abs(event.clientY - drag.startY);
+                if (dy > 6 && dy > dx) {
+                  dragRef.current = null;
+                  directDragRef.current = false;
+                  plotRect.current = null;
+                  finishToRest();
+                  return;
+                }
+                if (dx >= 4 && dx >= dy) {
+                  drag.axis = "horizontal";
+                  try {
+                    event.currentTarget.setPointerCapture?.(event.pointerId);
+                  } catch {}
+                }
+              }
+              trackDirectly(event.clientX);
+              return;
+            }
+            if (event.pointerType === "mouse" && !isSyntheticMouse(event)) {
               selectActive(pointAt(event.clientX));
+            }
           },
           onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType !== "mouse")
+              lastTouchAtRef.current = performance.now();
+            const drag = dragRef.current;
+            if (drag && event.pointerId === drag.pointerId) {
+              const wasMouse = drag.pointerType === "mouse";
+              dragRef.current = null;
+              directDragRef.current = false;
+              releaseCapture(event.currentTarget, event.pointerId);
+              if (!wasMouse) {
+                plotRect.current = null;
+                finishToRest();
+                return;
+              }
+              const rect = plot.current?.getBoundingClientRect();
+              const inside =
+                !!rect &&
+                event.clientX >= rect.left &&
+                event.clientX <= rect.right &&
+                event.clientY >= rect.top &&
+                event.clientY <= rect.bottom;
+              if (!inside) {
+                plotRect.current = null;
+                finishToRest();
+              } else {
+                settleCursor(activeRef.current);
+              }
+              return;
+            }
             if (event.pointerType !== "mouse") {
               plotRect.current = null;
-              selectActive(null);
+              finishToRest();
             }
           },
           onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
-            if (event.pointerType === "mouse") {
+            if (event.pointerType === "mouse" && !dragRef.current) {
               plotRect.current = null;
-              selectActive(null);
+              finishToRest();
             }
           },
-          onPointerCancel: () => {
+          onPointerCancel: (event: PointerEvent<HTMLDivElement>) => {
+            if (event.pointerType !== "mouse")
+              lastTouchAtRef.current = performance.now();
+            const shouldRelease =
+              dragRef.current !== null &&
+              event.pointerId === dragRef.current.pointerId;
+            dragRef.current = null;
+            directDragRef.current = false;
             plotRect.current = null;
-            selectActive(null);
+            if (shouldRelease)
+              releaseCapture(event.currentTarget, event.pointerId);
+            finishToRest();
+          },
+          onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => {
+            if (
+              dragRef.current &&
+              event.pointerId === dragRef.current.pointerId
+            ) {
+              dragRef.current = null;
+              directDragRef.current = false;
+              plotRect.current = null;
+              finishToRest();
+            }
           },
           onBlur: () => selectActive(null),
           onKeyDown,

@@ -18,6 +18,7 @@
   color: var(--control-glyph);
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 /* The square is the only part that reacts to a press, so the hit area and label never move. */
@@ -99,12 +100,22 @@
   padding-top: calc((var(--control-height-md) - var(--text-sm) * 1.4) / 2);
 }
 .copy label {
+  position: relative;
   color: var(--foreground);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  .copy label::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .visual,

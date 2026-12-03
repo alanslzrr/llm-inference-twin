@@ -17,6 +17,7 @@
   margin-inline: -8px;
 }
 .toggle {
+  position: relative;
   display: inline-flex;
   min-height: 32px;
   align-items: center;
@@ -30,6 +31,7 @@
   font: inherit;
   font-size: var(--text-sm);
   line-height: var(--leading-body);
+  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition:
     color var(--duration-fast) var(--ease-standard),
@@ -87,6 +89,20 @@
   .toggle:hover {
     background: color-mix(in oklab, var(--foreground) 5%, transparent);
     color: var(--foreground);
+  }
+}
+@media (pointer: coarse) {
+  .legend {
+    gap: 12px 4px;
+  }
+  .toggle::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
   }
 }
 

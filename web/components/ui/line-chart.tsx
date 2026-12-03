@@ -486,8 +486,20 @@ export function LineChart({
   const [plotWidth, setPlotWidth] = useState(0);
   const plotRect = useRef<{ left: number; width: number } | null>(null);
   const activeRef = useRef<number | null>(active);
+  const reducedRef = useRef(reduced);
+  const dragRef = useRef<{
+    pointerId: number;
+    pointerType: string;
+    startX: number;
+    startY: number;
+    axis: "pending" | "horizontal";
+  } | null>(null);
+  const directDragRef = useRef(false);
+  const cursorAnimRef = useRef<{ stop: () => void } | null>(null);
+  const lastTouchAtRef = useRef(-Infinity);
   useLayoutEffect(() => {
     activeRef.current = active;
+    reducedRef.current = reduced;
   });
   const tipSize = useRef({ w: 0, h: 0 });
   const tracks = useRef(new Map<string, Track>());
@@ -531,12 +543,27 @@ export function LineChart({
     const { w: tw, h: th } = tipSize.current;
     let x = cx + GAP;
     if (x + tw > w) x = cx - GAP - tw;
-    tipTargetX.set(clamp(x, 0, Math.max(0, w - tw)));
+    const nextTipX = clamp(x, 0, Math.max(0, w - tw));
+    tipTargetX.set(nextTipX);
     const middle = dotYs.length
       ? dotYs.reduce((sum, value) => sum + value, 0) / dotYs.length
       : height / 2;
-    tipTargetY.set(clamp(middle - th / 2, 0, Math.max(0, height - th)));
-  }, [cursor, height, scale.max, scale.min, tipTargetX, tipTargetY]);
+    const nextTipY = clamp(middle - th / 2, 0, Math.max(0, height - th));
+    tipTargetY.set(nextTipY);
+    if (directDragRef.current || reducedRef.current) {
+      tipSpringX.jump(nextTipX);
+      tipSpringY.jump(nextTipY);
+    }
+  }, [
+    cursor,
+    height,
+    scale.max,
+    scale.min,
+    tipSpringX,
+    tipSpringY,
+    tipTargetX,
+    tipTargetY,
+  ]);
 
   const paintClip = useCallback(() => {
     const w = width.current;
@@ -743,33 +770,74 @@ export function LineChart({
     return () => controls.stop();
   }, [drawn, empty, inView, reduced]);
 
-  // The crosshair appears on the first scrubbed point and glides between the ones after it; the tooltip follows on its own spring.
+  // Direct drags move the crosshair 1:1 with the pointer; discrete hover/keyboard jumps glide smoothly.
   const wasScrubbing = useRef(false);
+  const settleCursor = useCallback(
+    (targetIndex: number | null) => {
+      cursorAnimRef.current?.stop();
+      cursorAnimRef.current = null;
+      if (targetIndex === null) return;
+      const to = last > 0 ? targetIndex / last : 0.5;
+      if (reducedRef.current) {
+        cursor.jump(to);
+        paintCursor();
+        return;
+      }
+      const controls = animate(cursor, to, glide);
+      cursorAnimRef.current = controls;
+    },
+    [cursor, last, paintCursor],
+  );
   useEffect(() => {
     if (index === null) {
       wasScrubbing.current = false;
+      cursorAnimRef.current?.stop();
+      cursorAnimRef.current = null;
+      if (empty) {
+        dragRef.current = null;
+        directDragRef.current = false;
+      }
+      return;
+    }
+    if (directDragRef.current) {
+      wasScrubbing.current = true;
       return;
     }
     const to = last > 0 ? index / last : 0.5;
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
     if (reduced || !wasScrubbing.current) {
       cursor.jump(to);
+      paintCursor();
       tipSpringX.jump(tipTargetX.get());
       tipSpringY.jump(tipTargetY.get());
     }
     wasScrubbing.current = true;
     if (reduced) return;
     const controls = animate(cursor, to, glide);
-    return () => controls.stop();
+    cursorAnimRef.current = controls;
+    return () => {
+      controls.stop();
+      if (cursorAnimRef.current === controls) cursorAnimRef.current = null;
+    };
   }, [
     cursor,
+    empty,
     index,
     last,
+    paintCursor,
     reduced,
     tipSpringX,
     tipSpringY,
     tipTargetX,
     tipTargetY,
   ]);
+  useEffect(
+    () => () => {
+      cursorAnimRef.current?.stop();
+    },
+    [],
+  );
 
   const onActive = useRef(onActiveChange);
   useLayoutEffect(() => {
@@ -837,19 +905,146 @@ export function LineChart({
     event.preventDefault();
     selectActive(clamp(next, 0, last));
   };
-  const onPointerEnter = () => {
-    if (!empty) readRect();
+  const ratioAt = (clientX: number) => {
+    const rect = plotRect.current ?? readRect();
+    if (!rect?.width) return last > 0 ? 1 : 0.5;
+    return clamp((clientX - rect.left) / rect.width, 0, 1);
+  };
+  const trackDirectly = (clientX: number) => {
+    cursorAnimRef.current?.stop();
+    cursorAnimRef.current = null;
+    const ratio = ratioAt(clientX);
+    const unchanged = cursor.get() === ratio;
+    cursor.jump(ratio);
+    if (unchanged) paintCursor();
+    selectActive(pointAt(clientX));
+  };
+  const releaseCapture = (target: HTMLDivElement, pointerId: number) => {
+    if (target.hasPointerCapture?.(pointerId)) {
+      try {
+        target.releasePointerCapture(pointerId);
+      } catch {}
+    }
+  };
+  const cancelDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse")
+      lastTouchAtRef.current = performance.now();
+    const shouldRelease =
+      dragRef.current !== null && event.pointerId === dragRef.current.pointerId;
+    dragRef.current = null;
+    directDragRef.current = false;
+    plotRect.current = null;
+    if (shouldRelease) releaseCapture(event.currentTarget, event.pointerId);
+    selectActive(null);
+  };
+  const isSyntheticMouse = (event: PointerEvent<HTMLDivElement>) =>
+    event.pointerType === "mouse" &&
+    performance.now() - lastTouchAtRef.current < 500;
+  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    if (empty || event.pointerType !== "mouse" || isSyntheticMouse(event))
+      return;
+    readRect();
   };
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (empty) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (dragRef.current !== null) return;
     if (event.pointerType !== "mouse")
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      lastTouchAtRef.current = performance.now();
     readRect();
-    selectActive(pointAt(event.clientX));
+    const isMouse = event.pointerType === "mouse";
+    dragRef.current = {
+      pointerId: event.pointerId,
+      pointerType: event.pointerType,
+      startX: event.clientX,
+      startY: event.clientY,
+      axis: isMouse ? "horizontal" : "pending",
+    };
+    directDragRef.current = true;
+    if (isMouse) {
+      try {
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+      } catch {}
+    }
+    trackDirectly(event.clientX);
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!empty && (event.pointerType === "mouse" || event.buttons))
+    if (empty) return;
+    const drag = dragRef.current;
+    if (drag) {
+      if (event.pointerId !== drag.pointerId) return;
+      if (drag.pointerType === "mouse" && event.buttons === 0) {
+        dragRef.current = null;
+        directDragRef.current = false;
+        releaseCapture(event.currentTarget, event.pointerId);
+        settleCursor(activeRef.current);
+        return;
+      }
+      if (drag.axis === "pending") {
+        const dx = Math.abs(event.clientX - drag.startX);
+        const dy = Math.abs(event.clientY - drag.startY);
+        if (dy > 6 && dy > dx) {
+          dragRef.current = null;
+          directDragRef.current = false;
+          plotRect.current = null;
+          selectActive(null);
+          return;
+        }
+        if (dx >= 4 && dx >= dy) {
+          drag.axis = "horizontal";
+          try {
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          } catch {}
+        }
+      }
+      trackDirectly(event.clientX);
+      return;
+    }
+    if (event.pointerType === "mouse" && !isSyntheticMouse(event)) {
       selectActive(pointAt(event.clientX));
+    }
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse")
+      lastTouchAtRef.current = performance.now();
+    const drag = dragRef.current;
+    if (drag && event.pointerId === drag.pointerId) {
+      const wasMouse = drag.pointerType === "mouse";
+      dragRef.current = null;
+      directDragRef.current = false;
+      releaseCapture(event.currentTarget, event.pointerId);
+      if (!wasMouse) {
+        plotRect.current = null;
+        selectActive(null);
+        return;
+      }
+      const rect = plot.current?.getBoundingClientRect();
+      const inside =
+        !!rect &&
+        event.clientX >= rect.left &&
+        event.clientX <= rect.right &&
+        event.clientY >= rect.top &&
+        event.clientY <= rect.bottom;
+      if (!inside) {
+        plotRect.current = null;
+        selectActive(null);
+      } else {
+        settleCursor(activeRef.current);
+      }
+      return;
+    }
+    if (event.pointerType !== "mouse") {
+      plotRect.current = null;
+      selectActive(null);
+    }
+  };
+  const onLostPointerCapture = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current && event.pointerId === dragRef.current.pointerId) {
+      dragRef.current = null;
+      directDragRef.current = false;
+      plotRect.current = null;
+      selectActive(null);
+    }
   };
 
   const format = (value: number, line: LineChartSeries) =>
@@ -923,18 +1118,11 @@ export function LineChart({
           onPointerEnter={onPointerEnter}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={(event) => {
-            if (event.pointerType !== "mouse") {
-              plotRect.current = null;
-              selectActive(null);
-            }
-          }}
-          onPointerCancel={() => {
-            plotRect.current = null;
-            selectActive(null);
-          }}
+          onPointerUp={onPointerUp}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={onLostPointerCapture}
           onPointerLeave={(event) => {
-            if (event.pointerType === "mouse") {
+            if (event.pointerType === "mouse" && !dragRef.current) {
               plotRect.current = null;
               selectActive(null);
             }

@@ -94,6 +94,7 @@
   touch-action: pan-y;
   cursor: default;
   user-select: none;
+  -webkit-user-select: none;
 }
 .plot:focus-visible {
   --focus-outline-offset: 8px;

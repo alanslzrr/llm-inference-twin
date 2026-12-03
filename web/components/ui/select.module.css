@@ -26,6 +26,8 @@
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     border-color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard);
@@ -126,6 +128,7 @@
 }
 .viewport {
   padding: 2px 0;
+  overscroll-behavior: contain;
 }
 .item {
   position: relative;
@@ -140,9 +143,16 @@
   cursor: default;
   outline: none;
   user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--duration-instant) var(--ease-standard),
     color var(--duration-instant) var(--ease-standard);
+}
+@media (pointer: coarse) {
+  .item {
+    min-height: var(--control-height-md);
+  }
 }
 .item[data-highlighted] {
   background: var(--surface-muted);
