@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { components } from "../lib/api.generated";
-import { label, states, terminal, tone } from "../lib/labels";
+import { label, profileShort, states, terminal, tone } from "../lib/labels";
 import {
   number,
   percent,
@@ -61,6 +61,8 @@ const abstentions: Record<string, string> = {
   outside_training_bounds: "fuera del dominio calibrado",
   insufficient_samples: "menos de 100 envíos",
 };
+const profileName = (name: string) => profileShort[name] ?? name;
+
 const timings: Record<string, string> = {
   server_drain_s: "Drenaje",
   restart_s: "Reinicio",
@@ -116,8 +118,10 @@ export function ConfirmChange({
   const [error, setError] = useState<string | null>(null);
   const currentSeqs = profiles?.[current]?.max_num_seqs;
   const targetSeqs = profiles?.[target]?.max_num_seqs;
+  const currentLabel = profileName(current);
+  const targetLabel = profileName(target);
   const details: [string, string][] = [
-    ["Perfil", `${current} → ${target}`],
+    ["Perfil", `${currentLabel} → ${targetLabel}`],
     ...(currentSeqs !== undefined && targetSeqs !== undefined
       ? ([["Secuencias máximas", `${currentSeqs} → ${targetSeqs}`]] as [
           string,
@@ -160,12 +164,12 @@ export function ConfirmChange({
   return (
     <div className="callout">
       <h3>
-        Cambiar de {current} a {target}
+        Cambiar de {currentLabel} a {targetLabel}
       </h3>
       <Details compact items={details} />
       <p>
         Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
-        motor con {target} y reanuda la carga donde quedó.
+        motor con {targetLabel} y reanuda la carga donde quedó.
       </p>
       {forecastIndex !== null && (
         <p className="muted">
@@ -179,12 +183,12 @@ export function ConfirmChange({
         </p>
       )}
       <Checkbox
-        label={`Autorizo reiniciar el motor con el perfil ${target}.`}
+        label={`Autorizo reiniciar el motor con el perfil ${targetLabel}.`}
         checked={confirmed}
         onCheckedChange={(value) => setConfirmed(value === true)}
       />
       <Button disabled={!confirmed} loading={busy} onClick={() => void apply()}>
-        Aplicar {target}
+        Aplicar {targetLabel}
       </Button>
     </div>
   );
@@ -217,7 +221,7 @@ export function ChangeStatus({ id }: { id: string }) {
     <section className="subsection" aria-label="Seguimiento del cambio">
       <div className="subsection-header">
         <h3>
-          {data.previous} → {data.profile}
+          {profileName(data.previous)} → {profileName(data.profile)}
         </h3>
         <Badge tone={tone(data.state)} role="status">
           {label(phases, data.state)}
@@ -297,7 +301,7 @@ function Assessment({
             const applied = profile === change.profile;
             const predicted = e.predicted?.[profile];
             return {
-              profile: `${profile}${applied ? " · aplicado" : ""}`,
+              profile: `${profileName(profile)}${applied ? " · aplicado" : ""}`,
               predicted: predicted
                 ? seconds(predicted.p95_ttft_ms)
                 : (abstentions[e.abstentions?.[profile] ?? ""] ?? "—"),
@@ -306,21 +310,32 @@ function Assessment({
                 applied && e.relative_errors?.p95_ttft_ms !== undefined
                   ? percent(e.relative_errors.p95_ttft_ms)
                   : "—",
-              throughput: `${number(predicted?.completed_requests_per_second)} / ${
+              throughput: `${number(predicted?.completed_requests_per_second, 2)} / ${
                 applied
-                  ? number(e.observed?.completed_requests_per_second)
+                  ? number(e.observed?.completed_requests_per_second, 2)
                   : "—"
               }`,
             };
           })}
           columns={[
             { key: "profile", label: "Perfil", sortable: false },
-            { key: "predicted", label: "P95 previsto", sortable: false },
-            { key: "observed", label: "P95 observado", sortable: false },
-            { key: "error", label: "Error", sortable: false },
+            {
+              key: "predicted",
+              label: "P95 previsto",
+              numeric: true,
+              sortable: false,
+            },
+            {
+              key: "observed",
+              label: "P95 observado",
+              numeric: true,
+              sortable: false,
+            },
+            { key: "error", label: "Error", numeric: true, sortable: false },
             {
               key: "throughput",
-              label: "Completadas/s previstas / observadas",
+              label: "Completadas/s (prev. / obs.)",
+              numeric: true,
               sortable: false,
             },
           ]}
@@ -348,20 +363,21 @@ export function ProfileControl({
   effective,
   pendingId,
   profiles,
+  embedded = false,
 }: {
   experimentId: string | null;
   effective: string | null;
   pendingId: string | null;
   profiles: Record<string, { max_num_seqs: number }>;
+  embedded?: boolean;
 }) {
   const [target, setTarget] = useState<string | null>(null);
   const [followed, setFollowed] = useState<string | null>(null);
   const latest = useRead<Change[]>("/api/profile-changes?limit=1", 5000);
   const shown = pendingId ?? followed ?? latest.data?.[0]?.id ?? null;
   const ready = !!experimentId && !!effective && !pendingId;
-  return (
-    <section className="subsection" aria-labelledby="change-title">
-      <h3 id="change-title">Cambio de perfil</h3>
+  const content = (
+    <>
       {experimentId && !pendingId && (
         <NextWindow
           experimentId={experimentId}
@@ -385,7 +401,7 @@ export function ProfileControl({
                 aria-pressed={target === p}
                 onClick={() => setTarget(p)}
               >
-                Cambiar a {p}
+                Cambiar a {profileName(p)}
               </Button>
             ))}
         </div>
@@ -409,6 +425,13 @@ export function ProfileControl({
         />
       )}
       {shown && <ChangeStatus key={shown} id={shown} />}
+    </>
+  );
+  if (embedded) return <div className="subsection">{content}</div>;
+  return (
+    <section className="subsection" aria-labelledby="change-title">
+      <h3 id="change-title">Cambio de perfil</h3>
+      {content}
     </section>
   );
 }

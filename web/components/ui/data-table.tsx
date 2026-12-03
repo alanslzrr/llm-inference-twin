@@ -31,6 +31,8 @@ type DataTableProps<T extends Record<string, unknown>> = {
   /** Accessible name of the scrolling region and the table. */
   label: string;
   emptyMessage?: string;
+  /** Optional vertical scroll cap on desktop (in CSS pixels) with sticky column headers. */
+  maxHeight?: number;
 };
 
 const collator = new Intl.Collator("es", {
@@ -103,6 +105,7 @@ export function DataTable<T extends Record<string, unknown>>({
   rowKey,
   label,
   emptyMessage = "Sin filas",
+  maxHeight,
 }: DataTableProps<T>) {
   const reduced = useReducedMotion() ?? false;
   const tableRef = useRef<HTMLTableElement>(null);
@@ -154,45 +157,7 @@ export function DataTable<T extends Record<string, unknown>>({
   );
   const keys = sortedRows.map((row) => String(row[rowKey]));
   const order = keys.join("\u0000");
-
-  // Measure the natural column widths once, then hold them with a fixed layout so nothing reflows while rows move.
-  const signature = columns.map((column) => column.key).join("\u0000");
-  const [locked, setLocked] = useState<{
-    signature: string;
-    widths: Record<string, number>;
-  } | null>(null);
-  const widths = locked?.signature === signature ? locked.widths : null;
-  useLayoutEffect(() => {
-    const table = tableRef.current;
-    if (!table || widths) return;
-    const measure = () => {
-      const total = table.getBoundingClientRect().width;
-      if (!total || getComputedStyle(table).display !== "table") return false;
-      const next: Record<string, number> = {};
-      table
-        .querySelectorAll<HTMLElement>("thead th[data-key]")
-        .forEach((cell) => {
-          next[cell.dataset.key ?? ""] =
-            (cell.getBoundingClientRect().width / total) * 100;
-        });
-      setLocked({ signature, widths: next });
-      return true;
-    };
-    // Lock only after the rendered font faces settle, never from fallback metrics.
-    let cancelled = false;
-    const observer = new ResizeObserver(() => {
-      if (document.fonts.status === "loaded" && measure())
-        observer.disconnect();
-    });
-    observer.observe(table);
-    void document.fonts.ready.then(() => {
-      if (!cancelled && measure()) observer.disconnect();
-    });
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [signature, widths]);
+  const hasSortable = columns.some((column) => column.sortable !== false);
 
   // A still tint under the sorted column fills the gaps that open while rows pass each other.
   const [band, setBand] = useState<{ left: number; width: number } | null>(
@@ -249,7 +214,7 @@ export function DataTable<T extends Record<string, unknown>>({
     const observer = new ResizeObserver(update);
     observer.observe(table);
     return () => observer.disconnect();
-  }, [reduced, sort?.key, widths]);
+  }, [reduced, sort?.key]);
 
   function sortBy(column: DataColumn<T>) {
     const next: SortState = {
@@ -270,6 +235,14 @@ export function DataTable<T extends Record<string, unknown>>({
         role="region"
         aria-label={label}
         tabIndex={0}
+        data-bounded={maxHeight ? "" : undefined}
+        style={
+          maxHeight
+            ? ({
+                "--table-max-height": `${maxHeight}px`,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {band ? (
           <span
@@ -282,20 +255,9 @@ export function DataTable<T extends Record<string, unknown>>({
           ref={tableRef}
           role="table"
           className={styles.table}
-          data-fixed={widths ? "" : undefined}
+          data-has-sort={hasSortable || undefined}
         >
           <caption>{label}</caption>
-          <colgroup>
-            {columns.map((column, index) => (
-              <col
-                key={column.key}
-                style={{
-                  width:
-                    widths && index > 0 ? `${widths[column.key]}%` : undefined,
-                }}
-              />
-            ))}
-          </colgroup>
           <thead role="rowgroup">
             <tr role="row">
               {columns.map((column) => {

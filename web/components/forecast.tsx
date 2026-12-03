@@ -1,5 +1,6 @@
 "use client";
 import type { components } from "../lib/api.generated";
+import { profileShort } from "../lib/labels";
 import { number, seconds, useRead } from "../lib/observation";
 import { Panel } from "./page";
 import { ConfirmChange } from "./profile-change";
@@ -84,19 +85,19 @@ export function NextWindow({
             {number(latest.horizon_end_s, 0)}
             {latest.segment ? ` del tramo ${latest.segment + 1}` : ""} · solo
             con lo observado hasta su inicio · perfil actual{" "}
-            {latest.current_profile}.
+            {profileShort[latest.current_profile] ?? latest.current_profile}.
           </p>
           <DataTable
             label="Previsión por perfil"
             rowKey="profile"
             rows={Object.entries(predictions).map(([profile, p]) => ({
-              profile,
+              profile: profileShort[profile] ?? profile,
               p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
               margin: p.values
                 ? seconds(p.values.p95_ttft_ms - latest.slo_p95_ttft_ms)
                 : "—",
               throughput: p.values
-                ? number(p.values.completed_requests_per_second)
+                ? number(p.values.completed_requests_per_second, 2)
                 : "—",
               state: p.values
                 ? "Evaluable"
@@ -131,7 +132,9 @@ export function NextWindow({
           <p>
             <strong>
               {decisions[advice.decision] ?? advice.decision}
-              {advice.decision === "change" ? ` ${advice.profile}` : ""}
+              {advice.decision === "change" && advice.profile
+                ? ` ${profileShort[advice.profile] ?? advice.profile}`
+                : ""}
             </strong>
             . {explain(advice.reasons[0] ?? null)}
             {advice.limitations.includes("no_profile_meets_slo") &&
@@ -167,7 +170,7 @@ export function NextWindow({
       aria-label="Previsión de la próxima ventana"
     >
       <div className="subsection-header">
-        <h4>Previsión de la próxima ventana</h4>
+        <h3>Previsión de la próxima ventana</h3>
         {badge}
       </div>
       {body}

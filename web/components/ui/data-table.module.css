@@ -17,6 +17,15 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
+.scroller[data-bounded] {
+  max-height: var(--table-max-height);
+  overflow-y: auto;
+}
+.scroller[data-bounded] .table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
 .band {
   position: absolute;
   top: 0;
@@ -28,16 +37,13 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  min-width: 560px;
+  min-width: 0;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--text-sm);
   line-height: var(--leading-body);
   letter-spacing: var(--tracking-body);
   text-align: left;
-}
-.table[data-fixed] {
-  table-layout: fixed;
 }
 .table caption,
 .srOnly {
@@ -82,8 +88,8 @@
   color: var(--foreground);
 }
 .table td {
-  height: 52px;
-  padding: 0 var(--space-4);
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
   color: var(--foreground);
   font-weight: 400;
@@ -190,6 +196,10 @@
   .scroller {
     overflow: visible;
   }
+  .scroller[data-bounded] {
+    max-height: none;
+    overflow: visible;
+  }
   .band {
     display: none;
   }
@@ -201,6 +211,10 @@
   }
   .table thead {
     display: block;
+  }
+  .table:not([data-has-sort]) thead,
+  .table thead th:not([data-sortable]) {
+    display: none;
   }
   /* The header becomes a strip of sort controls, so sorting stays one tap away on a phone. */
   .table thead tr {
