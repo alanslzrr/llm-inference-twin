@@ -728,8 +728,18 @@ export function Experiments() {
               { value: "concurrent", label: profileShort.concurrent },
             ]}
           />
-          <Input label="Desde" name="since" type="datetime-local" />
-          <Input label="Hasta" name="until" type="datetime-local" />
+          <Input
+            label="Desde"
+            name="since"
+            type="datetime-local"
+            enterKeyHint="next"
+          />
+          <Input
+            label="Hasta"
+            name="until"
+            type="datetime-local"
+            enterKeyHint="search"
+          />
           <Button variant="secondary" type="submit">
             Filtrar
           </Button>

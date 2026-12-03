@@ -20,6 +20,7 @@
 .scroller[data-bounded] {
   max-height: var(--table-max-height);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .scroller[data-bounded] .table thead th {
   position: sticky;

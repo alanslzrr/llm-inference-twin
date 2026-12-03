@@ -95,6 +95,7 @@
   cursor: default;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .plot:focus-visible {
   --focus-outline-offset: 8px;

@@ -11,11 +11,20 @@
 .content {
   position: fixed;
   z-index: 51;
-  inset: 0;
-  width: min(calc(100vw - var(--space-8)), 440px);
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  width: min(
+    calc(
+      100vw - var(--space-8) - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    ),
+    440px
+  );
   height: fit-content;
-  max-height: calc(100vh - var(--space-8));
-  max-height: calc(100dvh - var(--space-8));
+  max-height: calc(
+    100dvh - var(--space-8) - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
   margin: auto;
   overflow: auto;
   overscroll-behavior: contain;

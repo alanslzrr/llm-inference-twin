@@ -73,8 +73,10 @@ export function IntervalFilter() {
         label="Desde (s)"
         name="from_s"
         type="number"
+        inputMode="decimal"
         min="0"
         step="any"
+        enterKeyHint="next"
         defaultValue={search.get("from_s") ?? "0"}
       />
       <Input
@@ -82,8 +84,10 @@ export function IntervalFilter() {
         label="Hasta (s)"
         name="to_s"
         type="number"
+        inputMode="decimal"
         min="0"
         step="any"
+        enterKeyHint="search"
         defaultValue={search.get("to_s") ?? ""}
       />
       <Button variant="secondary" type="submit">

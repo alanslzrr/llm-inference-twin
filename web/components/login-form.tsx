@@ -45,7 +45,12 @@ export function LoginForm() {
         label="Correo electrónico"
         name="email"
         type="email"
+        inputMode="email"
         autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="next"
         required
         disabled={busy}
       />
@@ -53,6 +58,10 @@ export function LoginForm() {
         label="Contraseña"
         name="password"
         autoComplete="current-password"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="go"
         required
         disabled={busy}
       />

@@ -489,7 +489,13 @@ export function Scenarios({
           {error || sources.error}
         </p>
       )}
-      <div className="scenario-form">
+      <form
+        className="scenario-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (form.source_run_id && !busy) void calculate();
+        }}
+      >
         <div className="field-wide">
           <Select
             label="Carga registrada"
@@ -519,39 +525,45 @@ export function Scenarios({
         <Input
           label="Cambio de llegadas (%)"
           type="number"
+          inputMode="decimal"
           min={-50}
           max={100}
           step={5}
+          enterKeyHint="next"
           value={form.change_percent}
           onChange={(e) => set("change_percent", e.target.value)}
         />
         <Input
           label="Inicio del cambio (s)"
           type="number"
+          inputMode="numeric"
           min={0}
           step={60}
+          enterKeyHint="next"
           value={form.change_start_s}
           onChange={(e) => set("change_start_s", e.target.value)}
         />
         <Input
           label="Duración del cambio (s)"
           type="number"
+          inputMode="numeric"
           min={0}
           step={60}
+          enterKeyHint="go"
           value={form.change_seconds}
           onChange={(e) => set("change_seconds", e.target.value)}
         />
         <div className="scenario-submit">
           <Button
+            type="submit"
             className="wide"
             loading={busy}
             disabled={!form.source_run_id}
-            onClick={() => void calculate()}
           >
             Calcular escenario
           </Button>
         </div>
-      </div>
+      </form>
       <CollapsePresence open={!!shown}>
         {shown && (
           <Result

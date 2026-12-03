@@ -128,6 +128,9 @@ export function PasswordField({ label, ...props }: PasswordFieldProps) {
         <input
           data-ui-border-focus=""
           data-ui-reset-input=""
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           {...props}
           ref={inputRef}
           id={id}

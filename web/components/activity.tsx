@@ -225,9 +225,26 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
               })),
             ]}
           />
-          <Input label="Operador" name="actor" />
-          <Input label="Desde" name="since" type="datetime-local" />
-          <Input label="Hasta" name="until" type="datetime-local" />
+          <Input
+            label="Operador"
+            name="actor"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          <Input
+            label="Desde"
+            name="since"
+            type="datetime-local"
+            enterKeyHint="next"
+          />
+          <Input
+            label="Hasta"
+            name="until"
+            type="datetime-local"
+            enterKeyHint="search"
+          />
           <Button variant="secondary" type="submit">
             Filtrar actividad
           </Button>
