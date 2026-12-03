@@ -1,9 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "../lib/api.generated";
-import { actions, label, states } from "../lib/labels";
+import {
+  actions,
+  formatActivityDetail,
+  label,
+  profileShort,
+  states,
+} from "../lib/labels";
 import { useRead, useContextLink, date, type Page } from "../lib/observation";
 import { RefreshButton } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
@@ -15,8 +21,18 @@ type Activity = components["schemas"]["Activity"];
 type Change = components["schemas"]["ProfileChange"];
 const ALL = "all";
 
-function ActionDetail({ item }: { item: Activity }) {
+function ActionDetail({
+  item,
+  onClose,
+}: {
+  item: Activity;
+  onClose: () => void;
+}) {
   const link = useContextLink();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [item.seq]);
   const changes = useRead<Change[]>(
     item.experiment_id
       ? `/api/profile-changes?experiment_id=${item.experiment_id}&limit=10`
@@ -42,7 +58,7 @@ function ActionDetail({ item }: { item: Activity }) {
   const rows: [string, ReactNode][] = [
     ["Fecha", date(item.created_at)],
     ["Acción", label(actions, item.action)],
-    ["Detalle", item.detail ? label(states, item.detail) : "—"],
+    ["Detalle", formatActivityDetail(item.action, item.detail)],
     ["Operador", <code key="actor">{item.actor}</code>],
     [
       "Ejecución",
@@ -56,7 +72,7 @@ function ActionDetail({ item }: { item: Activity }) {
       ? ([
           [
             "Cambio de perfil",
-            `${related.previous} → ${related.profile} · ${label(states, related.state)}`,
+            `${profileShort[related.previous] ?? related.previous} → ${profileShort[related.profile] ?? related.profile} · ${label(states, related.state)}`,
           ],
           ...(related.scenario_id
             ? ([
@@ -80,8 +96,17 @@ function ActionDetail({ item }: { item: Activity }) {
       : []),
   ];
   return (
-    <section className="record" aria-label="Detalle de la acción">
-      <h2>Detalle de la acción</h2>
+    <section
+      ref={ref}
+      className="record detail-card"
+      aria-label="Detalle de la acción"
+    >
+      <div className="subsection-header">
+        <h2>Detalle de la acción</h2>
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Cerrar
+        </Button>
+      </div>
       <Details items={rows} />
       {(item.experiment_id || related) && (
         <div className="links">
@@ -189,6 +214,13 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             No se pudo actualizar: {error}
           </p>
         )}
+        {selected && (
+          <ActionDetail
+            key={selected.seq}
+            item={selected}
+            onClose={() => setSelected(null)}
+          />
+        )}
         {!data ? (
           <p className="muted">Cargando actividad…</p>
         ) : (
@@ -225,7 +257,11 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 key: "detail",
                 label: "Detalle",
                 sortable: false,
-                render: (v) => label(states, String(v ?? "")),
+                render: (_, item) => (
+                  <span title={item.detail ?? undefined}>
+                    {formatActivityDetail(item.action, item.detail)}
+                  </span>
+                ),
               },
               {
                 key: "actor",
@@ -280,7 +316,6 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             Siguiente
           </Button>
         </div>
-        {selected && <ActionDetail key={selected.seq} item={selected} />}
       </Panel>
     </>
   );

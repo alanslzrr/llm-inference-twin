@@ -334,22 +334,42 @@ code {
 .field-wide {
   grid-column: span 2;
 }
-.scenario-actions {
+.scenario-submit {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  align-items: flex-end;
+}
+.banner-title {
+  display: grid;
+  gap: 2px;
+}
+.banner-eyebrow {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.steps-hint {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 .chart-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  align-items: stretch;
   gap: var(--space-5);
   min-width: 0;
 }
 .chart-box {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
@@ -523,6 +543,9 @@ code {
 .links {
   gap: var(--space-5);
 }
+.cell-nowrap {
+  white-space: nowrap;
+}
 .cell-stack {
   display: grid;
   gap: 2px;
@@ -530,9 +553,22 @@ code {
 .cell-stack > span {
   white-space: nowrap;
 }
+.cell-reason {
+  min-width: 190px;
+  max-width: 300px;
+}
+.cell-reason > span {
+  white-space: normal;
+}
 .cell-stack small {
   color: var(--text-muted);
   font-size: var(--text-xs);
+}
+.detail-card {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  padding: var(--space-5);
+  background: var(--surface-muted);
 }
 .callout {
   display: grid;
