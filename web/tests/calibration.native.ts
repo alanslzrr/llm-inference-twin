@@ -64,13 +64,17 @@ test("native calibration status matches every measured trial and its published e
     db.close();
   }
   await page.goto("/gemelo");
-  await expect(page.getByText("Congelado", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Validado y congelado", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Calibración y validación" }).click();
   await expect(
     page.getByRole("cell", { name: "Superados", exact: true }),
   ).toHaveCount(2);
   await expect(
-    page.getByRole("cell", { name: "Informativo", exact: true }),
+    page.getByRole("cell", { name: "Referencia", exact: true }),
   ).toHaveCount(4);
+  await page.getByText(/Ensayos de la campaña/).click();
   for (const trial of status.trial_outcomes) {
     await expect(
       page.getByRole("link", { name: trial.run_id.slice(0, 8), exact: true }),
