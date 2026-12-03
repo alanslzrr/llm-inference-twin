@@ -16,23 +16,31 @@ import { Details, PageHeader, Panel } from "./page";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
+import { CollapsePresence, PresenceSwap } from "./ui/presence";
 import { Select } from "./ui/select";
+import { useLiveReducedMotion } from "./ui/use-live-reduced-motion";
 type Activity = components["schemas"]["Activity"];
 type Change = components["schemas"]["ProfileChange"];
 const ALL = "all";
 
 function ActionDetail({
   item,
+  direction,
   onClose,
 }: {
   item: Activity;
+  direction: number;
   onClose: () => void;
 }) {
   const link = useContextLink();
+  const reduced = useLiveReducedMotion();
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [item.seq]);
+    ref.current?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [item.seq, reduced]);
   const changes = useRead<Change[]>(
     item.experiment_id
       ? `/api/profile-changes?experiment_id=${item.experiment_id}&limit=10`
@@ -107,30 +115,34 @@ function ActionDetail({
           Cerrar
         </Button>
       </div>
-      <Details items={rows} />
-      {(item.experiment_id || related) && (
-        <div className="links">
-          {item.experiment_id && (
-            <Link href={link("/experimentos", item.experiment_id)}>
-              Ver ejecución
-            </Link>
-          )}
-          {related?.scenario_id && (
-            <Link
-              href={link("/gemelo", related.experiment_id, {
-                scenario: related.scenario_id,
-              })}
-            >
-              Ver escenario
-            </Link>
-          )}
-          {related && (
-            <Link href={link("/servicio", related.experiment_id)}>
-              Ver cambio en Servicio
-            </Link>
+      <PresenceSwap viewKey={String(item.seq)} direction={direction} axis="y">
+        <div className="record">
+          <Details items={rows} />
+          {(item.experiment_id || related) && (
+            <div className="links">
+              {item.experiment_id && (
+                <Link href={link("/experimentos", item.experiment_id)}>
+                  Ver ejecución
+                </Link>
+              )}
+              {related?.scenario_id && (
+                <Link
+                  href={link("/gemelo", related.experiment_id, {
+                    scenario: related.scenario_id,
+                  })}
+                >
+                  Ver escenario
+                </Link>
+              )}
+              {related && (
+                <Link href={link("/servicio", related.experiment_id)}>
+                  Ver cambio en Servicio
+                </Link>
+              )}
+            </div>
           )}
         </div>
-      )}
+      </PresenceSwap>
     </section>
   );
 }
@@ -146,6 +158,17 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<(string | null)[]>([]);
   const [selected, setSelected] = useState<Activity | null>(null);
+  const [detailState, setDetailState] = useState<{
+    item: Activity | null;
+    direction: number;
+  }>({ item: null, direction: 1 });
+  if (selected && selected.seq !== detailState.item?.seq) {
+    setDetailState({
+      item: selected,
+      direction:
+        detailState.item && selected.seq > detailState.item.seq ? -1 : 1,
+    });
+  }
   const params = new URLSearchParams(filters);
   params.set("limit", "20");
   if (experimentId) params.set("experiment_id", experimentId);
@@ -214,13 +237,15 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             No se pudo actualizar: {error}
           </p>
         )}
-        {selected && (
-          <ActionDetail
-            key={selected.seq}
-            item={selected}
-            onClose={() => setSelected(null)}
-          />
-        )}
+        <CollapsePresence open={!!selected}>
+          {detailState.item && (
+            <ActionDetail
+              item={detailState.item}
+              direction={detailState.direction}
+              onClose={() => setSelected(null)}
+            />
+          )}
+        </CollapsePresence>
         {!data ? (
           <p className="muted">Cargando actividad…</p>
         ) : (

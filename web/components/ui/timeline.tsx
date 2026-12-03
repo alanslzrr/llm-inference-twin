@@ -61,8 +61,9 @@ const reducedFade: Transition = {
   duration: motionTokens.duration.instant,
   ease: standard,
 };
-/** Seconds between rows revealed together, so the line reads as drawing downward. */
-const STEP = 0.06;
+/** Decelerating reveal pacing: initial gap and hard ceiling under 300ms. */
+const REVEAL_STEP = 0.045;
+const REVEAL_CAP = 0.22;
 
 /** Rows reveal against the viewport, which already clips by the scroll area, so they wait until they are visible in both. */
 type Clock = { schedule: () => number; reduced: boolean; fresh: Set<string> };
@@ -80,7 +81,12 @@ function RiseText({
 }) {
   return (
     <span className={styles.rise} aria-hidden="true">
-      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+      <AnimatePresence
+        key={reduced ? "reduced" : "normal"}
+        mode="popLayout"
+        initial={false}
+        custom={direction}
+      >
         <motion.span
           key={text}
           className={styles.riseLine}
@@ -108,7 +114,7 @@ function RiseText({
                     transform: `translateY(${-0.3 * dir}em)`,
                     filter: `blur(${motionTokens.blur.subtle}px)`,
                     transition: {
-                      duration: motionTokens.duration.fast,
+                      duration: motionTokens.duration.exit,
                       ease: exitEase,
                     },
                   },
@@ -242,23 +248,29 @@ function DaySection({
 function TimelineRow({
   row,
   last,
+  inFreshDay,
   timeLabel,
   timeFull,
 }: {
   row: Row;
   last: boolean;
+  inFreshDay: boolean;
   timeLabel: string;
   timeFull: string;
 }) {
   const clock = useContext(RevealClock)!;
   const { reduced } = clock;
   const present = useIsPresent();
-  // The row reveals once, the first time it scrolls into view: its marker pops, then its line draws toward the next row.
-  const [revealDelay, setRevealDelay] = useState<number | null>(null);
-  const fresh = clock.fresh.has(row.id);
-  const [entering, setEntering] = useState(fresh);
-  const shown = revealDelay !== null;
-  const delay = (revealDelay ?? 0) + (fresh ? 0.12 : 0);
+  // Rows inside a newly entering DaySection ride its single container entrance instead of double-animating.
+  const [revealDelay, setRevealDelay] = useState<number | null>(
+    inFreshDay ? 0 : null,
+  );
+  const freshRow = clock.fresh.has(row.id) && !inFreshDay;
+  const [entering, setEntering] = useState(freshRow);
+  const shown = inFreshDay || revealDelay !== null;
+  const delay =
+    reduced || inFreshDay ? 0 : (revealDelay ?? 0) + (freshRow ? 0.04 : 0);
+  const skipSubEntrance = inFreshDay || (reduced && freshRow);
   const pop: Transition = reduced
     ? { transform: { duration: 0 }, opacity: reducedFade }
     : {
@@ -270,7 +282,7 @@ function TimelineRow({
     ? { transform: { duration: 0 }, opacity: reducedFade }
     : {
         ...motionTokens.spring.smooth,
-        delay: delay + 0.06,
+        delay: delay + 0.04,
       };
 
   return (
@@ -279,7 +291,7 @@ function TimelineRow({
       aria-hidden={present ? undefined : true}
       className={styles.item}
       data-entering={entering || undefined}
-      initial={fresh ? (reduced ? { opacity: 0 } : { height: 0 }) : false}
+      initial={freshRow ? (reduced ? { opacity: 0 } : { height: 0 }) : false}
       animate={{ height: "auto", opacity: 1 }}
       exit={
         reduced
@@ -288,7 +300,10 @@ function TimelineRow({
               height: 0,
               opacity: 0,
               transition: {
-                height: motionTokens.spring.smooth,
+                height: {
+                  duration: motionTokens.duration.exit,
+                  ease: exitEase,
+                },
                 opacity: {
                   duration: motionTokens.duration.instant,
                   ease: exitEase,
@@ -311,7 +326,11 @@ function TimelineRow({
         className={styles.marker}
         aria-hidden="true"
         initial={
-          reduced ? { opacity: 0 } : { transform: "scale(0.92)", opacity: 0 }
+          skipSubEntrance
+            ? false
+            : reduced
+              ? { opacity: 0 }
+              : { transform: "scale(0.92)", opacity: 0 }
         }
         animate={
           shown
@@ -328,7 +347,13 @@ function TimelineRow({
         <motion.span
           className={styles.segment}
           aria-hidden="true"
-          initial={reduced ? { opacity: 0 } : { transform: "scaleY(0)" }}
+          initial={
+            skipSubEntrance
+              ? false
+              : reduced
+                ? { opacity: 0 }
+                : { transform: "scaleY(0)" }
+          }
           animate={
             shown
               ? {
@@ -344,18 +369,16 @@ function TimelineRow({
       <motion.div
         className={styles.row}
         initial={
-          fresh
-            ? reduced
-              ? { opacity: 0 }
-              : {
-                  opacity: 0,
-                  transform: "translateY(-10px)",
-                  filter: `blur(${motionTokens.blur.soft}px)`,
-                }
+          freshRow && !reduced
+            ? {
+                opacity: 0,
+                transform: "translateY(-10px)",
+                filter: `blur(${motionTokens.blur.soft}px)`,
+              }
             : false
         }
         animate={
-          fresh
+          freshRow && !reduced
             ? {
                 opacity: 1,
                 transform: "translateY(0px)",
@@ -372,12 +395,10 @@ function TimelineRow({
                 opacity: {
                   duration: motionTokens.duration.standard,
                   ease: enter,
-                  delay: 0.04,
                 },
                 filter: {
                   duration: motionTokens.duration.standard,
                   ease: enter,
-                  delay: 0.04,
                 },
               }
         }
@@ -527,17 +548,16 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
     [timeZone],
   );
 
-  // Rows that come into view together are spaced a beat apart, so the line reads as drawing down the feed.
-  const nextReveal = useRef(0);
+  // Rows entering view together follow decreasing gaps capped below 220ms so long feeds never feel metronomic.
+  const revealBatch = useRef({ at: -Infinity, count: 0 });
   const schedule = useCallback(() => {
     if (reduced) return 0;
     const current = performance.now() / 1000;
-    const start = Math.min(
-      Math.max(current, nextReveal.current),
-      current + 0.45,
-    );
-    nextReveal.current = start + STEP;
-    return start - current;
+    if (current - revealBatch.current.at > 0.12) {
+      revealBatch.current = { at: current, count: 0 };
+    }
+    const rank = revealBatch.current.count++;
+    return REVEAL_CAP * (1 - Math.exp((-rank * REVEAL_STEP) / REVEAL_CAP));
   }, [reduced]);
   const clock = useMemo<Clock>(
     () => ({ schedule, reduced, fresh: known.fresh }),
@@ -609,6 +629,7 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
                             key={row.id}
                             row={row}
                             last={index === group.rows.length - 1}
+                            inFreshDay={!initialDays.has(group.day)}
                             timeLabel={time.short}
                             timeFull={
                               today

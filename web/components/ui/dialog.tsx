@@ -51,7 +51,7 @@ const fade: Transition = {
   ease: [...motionTokens.ease.standard],
 };
 const leave: Transition = {
-  duration: motionTokens.duration.fast,
+  duration: motionTokens.duration.exit,
   ease: [...motionTokens.ease.exit],
 };
 
@@ -159,11 +159,15 @@ export function DialogContent({
                       transform: "translate3d(0, 8px, 0) scale(0.96)",
                     }
               }
-              animate={{
-                opacity: 1,
-                transform: "translate3d(0, 0px, 0) scale(1)",
-                transitionEnd: { transform: "none" },
-              }}
+              animate={
+                reduced
+                  ? { opacity: 1 }
+                  : {
+                      opacity: 1,
+                      transform: "translate3d(0, 0px, 0) scale(1)",
+                      transitionEnd: { transform: "none" },
+                    }
+              }
               exit={
                 reduced
                   ? { opacity: 0, transition: fade }

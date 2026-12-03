@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type Ref,
+} from "react";
 import {
   AnimatePresence,
   animate,
@@ -30,7 +37,22 @@ export interface ProgressProps extends Omit<
 }
 
 const exitFast: Transition = {
-  duration: motionTokens.duration.fast,
+  duration: motionTokens.duration.exit,
+  ease: [...motionTokens.ease.exit],
+};
+const markEnter: Transition = {
+  ...motionTokens.spring.snappy,
+  opacity: {
+    duration: motionTokens.duration.fast,
+    ease: [...motionTokens.ease.enter],
+  },
+  filter: {
+    duration: motionTokens.duration.fast,
+    ease: [...motionTokens.ease.enter],
+  },
+};
+const markExit: Transition = {
+  duration: motionTokens.duration.instant,
   ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {
@@ -108,7 +130,13 @@ function Swap({
   );
 }
 
-function CompletionMark({ reduce }: { reduce: boolean }) {
+function CompletionMark({
+  reduce,
+  ref,
+}: {
+  reduce: boolean;
+  ref?: Ref<HTMLSpanElement>;
+}) {
   const [present, safeToRemove] = usePresence();
   const liveReduced = useContext(MotionPreference);
   const controls = useAnimationControls();
@@ -127,7 +155,11 @@ function CompletionMark({ reduce }: { reduce: boolean }) {
         });
     } else {
       controls
-        .start(present ? shown : { ...iconIn, transition: exitFast })
+        .start(
+          present
+            ? { ...shown, transition: markEnter }
+            : { ...iconIn, transition: markExit },
+        )
         .then(() => {
           if (!present && !cancelled) safeToRemove?.();
         });
@@ -138,12 +170,11 @@ function CompletionMark({ reduce }: { reduce: boolean }) {
   }, [controls, liveReduced, present, safeToRemove]);
   return (
     <motion.span
+      ref={ref}
       className={styles.done}
+      aria-hidden={present ? undefined : true}
       initial={reduce ? { opacity: 0 } : iconIn}
       animate={controls}
-      transition={
-        reduce ? fadeInstant : { ...motionTokens.spring.snappy, delay: 0.14 }
-      }
       onAnimationComplete={() => {
         if (!present) safeToRemove?.();
       }}
@@ -170,6 +201,9 @@ export function Progress({
   );
   const percentage = Math.round((safeValue / safeMax) * 100);
   const complete = percentage >= 100 && tone === "default";
+  const [arrived, setArrived] = useState(complete);
+  if (!complete && arrived) setArrived(false);
+  const settledComplete = complete && (reduce || arrived);
   // One spring drives both the fill and the counted label, so the number always matches the bar.
   const progress = useMotionValue(percentage);
   // The fill slides in from the left instead of scaling, so its rounded end keeps its shape at every value.
@@ -187,9 +221,21 @@ export function Progress({
       progress.jump(percentage);
       return;
     }
-    const controls = animate(progress, percentage, motionTokens.spring.smooth);
+    if (complete && progress.get() >= 99.5) {
+      const frame = requestAnimationFrame(() => setArrived(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const controls = animate(progress, percentage, {
+      ...motionTokens.spring.smooth,
+      onUpdate: (latest) => {
+        if (complete && latest >= 99.5) setArrived(true);
+      },
+      onComplete: () => {
+        if (complete) setArrived(true);
+      },
+    });
     return () => controls.stop();
-  }, [percentage, progress, reduce]);
+  }, [complete, percentage, progress, reduce]);
   const enter: Transition = reduce
     ? fadeInstant
     : {
@@ -203,7 +249,7 @@ export function Progress({
         {...props}
         data-ui=""
         className={classes}
-        data-complete={complete ? "" : undefined}
+        data-complete={settledComplete ? "" : undefined}
         data-tone={tone !== "default" ? tone : undefined}
         role="progressbar"
         aria-label={label ?? "Progreso"}
@@ -234,9 +280,11 @@ export function Progress({
             )}
             {showValue ? (
               <span className={styles.value}>
-                {/* Completion lands as the fill arrives: a check settles in beside the final count. */}
-                <AnimatePresence initial={false}>
-                  {complete && <CompletionMark key="done" reduce={reduce} />}
+                {/* Completion lands on the exact frame the fill and counter reach 100%. */}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {settledComplete && (
+                    <CompletionMark key="done" reduce={reduce} />
+                  )}
                 </AnimatePresence>
                 <motion.span className={styles.count}>{counted}</motion.span>
               </span>

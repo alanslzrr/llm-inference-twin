@@ -42,9 +42,9 @@ const textIn: TargetAndTransition = {
 const textOut: TargetAndTransition = {
   opacity: 0,
   transform: "translateY(-3px) scale(1)",
-  filter: `blur(${motionTokens.blur.soft}px)`,
+  filter: `blur(${motionTokens.blur.subtle}px)`,
   transition: {
-    duration: motionTokens.duration.fast,
+    duration: motionTokens.duration.exit,
     ease: [...motionTokens.ease.exit],
   },
 };
@@ -58,7 +58,15 @@ const iconOut: TargetAndTransition = {
   transform: "translateY(0px) scale(0.92)",
   filter: `blur(${motionTokens.blur.subtle}px)`,
   transition: {
-    duration: motionTokens.duration.fast,
+    duration: motionTokens.duration.instant,
+    ease: [...motionTokens.ease.exit],
+  },
+};
+const loaderOut: TargetAndTransition = {
+  opacity: 0,
+  transform: "scale(0.92)",
+  transition: {
+    duration: motionTokens.duration.instant,
     ease: [...motionTokens.ease.exit],
   },
 };
@@ -195,7 +203,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 transform: "scale(1)",
                 transitionEnd: { transform: "none" },
               }}
-              exit={reduceMotion ? fadeOut : iconOut}
+              exit={reduceMotion ? fadeOut : loaderOut}
               transition={
                 reduceMotion
                   ? {

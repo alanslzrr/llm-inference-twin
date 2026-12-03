@@ -16,6 +16,7 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { DataTable } from "./ui/data-table";
+import { CollapsePresence, PresenceSwap } from "./ui/presence";
 import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
@@ -247,14 +248,21 @@ export function ChangeStatus({ id }: { id: string }) {
           ])}
         />
       )}
-      {data.state === "completed" &&
-        (evaluation ? (
-          <Assessment change={data} evaluation={evaluation} />
-        ) : (
-          <p className="muted">
-            La evaluación aparece al terminar la ejecución.
-          </p>
-        ))}
+      {data.state === "completed" && (
+        <PresenceSwap
+          viewKey={evaluation ? "assessment" : "pending"}
+          direction={evaluation ? 1 : -1}
+          axis="y"
+        >
+          {evaluation ? (
+            <Assessment change={data} evaluation={evaluation} />
+          ) : (
+            <p className="muted">
+              La evaluación aparece al terminar la ejecución.
+            </p>
+          )}
+        </PresenceSwap>
+      )}
       <div className="links">
         <Link href={link("/experimentos", data.experiment_id)}>
           Ver ejecución
@@ -372,10 +380,13 @@ export function ProfileControl({
   embedded?: boolean;
 }) {
   const [target, setTarget] = useState<string | null>(null);
+  const [shownTarget, setShownTarget] = useState<string | null>(null);
   const [followed, setFollowed] = useState<string | null>(null);
   const latest = useRead<Change[]>("/api/profile-changes?limit=1", 5000);
   const shown = pendingId ?? followed ?? latest.data?.[0]?.id ?? null;
   const ready = !!experimentId && !!effective && !pendingId;
+  const confirmOpen = ready && !!target;
+  if (confirmOpen && target !== shownTarget) setShownTarget(target);
   const content = (
     <>
       {experimentId && !pendingId && (
@@ -412,18 +423,21 @@ export function ProfileControl({
           </p>
         )
       )}
-      {ready && target && (
-        <ConfirmChange
-          experimentId={experimentId!}
-          current={effective!}
-          target={target}
-          profiles={profiles}
-          onAccepted={(id) => {
-            setFollowed(id);
-            setTarget(null);
-          }}
-        />
-      )}
+      <CollapsePresence open={confirmOpen}>
+        {shownTarget && experimentId && effective && (
+          <ConfirmChange
+            key={shownTarget}
+            experimentId={experimentId}
+            current={effective}
+            target={shownTarget}
+            profiles={profiles}
+            onAccepted={(id) => {
+              setFollowed(id);
+              setTarget(null);
+            }}
+          />
+        )}
+      </CollapsePresence>
       {shown && <ChangeStatus key={shown} id={shown} />}
     </>
   );

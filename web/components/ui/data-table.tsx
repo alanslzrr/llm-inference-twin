@@ -60,14 +60,20 @@ function SortGlyph({
   const seen = useRef({ active, hiddenAt: -Infinity });
   useLayoutEffect(() => {
     const state = seen.current;
+    let controls: { stop: () => void } | undefined;
     if (active) {
       // Turn only while the arrow is visible; a freshly shown arrow starts pointing the right way.
       const visible = state.active || performance.now() - state.hiddenAt < 160;
       if (visible && !reduced)
-        animate(rotate, descending ? 180 : 0, motionTokens.spring.snappy);
+        controls = animate(
+          rotate,
+          descending ? 180 : 0,
+          motionTokens.spring.snappy,
+        );
       else rotate.jump(descending ? 180 : 0);
     } else if (state.active) state.hiddenAt = performance.now();
     state.active = active;
+    return () => controls?.stop();
   }, [active, descending, reduced, rotate]);
   const transition: Transition = reduced
     ? instant

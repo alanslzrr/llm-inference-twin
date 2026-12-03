@@ -10,6 +10,7 @@ import { BarChart } from "./ui/bar-chart";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
+import { CollapsePresence, PresenceSwap } from "./ui/presence";
 import { Select } from "./ui/select";
 
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
@@ -132,23 +133,31 @@ function Apply({
   const [followed, setFollowed] = useState<string | null>(null);
   const { recommendation: r, input } = scenario;
   const shown = control.pendingId ?? followed;
-  if (shown) return <ChangeStatus key={shown} id={shown} />;
-  if (!control.experimentId || control.effective !== input.current_profile)
-    return (
-      <p className="muted">
-        Para aplicar este cambio en vivo, inicia un experimento con{" "}
-        {profileShort[input.current_profile] ?? input.current_profile}.
-      </p>
-    );
+  const canApply =
+    !shown &&
+    !!control.experimentId &&
+    control.effective === input.current_profile;
+  const viewKey = shown ? `status:${shown}` : canApply ? "confirm" : "hint";
   return (
-    <ConfirmChange
-      experimentId={control.experimentId}
-      current={control.effective}
-      target={r.profile!}
-      profiles={control.profiles}
-      scenarioId={scenario.id}
-      onAccepted={setFollowed}
-    />
+    <PresenceSwap viewKey={viewKey} direction={shown ? 1 : -1} axis="y">
+      {shown ? (
+        <ChangeStatus key={shown} id={shown} />
+      ) : canApply ? (
+        <ConfirmChange
+          experimentId={control.experimentId!}
+          current={control.effective!}
+          target={r.profile!}
+          profiles={control.profiles}
+          scenarioId={scenario.id}
+          onAccepted={setFollowed}
+        />
+      ) : (
+        <p className="muted">
+          Para aplicar este cambio en vivo, inicia un experimento con{" "}
+          {profileShort[input.current_profile] ?? input.current_profile}.
+        </p>
+      )}
+    </PresenceSwap>
   );
 }
 
@@ -543,14 +552,16 @@ export function Scenarios({
           </Button>
         </div>
       </div>
-      {shown && (
-        <Result
-          scenario={shown}
-          control={control}
-          saved={shownIsSaved}
-          matchesForm={formMatchesShown}
-        />
-      )}
+      <CollapsePresence open={!!shown}>
+        {shown && (
+          <Result
+            scenario={shown}
+            control={control}
+            saved={shownIsSaved}
+            matchesForm={formMatchesShown}
+          />
+        )}
+      </CollapsePresence>
       {!!history.data?.length && (
         <section className="subsection" aria-labelledby="saved-title">
           <h3 id="saved-title">Escenarios guardados</h3>

@@ -1,14 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AnimatePresence,
   animate,
   motion,
   useInView,
+  useIsPresent,
   useMotionValue,
   useMotionValueEvent,
   useTransform,
+  type HTMLMotionProps,
   type Variants,
 } from "motion/react";
 import { motionTokens } from "./motion-tokens";
@@ -54,7 +63,7 @@ const rise: Variants = {
     transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
-      duration: motionTokens.duration.fast,
+      duration: motionTokens.duration.exit,
       ease: [...motionTokens.ease.exit],
     },
   }),
@@ -88,13 +97,27 @@ const reveal = {
   visualDuration: motionTokens.duration.considered * 1.35,
 };
 
+const OutgoingText = forwardRef<HTMLSpanElement, HTMLMotionProps<"span">>(
+  function OutgoingText(props, ref) {
+    const present = useIsPresent();
+    return (
+      <motion.span {...props} ref={ref} aria-hidden={!present || undefined} />
+    );
+  },
+);
+
 /** New copy rises in while the old copy leaves, popped out of flow so the line never holds both. */
 function Swap({ text, direction = 1 }: { text: string; direction?: number }) {
   const reduceMotion = useLiveReducedMotion();
   return (
     <span className={styles.swap}>
-      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-        <motion.span
+      <AnimatePresence
+        key={reduceMotion ? "reduced" : "normal"}
+        mode="popLayout"
+        initial={false}
+        custom={direction}
+      >
+        <OutgoingText
           key={text}
           className={styles.text}
           custom={direction}
@@ -104,7 +127,7 @@ function Swap({ text, direction = 1 }: { text: string; direction?: number }) {
           exit="gone"
         >
           {text}
-        </motion.span>
+        </OutgoingText>
       </AnimatePresence>
     </span>
   );

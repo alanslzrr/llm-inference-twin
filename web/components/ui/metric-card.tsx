@@ -41,7 +41,7 @@ const rise: Variants = {
     transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
-      duration: motionTokens.duration.fast,
+      duration: motionTokens.duration.exit,
       ease: [...motionTokens.ease.exit],
     },
   }),

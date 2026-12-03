@@ -42,7 +42,7 @@ const valueRoll: Variants = {
     transform: `translateY(${direction * -0.3}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
-      duration: motionTokens.duration.fast,
+      duration: motionTokens.duration.exit,
       ease: [...motionTokens.ease.exit],
     },
   }),
@@ -150,7 +150,12 @@ export function Select({
             <SelectPrimitive.Value placeholder={placeholder} />
           </span>
           <span className={styles.valueText} aria-hidden="true">
-            <AnimatePresence initial={false} custom={direction}>
+            <AnimatePresence
+              key={reduceMotion ? "reduced" : "normal"}
+              mode="popLayout"
+              initial={false}
+              custom={direction}
+            >
               <motion.span
                 key={currentValue ? `value-${currentValue}` : "placeholder"}
                 data-placeholder={currentValue ? undefined : ""}

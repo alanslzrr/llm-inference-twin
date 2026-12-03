@@ -26,7 +26,7 @@ import {
   type MotionValue,
   type Variants,
 } from "motion/react";
-import { motionTokens } from "./motion-tokens";
+import { motionTokens, staggerDelay, staggerSpan } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./bar-chart.module.css";
 
@@ -64,7 +64,7 @@ export interface BarChartProps {
   formatValue?: (value: number) => string;
 }
 
-const { spring, duration, ease, blur, stagger } = motionTokens;
+const { spring, duration, ease, blur } = motionTokens;
 /** Motion drops inherited velocity on time-defined springs, so values that retarget mid-flight run the same springs written as stiffness and damping. */
 const physical = (
   { visualDuration, bounce }: { visualDuration: number; bounce: number },
@@ -84,7 +84,7 @@ const grow = physical(spring.morph);
 const glide = physical(spring.snappy);
 /** The zoom runs in fractions of the plot, so it rests far below a pixel. */
 const zoom = physical(spring.smooth, 0.00001);
-const collapse = physical({ visualDuration: duration.standard, bounce: 0 });
+const collapse = physical({ visualDuration: duration.exit, bounce: 0 });
 const fadeFast = {
   duration: duration.instant,
   ease: [...ease.exit],
@@ -306,10 +306,12 @@ function Gridline({
   value,
   scale,
   height,
+  reduced,
 }: {
   value: number;
   scale: MotionValue<number>;
   height: number;
+  reduced: boolean;
 }) {
   const y = useRowY(value, scale, height);
   if (value === 0) return null;
@@ -322,8 +324,12 @@ function Gridline({
       y2={y}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: fadeFast }}
-      transition={{ duration: duration.standard, ease: [...ease.standard] }}
+      exit={{ opacity: 0, transition: reduced ? reducedFade : fadeFast }}
+      transition={
+        reduced
+          ? reducedFade
+          : { duration: duration.standard, ease: [...ease.standard] }
+      }
     />
   );
 }
@@ -334,12 +340,14 @@ function TickLabel({
   height,
   avoid,
   format,
+  reduced,
 }: {
   value: number;
   scale: MotionValue<number>;
   height: number;
   avoid: MotionValue<number> | null;
   format: (value: number) => string;
+  reduced: boolean;
 }) {
   const y = useRowY(value, scale, height);
   const transform = useTransform(() => `translate3d(0, ${y.get()}px, 0)`);
@@ -353,8 +361,12 @@ function TickLabel({
       style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: fadeFast }}
-      transition={{ duration: duration.standard, ease: [...ease.standard] }}
+      exit={{ opacity: 0, transition: reduced ? reducedFade : fadeFast }}
+      transition={
+        reduced
+          ? reducedFade
+          : { duration: duration.standard, ease: [...ease.standard] }
+      }
     >
       <motion.span className={styles.tickText} style={{ opacity }}>
         {format(value)}
@@ -390,8 +402,12 @@ function AxisLabel({
       style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: fadeFast }}
-      transition={{ duration: duration.standard, ease: [...ease.standard] }}
+      exit={{ opacity: 0, transition: reduced ? reducedFade : fadeFast }}
+      transition={
+        reduced
+          ? reducedFade
+          : { duration: duration.standard, ease: [...ease.standard] }
+      }
     >
       {text}
     </motion.span>
@@ -469,7 +485,7 @@ const fade: Variants = {
     transform: "translateY(0em)",
     filter: "blur(0px)",
     transitionEnd: { filter: "none", transform: "none" },
-    transition: { duration: duration.fast, ease: [...ease.standard] },
+    transition: { duration: duration.instant, ease: [...ease.standard] },
   },
   gone: {
     opacity: 0,
@@ -680,16 +696,21 @@ export function BarChart({
       .map((item, index) => ({ key: item.key, place: last - index }))
       .filter((item) => !known.keys.has(item.key))
       .sort((a, b) => a.place - b.place);
-    const step = Math.min(stagger.item, 0.32 / Math.max(1, incoming.length));
     setKnown({
       signature,
       keys: new Set(data.map((item) => item.key)),
-      fresh: new Map(incoming.map((item, rank) => [item.key, rank * step])),
+      fresh: new Map(
+        incoming.map((item, rank) => [
+          item.key,
+          staggerDelay(rank, incoming.length, 0.2),
+        ]),
+      ),
       changes: known.changes + 1,
     });
     setActive(null);
   }
-  const revealStep = Math.min(stagger.item, 0.36 / count);
+  const revealSpan = reduced ? 0 : staggerSpan(count, 0.24);
+  const meanRevealDelay = revealSpan * 0.5;
   const index = active === null ? null : Math.min(active, last);
   const scrubbing = index !== null && last >= 0;
   const restValue = summaryValue ?? average;
@@ -799,7 +820,7 @@ export function BarChart({
       return { stop: () => controls.forEach((control) => control.stop()) };
     });
   }, [count, reduced, scale, top, unitShare]);
-  // The average rises with the first bars, then springs to each new range.
+  // The average rises in step with the bar reveal midpoint, then springs immediately to each new range.
   const meanStarted = useRef(false);
   useEffect(() => {
     if (reduced) {
@@ -810,9 +831,13 @@ export function BarChart({
     const first = !meanStarted.current;
     meanStarted.current = true;
     return soon(() =>
-      animateAmount(mean, average, first ? { ...settle, delay: 0.12 } : settle),
+      animateAmount(
+        mean,
+        average,
+        first ? { ...settle, delay: meanRevealDelay } : settle,
+      ),
     );
-  }, [average, inView, mean, reduced]);
+  }, [average, inView, mean, meanRevealDelay, reduced]);
 
   // The cursor appears on the first scrubbed bar and glides between the ones after it.
   const wasScrubbing = useRef(false);
@@ -965,6 +990,7 @@ export function BarChart({
                   value={value}
                   scale={scale}
                   height={height}
+                  reduced={reduced}
                 />
               ))}
             </AnimatePresence>
@@ -986,7 +1012,12 @@ export function BarChart({
                     id={item.key}
                     place={last - at}
                     value={item.value}
-                    delay={known.fresh.get(item.key) ?? at * revealStep}
+                    delay={
+                      reduced
+                        ? 0
+                        : (known.fresh.get(item.key) ??
+                          staggerDelay(at, count, 0.24))
+                    }
                     shown={shown}
                     active={index === at}
                     frame={frame}
@@ -1019,7 +1050,7 @@ export function BarChart({
                     : {
                         duration: duration.standard,
                         ease: [...ease.enter],
-                        delay: 0.12,
+                        delay: shown ? meanRevealDelay : 0,
                       }
                 }
               />
@@ -1036,6 +1067,7 @@ export function BarChart({
                 height={height}
                 avoid={avoid}
                 format={formatValue}
+                reduced={reduced}
               />
             ))}
           </AnimatePresence>
@@ -1051,7 +1083,7 @@ export function BarChart({
                   : {
                       duration: duration.standard,
                       ease: [...ease.enter],
-                      delay: 0.12,
+                      delay: shown ? meanRevealDelay : 0,
                     }
               }
             >

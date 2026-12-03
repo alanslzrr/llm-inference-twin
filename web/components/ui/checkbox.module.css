@@ -41,8 +41,8 @@
   opacity: 0;
   transform: scale(0.92);
   transition:
-    transform var(--duration-spring) var(--ease-spring),
-    opacity var(--duration-fast) var(--ease-exit);
+    transform var(--duration-instant) var(--ease-exit),
+    opacity var(--duration-instant) var(--ease-exit);
 }
 .mark {
   position: absolute;
@@ -56,8 +56,8 @@
   stroke-dashoffset: 1;
   opacity: 0;
   transition:
-    stroke-dashoffset var(--duration-spring) var(--ease-spring),
-    opacity var(--duration-fast) var(--ease-exit);
+    stroke-dashoffset var(--duration-instant) var(--ease-exit),
+    opacity var(--duration-instant) var(--ease-exit);
 }
 .box[data-state="checked"] .visual {
   border-color: var(--control-on);
@@ -66,15 +66,15 @@
   opacity: 1;
   transform: scale(1);
   transition:
-    transform var(--duration-spring) var(--ease-spring),
+    transform var(--duration-fast) var(--ease-enter),
     opacity var(--duration-instant) var(--ease-enter);
 }
 .box[data-state="checked"] .markPath {
   stroke-dashoffset: 0;
   opacity: 1;
   transition:
-    stroke-dashoffset var(--duration-spring) var(--ease-spring),
-    opacity var(--duration-instant) var(--ease-enter);
+    stroke-dashoffset var(--duration-fast) var(--ease-enter) 35ms,
+    opacity var(--duration-instant) var(--ease-enter) 20ms;
 }
 @media (hover: hover) and (pointer: fine) {
   .box[data-state="unchecked"]:hover:not(:disabled) .visual {
@@ -121,5 +121,6 @@
   .box[data-state="checked"] .markPath {
     stroke-dashoffset: 0;
     transition: opacity var(--duration-instant) var(--ease-standard);
+    transition-delay: 0ms;
   }
 }

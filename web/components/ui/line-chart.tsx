@@ -125,6 +125,10 @@ const fadeFast = {
   duration: duration.instant,
   ease: [...ease.exit],
 } as const;
+const reducedFade = {
+  duration: duration.instant,
+  ease: [...ease.standard],
+} as const;
 
 /** Room above the top gridline, and the gap between the crosshair and its tooltip. */
 const TOP = 12,
@@ -304,10 +308,12 @@ function Gridline({
   value,
   scale,
   height,
+  reduced,
 }: {
   value: number;
   scale: Scale;
   height: number;
+  reduced: boolean;
 }) {
   const y = useRowY(value, scale, height);
   return (
@@ -319,8 +325,12 @@ function Gridline({
       y2={y}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: fadeFast }}
-      transition={{ duration: duration.standard, ease: [...ease.standard] }}
+      exit={{ opacity: 0, transition: reduced ? reducedFade : fadeFast }}
+      transition={
+        reduced
+          ? reducedFade
+          : { duration: duration.standard, ease: [...ease.standard] }
+      }
     />
   );
 }
@@ -330,11 +340,13 @@ function TickLabel({
   scale,
   height,
   format,
+  reduced,
 }: {
   value: number;
   scale: Scale;
   height: number;
   format: (value: number) => string;
+  reduced: boolean;
 }) {
   const y = useRowY(value, scale, height);
   const transform = useTransform(() => `translate3d(0, ${y.get()}px, 0)`);
@@ -344,8 +356,12 @@ function TickLabel({
       style={{ transform }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: fadeFast }}
-      transition={{ duration: duration.standard, ease: [...ease.standard] }}
+      exit={{ opacity: 0, transition: reduced ? reducedFade : fadeFast }}
+      transition={
+        reduced
+          ? reducedFade
+          : { duration: duration.standard, ease: [...ease.standard] }
+      }
     >
       <span className={styles.tickText}>{format(value)}</span>
     </motion.span>
@@ -695,6 +711,12 @@ export function LineChart({
     }
     paintPaths();
   }, [hiddenKey, paintPaths, reduced]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const map = tracks.current;
+    return () => {
+      for (const track of map.values()) track.fade?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     if (reduced) {
@@ -949,6 +971,7 @@ export function LineChart({
                   value={value}
                   scale={scale}
                   height={height}
+                  reduced={reduced}
                 />
               ))}
             </AnimatePresence>
@@ -1080,6 +1103,7 @@ export function LineChart({
                 scale={scale}
                 height={height}
                 format={formatTick}
+                reduced={reduced}
               />
             ))}
           </AnimatePresence>

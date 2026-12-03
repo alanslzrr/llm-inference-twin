@@ -186,12 +186,15 @@
   pointer-events: none;
   scale: 0.96;
   transition:
-    opacity var(--duration-fast) var(--ease-exit),
-    scale var(--duration-fast) var(--ease-exit);
+    opacity var(--duration-instant) var(--ease-exit),
+    scale var(--duration-instant) var(--ease-exit);
 }
 .chart[data-scrubbing] .tooltip {
   opacity: 1;
   scale: 1;
+  transition:
+    opacity var(--duration-fast) var(--ease-enter),
+    scale var(--duration-fast) var(--ease-enter);
 }
 .tipTitle {
   margin: 0 0 2px;
@@ -331,7 +334,8 @@
   .swatch::before {
     transition: opacity var(--duration-instant) var(--ease-standard);
   }
-  .tooltip {
+  .tooltip,
+  .chart[data-scrubbing] .tooltip {
     scale: 1;
     transition: opacity var(--duration-instant) var(--ease-standard);
   }

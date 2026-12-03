@@ -67,7 +67,7 @@ const rise: Variants = {
     transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
-      duration: motionTokens.duration.fast,
+      duration: motionTokens.duration.exit,
       ease: [...motionTokens.ease.exit],
     },
   }),
@@ -109,7 +109,11 @@ const draw = {
 } as const;
 const quick = {
   duration: motionTokens.duration.fast,
-  ease: [...motionTokens.ease.standard],
+  ease: [...motionTokens.ease.enter],
+} as const;
+const quickOut = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.exit],
 } as const;
 const reducedFade = {
   duration: motionTokens.duration.instant,
@@ -167,6 +171,7 @@ function Roll({
       <span className={styles.srOnly}>{text}</span>
       <span className={styles.track} aria-hidden="true">
         <AnimatePresence
+          key={reduceMotion ? "reduced" : "normal"}
           mode="popLayout"
           initial={false}
           custom={shown.direction}
@@ -691,7 +696,9 @@ export function Sparkline({
             clipPath={`url(#${uid}-dim)`}
             initial={false}
             animate={{ opacity: scrubbing && landed ? 1 : 0 }}
-            transition={reduceMotion ? reducedFade : quick}
+            transition={
+              reduceMotion ? reducedFade : scrubbing ? quick : quickOut
+            }
           />
           <motion.polyline
             className={[styles.line, styles[tone]].join(" ")}
@@ -707,7 +714,9 @@ export function Sparkline({
             y2={box.h}
             initial={false}
             animate={{ opacity: scrubbing ? 1 : 0 }}
-            transition={reduceMotion ? reducedFade : quick}
+            transition={
+              reduceMotion ? reducedFade : scrubbing ? quick : quickOut
+            }
           />
           {/* A zero-length round-capped stroke is a true circle, and it takes the line's colour. It rests on the latest point and becomes the scrub handle. */}
           <motion.polyline

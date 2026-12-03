@@ -18,6 +18,7 @@
   display: block;
 }
 .value {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -57,7 +58,6 @@
 }
 .progress[data-complete] .fill {
   background: var(--success);
-  transition-delay: 120ms;
 }
 .progress[data-tone="danger"] .fill {
   background: var(--danger);

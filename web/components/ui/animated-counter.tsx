@@ -10,7 +10,7 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { motionTokens } from "./motion-tokens";
+import { motionTokens, staggerDelay } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./animated-counter.module.css";
 
@@ -107,7 +107,14 @@ const presence = {
     transform: "scale(1)",
     transitionEnd: { transform: "none" },
   },
-  exit: { opacity: 0, transform: "scale(0.92)" },
+  exit: {
+    opacity: 0,
+    transform: "scale(0.92)",
+    transition: {
+      duration: motionTokens.duration.exit,
+      ease: [...motionTokens.ease.exit],
+    },
+  },
 };
 const reducedPresence = {
   initial: { opacity: 0 },
@@ -153,14 +160,18 @@ function Column({
         ? -((state.digit - digit + 10) % 10)
         : (digit - state.digit + 10) % 10;
     state.digit = digit;
-    if (reduceMotion) position.jump(state.target);
-    else
-      animate(
-        position,
-        state.target,
-        state.revealed ? motionTokens.spring.smooth : { ...reveal, delay },
-      );
+    if (reduceMotion) {
+      position.jump(state.target);
+      state.revealed = true;
+      return;
+    }
+    const controls = animate(
+      position,
+      state.target,
+      state.revealed ? motionTokens.spring.smooth : { ...reveal, delay },
+    );
     state.revealed = true;
+    return () => controls.stop();
   }, [armed, delay, digit, direction, position, reduceMotion]);
   return (
     <motion.span
@@ -197,6 +208,10 @@ export function AnimatedCounter({
     setDirection(value > previous ? 1 : -1);
   }
   const parts = partsFor(value, decimals);
+  const digitCount = parts.reduce(
+    (total, part) => total + ("digit" in part ? 1 : 0),
+    0,
+  );
   const text = `${parts.map((part) => ("text" in part ? part.text : part.digit)).join("")}${suffix}`;
   return (
     <span data-ui="" ref={ref} className={styles.counter}>
@@ -210,7 +225,9 @@ export function AnimatedCounter({
                 digit={part.digit}
                 direction={direction}
                 armed={!inView}
-                delay={Math.min(part.order * motionTokens.stagger.item, 0.25)}
+                delay={
+                  reduceMotion ? 0 : staggerDelay(part.order, digitCount, 0.18)
+                }
                 reduceMotion={reduceMotion}
               />
             ) : (

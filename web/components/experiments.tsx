@@ -33,6 +33,7 @@ import { DataTable } from "./ui/data-table";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
 import { Input } from "./ui/input";
+import { PresenceSwap } from "./ui/presence";
 import { Progress } from "./ui/progress";
 import { SegmentedControl } from "./ui/segmented-control";
 import { Select } from "./ui/select";
@@ -424,78 +425,84 @@ export function Experiments() {
               Revisar carga
             </Button>
           </div>
-          {preview && population ? (
-            <div className="stack">
-              <Details
-                items={[
-                  [
-                    "Intervalo",
-                    formatPreviewInterval(
-                      preview.manifest.load.partition,
-                      preview.manifest.load.start,
-                      preview.manifest.load.end,
-                      seconds,
-                    ),
-                  ],
-                  [
-                    "Peticiones",
-                    `${population.eligible.requests} de ${population.original.requests} compatibles`,
-                  ],
-                  [
-                    "Excluidas",
-                    `${population.excluded.requests} (${number(population.excluded_fraction * 100, 2)} %) · superan 2048 tokens`,
-                  ],
-                ]}
-              />
-              <div className="field">
-                <span className="field-label">Perfil</span>
-                <SegmentedControl
-                  label="Perfil"
-                  value={profile}
-                  disabled={!!pending}
-                  onValueChange={setProfile}
-                  options={[
-                    { value: "serial", label: "Serial · 1" },
-                    { value: "concurrent", label: "Concurrente · 4" },
+          <PresenceSwap
+            viewKey={preview && population ? "preview" : "hint"}
+            direction={preview && population ? 1 : -1}
+            axis="y"
+          >
+            {preview && population ? (
+              <div className="stack">
+                <Details
+                  items={[
+                    [
+                      "Intervalo",
+                      formatPreviewInterval(
+                        preview.manifest.load.partition,
+                        preview.manifest.load.start,
+                        preview.manifest.load.end,
+                        seconds,
+                      ),
+                    ],
+                    [
+                      "Peticiones",
+                      `${population.eligible.requests} de ${population.original.requests} compatibles`,
+                    ],
+                    [
+                      "Excluidas",
+                      `${population.excluded.requests} (${number(population.excluded_fraction * 100, 2)} %) · superan 2048 tokens`,
+                    ],
                   ]}
                 />
-              </div>
-              <div className="field">
-                <span className="field-label">Ritmo</span>
-                <SegmentedControl
-                  label="Ritmo"
-                  value={speed}
+                <div className="field">
+                  <span className="field-label">Perfil</span>
+                  <SegmentedControl
+                    label="Perfil"
+                    value={profile}
+                    disabled={!!pending}
+                    onValueChange={setProfile}
+                    options={[
+                      { value: "serial", label: "Serial · 1" },
+                      { value: "concurrent", label: "Concurrente · 4" },
+                    ]}
+                  />
+                </div>
+                <div className="field">
+                  <span className="field-label">Ritmo</span>
+                  <SegmentedControl
+                    label="Ritmo"
+                    value={speed}
+                    disabled={!!pending}
+                    onValueChange={setSpeed}
+                    options={[1, 2, 4].map((x) => ({
+                      value: String(x),
+                      label: `×${x} · ${seconds / x} s`,
+                    }))}
+                  />
+                </div>
+                <Checkbox
+                  label={`Acepto excluir ${population.excluded.requests} peticiones.`}
+                  checked={confirmed}
                   disabled={!!pending}
-                  onValueChange={setSpeed}
-                  options={[1, 2, 4].map((x) => ({
-                    value: String(x),
-                    label: `×${x} · ${seconds / x} s`,
-                  }))}
+                  onCheckedChange={(value) => setConfirmed(value === true)}
                 />
               </div>
-              <Checkbox
-                label={`Acepto excluir ${population.excluded.requests} peticiones.`}
-                checked={confirmed}
-                disabled={!!pending}
-                onCheckedChange={(value) => setConfirmed(value === true)}
-              />
-            </div>
-          ) : (
-            <ol className="steps-hint">
-              <li>
-                Revisa la carga seleccionada para inspeccionar peticiones
-                compatibles y exclusiones.
-              </li>
-              <li>
-                Elige el perfil del motor (<code>Serial</code> o{" "}
-                <code>Concurrente</code>) y el ritmo de reproducción.
-              </li>
-              <li>
-                Confirma las exclusiones para habilitar el inicio del
-                experimento.
-              </li>
-            </ol>
-          )}
+            ) : (
+              <ol className="steps-hint">
+                <li>
+                  Revisa la carga seleccionada para inspeccionar peticiones
+                  compatibles y exclusiones.
+                </li>
+                <li>
+                  Elige el perfil del motor (<code>Serial</code> o{" "}
+                  <code>Concurrente</code>) y el ritmo de reproducción.
+                </li>
+                <li>
+                  Confirma las exclusiones para habilitar el inicio del
+                  experimento.
+                </li>
+              </ol>
+            )}
+          </PresenceSwap>
           {pending && (
             <p role="status" className="muted">
               La solicitud anterior no recibió respuesta. Reintentar usa la
@@ -578,18 +585,15 @@ export function Experiments() {
                   showValue
                 />
               )}
-              {diagnosticMessage ? (
-                <Alert
-                  tone={selected.state === "failed" ? "danger" : "warning"}
-                  title="Motivo de detención"
-                  open
-                >
-                  {diagnosticMessage}
-                </Alert>
-              ) : (
-                selected.reason && (
-                  <p>{outcomes[selected.state] ?? selected.reason}</p>
-                )
+              <Alert
+                tone={selected.state === "failed" ? "danger" : "warning"}
+                title="Motivo de detención"
+                open={!!diagnosticMessage}
+              >
+                {diagnosticMessage}
+              </Alert>
+              {!diagnosticMessage && selected.reason && (
+                <p>{outcomes[selected.state] ?? selected.reason}</p>
               )}
               {!terminal.has(selected.state) && (
                 <Dialog
@@ -730,66 +734,72 @@ export function Experiments() {
             Filtrar
           </Button>
         </form>
-        {loaded && !runs.length ? (
-          <EmptyState
-            title="Sin ejecuciones"
-            description="Ninguna ejecución coincide con el filtro."
-          />
-        ) : (
-          <DataTable
-            label="Ejecuciones guardadas"
-            rowKey="id"
-            rows={runs}
-            columns={[
-              {
-                key: "created_at",
-                label: "Inicio",
-                render: (_, run) => (
-                  <button
-                    type="button"
-                    className="row-link"
-                    aria-pressed={selected?.id === run.id}
-                    onClick={() => {
-                      setSelected(run);
-                      window.history.replaceState(
-                        null,
-                        "",
-                        contextLink("/experimentos", run.id),
-                      );
-                    }}
-                  >
-                    {date(run.created_at)}
-                  </button>
-                ),
-              },
-              {
-                key: "manifest",
-                label: "Carga",
-                sortable: false,
-                render: (_, run) => loadLabel(experimentLoadName(run)),
-              },
-              {
-                key: "state",
-                label: "Estado",
-                render: (v) => label(states, String(v)),
-              },
-              {
-                key: "input",
-                label: "Perfil",
-                sortable: false,
-                render: (_, run) =>
-                  profileShort[String(run.input.profile)] ??
-                  String(run.input.profile),
-              },
-              {
-                key: "id",
-                label: "Referencia",
-                sortable: false,
-                render: (v) => <code>{String(v).slice(0, 8)}</code>,
-              },
-            ]}
-          />
-        )}
+        <PresenceSwap
+          viewKey={loaded && !runs.length ? "empty" : "table"}
+          axis="none"
+        >
+          {loaded && !runs.length ? (
+            <EmptyState
+              animate={false}
+              title="Sin ejecuciones"
+              description="Ninguna ejecución coincide con el filtro."
+            />
+          ) : (
+            <DataTable
+              label="Ejecuciones guardadas"
+              rowKey="id"
+              rows={runs}
+              columns={[
+                {
+                  key: "created_at",
+                  label: "Inicio",
+                  render: (_, run) => (
+                    <button
+                      type="button"
+                      className="row-link"
+                      aria-pressed={selected?.id === run.id}
+                      onClick={() => {
+                        setSelected(run);
+                        window.history.replaceState(
+                          null,
+                          "",
+                          contextLink("/experimentos", run.id),
+                        );
+                      }}
+                    >
+                      {date(run.created_at)}
+                    </button>
+                  ),
+                },
+                {
+                  key: "manifest",
+                  label: "Carga",
+                  sortable: false,
+                  render: (_, run) => loadLabel(experimentLoadName(run)),
+                },
+                {
+                  key: "state",
+                  label: "Estado",
+                  render: (v) => label(states, String(v)),
+                },
+                {
+                  key: "input",
+                  label: "Perfil",
+                  sortable: false,
+                  render: (_, run) =>
+                    profileShort[String(run.input.profile)] ??
+                    String(run.input.profile),
+                },
+                {
+                  key: "id",
+                  label: "Referencia",
+                  sortable: false,
+                  render: (v) => <code>{String(v).slice(0, 8)}</code>,
+                },
+              ]}
+            />
+          )}
+        </PresenceSwap>
         {nextCursor && (
           <Button
             variant="secondary"

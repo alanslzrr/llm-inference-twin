@@ -38,7 +38,11 @@ interface AlertProps {
 
 const icons = { warning: TriangleAlert, danger: CircleX };
 const exitFast: Transition = {
-  duration: motionTokens.duration.fast,
+  duration: motionTokens.duration.exit,
+  ease: [...motionTokens.ease.exit],
+};
+const exitOpacity: Transition = {
+  duration: motionTokens.duration.instant,
   ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {
@@ -231,13 +235,6 @@ function AlertBox({
   reduce,
 }: Omit<AlertProps, "open"> & { reduce: boolean }) {
   const present = useIsPresent();
-  const iconControls = useAnimationControls();
-  useLayoutEffect(() => {
-    if (reduce) {
-      iconControls.stop();
-      iconControls.set(shown);
-    } else iconControls.start(shown);
-  }, [reduce, iconControls]);
   const Icon = icons[tone];
   const enter: Transition = reduce
     ? fadeIn
@@ -259,13 +256,8 @@ function AlertBox({
       inert={!present}
       aria-hidden={!present || undefined}
     >
-      {/* A new tone morphs its icon in place; a newly shown alert gives the icon a small settle. */}
-      <motion.span
-        className={styles.icon}
-        initial={reduce ? false : iconIn}
-        animate={iconControls}
-        transition={motionTokens.spring.snappy}
-      >
+      {/* Content enters with the alert shell as one unit; only live tone changes morph the icon in place. */}
+      <span className={styles.icon}>
         <AnimatePresence mode="popLayout" initial={false}>
           <Swap
             key={tone}
@@ -273,12 +265,12 @@ function AlertBox({
             initial={reduce ? { opacity: 0 } : iconIn}
             animate={shown}
             exit={reduce ? fadeOut : { ...iconIn, transition: exitFast }}
-            transition={reduce ? enter : motionTokens.spring.snappy}
+            transition={enter}
           >
             <Icon width={18} height={18} aria-hidden="true" />
           </Swap>
         </AnimatePresence>
-      </motion.span>
+      </span>
       {/* The copy column follows its content height, so a new message never snaps the alert. */}
       <HeightFrame
         className={styles.copy}
@@ -322,7 +314,7 @@ export function Alert({ open, ...props }: AlertProps) {
     : {
         height: 0,
         opacity: 0,
-        transition: { height: motionTokens.spring.smooth, opacity: exitFast },
+        transition: { height: exitFast, opacity: exitOpacity },
       };
   // Presence collapses the height with the fade, so the content below closes the gap instead of jumping.
   return (

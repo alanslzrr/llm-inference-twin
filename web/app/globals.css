@@ -481,6 +481,9 @@ code {
   border-radius: var(--radius-control);
   padding: var(--space-5);
   background: var(--surface-muted);
+  transition:
+    background-color var(--duration-standard) var(--ease-standard),
+    border-color var(--duration-standard) var(--ease-standard);
 }
 .recommendation-banner[data-tone="change"] {
   border-color: color-mix(in oklab, var(--series-1) 40%, var(--border));
@@ -823,6 +826,7 @@ code {
   .nav-item svg,
   .live-dot,
   .disclosure summary,
+  .recommendation-banner,
   .links a,
   .back-link,
   .row-link {
