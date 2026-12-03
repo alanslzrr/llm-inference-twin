@@ -6,6 +6,7 @@ import {
   date,
   experimentLoadName,
   number,
+  seconds,
   useRead,
   useContextLink,
   type Experiment,
@@ -114,12 +115,28 @@ function ResultCharts({
     .sort((a, b) => a.source_row - b.source_row);
   const windowBars = windows
     .filter((w) => typeof w.observed_p95_ttft_ms === "number")
-    .map((w) => ({
-      key: String(w.index),
-      label: `Ventana ${w.index + 1} (${range(w)} s)`,
-      axisLabel: `${range(w)} s`,
-      value: Math.round((w.observed_p95_ttft_ms ?? 0) / 10) / 100,
-    }));
+    .map((w) => {
+      const cut = w.reasons.includes("cut_by_pause");
+      const note = cut
+        ? ` · cortada (${w.sample_count} env.)`
+        : w.sample_count < 100
+          ? ` · ${w.sample_count} env.`
+          : "";
+      return {
+        key: String(w.index),
+        label: `Ventana ${w.index + 1} (${range(w)} s${note})`,
+        axisLabel: `V${w.index + 1} · ${range(w)} s`,
+        value: Math.round((w.observed_p95_ttft_ms ?? 0) / 10) / 100,
+        cut,
+        samples: w.sample_count,
+      };
+    });
+  const primaryBars = windowBars.filter((b) => !b.cut && b.samples >= 100);
+  const summaryPool = primaryBars.length ? primaryBars : windowBars;
+  const peakBar = summaryPool.reduce<(typeof windowBars)[number] | null>(
+    (best, item) => (!best || item.value > best.value ? item : best),
+    null,
+  );
   const step = Math.max(1, Math.ceil(points.length / 6));
   return (
     <div className="chart-grid">
@@ -127,24 +144,35 @@ function ResultCharts({
         <h3>Latencia inicial (TTFT) por petición</h3>
         <LineChart
           label="Evolución de TTFT por petición completada frente al objetivo de 800 ms"
-          height={210}
+          height={216}
           unit="s"
           categoryLabel="Petición"
           emptyLabel="Sin peticiones completadas en este intervalo"
-          formatValue={(v) => `${number(v, 2)} s`}
+          formatValue={(v) => number(v, 2)}
           formatTick={(v) => `${number(v, 1)} s`}
-          data={points.map((e, i) => ({
-            key: String(e.source_row),
-            label: `Petición #${e.source_row}`,
-            axisLabel:
-              i === 0 || i === points.length - 1 || i % step === 0
-                ? `#${e.source_row}`
-                : undefined,
-            values: {
-              ttft: Math.round(((e.ttft_ms ?? 0) / 1000) * 100) / 100,
-              goal: SLO_MS / 1000,
-            },
-          }))}
+          data={points.map((e, i) => {
+            const offsetS =
+              typeof e.scheduled_offset_ns === "number"
+                ? e.scheduled_offset_ns / 1e9
+                : null;
+            return {
+              key: String(e.source_row),
+              label:
+                offsetS !== null
+                  ? `Petición ${i + 1} (${number(offsetS, 0)} s)`
+                  : `Petición ${i + 1}`,
+              axisLabel:
+                i === 0 || i === points.length - 1 || i % step === 0
+                  ? offsetS !== null
+                    ? `${number(offsetS, 0)} s`
+                    : `#${i + 1}`
+                  : undefined,
+              values: {
+                ttft: Math.round(((e.ttft_ms ?? 0) / 1000) * 100) / 100,
+                goal: SLO_MS / 1000,
+              },
+            };
+          })}
           series={[
             {
               key: "ttft",
@@ -166,12 +194,19 @@ function ResultCharts({
         <h3>P95 de TTFT observado por ventana</h3>
         <BarChart
           label="P95 de TTFT observado por ventana"
-          period={`Objetivo de servicio: ${SLO_MS} ms (0,8 s)`}
+          period={
+            peakBar
+              ? `${peakBar.label} · objetivo 0,8 s`
+              : `Objetivo de servicio: ${SLO_MS} ms (0,8 s)`
+          }
           unit="s"
-          averageLabel="Media de ventanas"
+          averageLabel={
+            windowBars.length <= 1 ? "P95 observado" : "Peor P95 observado"
+          }
           valueLabel="P95 observado"
           categoryLabel="Ventana"
-          showAverage={windowBars.length > 1}
+          showAverage={false}
+          summaryValue={peakBar?.value}
           height={180}
           formatValue={(v) => number(v, 2)}
           data={windowBars}
@@ -184,9 +219,11 @@ function ResultCharts({
 export function Results({
   id,
   requests = false,
+  showDiagnostic = true,
 }: {
   id: string;
   requests?: boolean;
+  showDiagnostic?: boolean;
 }) {
   const query = useSearchParams();
   const link = useContextLink();
@@ -241,7 +278,7 @@ export function Results({
           ]}
         />
       )}
-      {diagnostic && (
+      {showDiagnostic && diagnostic && (
         <Alert tone="warning" title="Motivo del replay parcial" open>
           {diagnostic}
         </Alert>
@@ -295,27 +332,27 @@ export function Results({
               },
               {
                 key: "observed_p95_ttft_ms",
-                label: "P95 observado (ms)",
+                label: "P95 observado",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => seconds(v as number | null),
               },
               {
                 key: "p95_ttft_ms",
-                label: "P95 cerrado (ms)",
+                label: "P95 cerrado",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => seconds(v as number | null),
               },
               {
                 key: "completed_requests_per_second",
                 label: "Completadas/s",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => number(v, 2),
               },
               {
                 key: "output_tokens_per_second",
                 label: "Tokens/s",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => number(v, 2),
               },
               {
                 key: "sample_count",
@@ -410,6 +447,7 @@ function Requests({ id, interval }: { id: string; interval: string }) {
           label="Peticiones medidas"
           rowKey="source_row"
           rows={data.items}
+          maxHeight={380}
           emptyMessage="No hay peticiones que coincidan."
           columns={[
             {
@@ -438,17 +476,17 @@ function Requests({ id, interval }: { id: string; interval: string }) {
             },
             {
               key: "ttft_ms",
-              label: "TTFT (ms)",
+              label: "TTFT",
               numeric: true,
               sortable: false,
-              render: (v) => number(v),
+              render: (v) => seconds(v as number | null),
             },
             {
               key: "emission_delay_ms",
               label: "Retraso de envío (ms)",
               numeric: true,
               sortable: false,
-              render: (v) => number(v),
+              render: (v) => number(v, 1),
             },
           ]}
         />

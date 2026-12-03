@@ -59,6 +59,12 @@
   background: var(--success);
   transition-delay: 200ms;
 }
+.progress[data-tone="danger"] .fill {
+  background: var(--danger);
+}
+.progress[data-tone="warning"] .fill {
+  background: var(--warning);
+}
 @media (prefers-reduced-motion: reduce) {
   .fill,
   .progress[data-complete] .fill {

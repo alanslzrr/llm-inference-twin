@@ -71,6 +71,68 @@ export const loadNames: Record<string, string> = {
 };
 export const loadLabel = (name: string | null | undefined) =>
   name ? (loadNames[name] ?? name) : "Carga registrada";
+export const partitionLabels: Record<string, string> = {
+  admission: "Admisión",
+  calibration: "Calibración",
+  tuning: "Ajuste",
+  test: "Test",
+  independent: "Test / independiente",
+};
+const activityDetails: Record<string, string> = {
+  experiment: "Experimento",
+  validated: "Validado",
+  "Replay and engine counters verified":
+    "Replay y contadores del motor verificados",
+  "Replay invalid or engine verification failed; inspect retained evidence":
+    "Replay inválido o verificación del motor fallida",
+  "Admissions stopped; emitted requests resolved and engine released":
+    "Envíos detenidos, peticiones resueltas y motor liberado",
+  "Engine release not verified": "No se pudo verificar la liberación del motor",
+  "Worker absent; engine port verified free. No automatic replay.":
+    "Proceso ausente; puerto del motor libre (sin repetición automática)",
+  scenario_source_too_short:
+    "La ejecución base es demasiado corta para simular",
+  service_busy: "El motor está ocupado o pendiente de reconciliar",
+  change_pending: "Ya hay un cambio de perfil en curso",
+  experiment_finished_before_change: "El experimento terminó antes del cambio",
+  experiment_stopping: "El experimento se detuvo antes del reinicio",
+  drain_timeout: "La cola no se vació en 90 s",
+  "SystemExit: 1": "Proceso finalizado con error (código 1)",
+};
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Translates raw backend audit detail strings into readable Spanish. */
+export function formatActivityDetail(
+  action: string,
+  detail: string | null | undefined,
+): string {
+  if (!detail) return "—";
+  if (states[detail]) return states[detail];
+  if (activityDetails[detail]) return activityDetails[detail];
+  if (UUID_RE.test(detail)) {
+    const short = detail.slice(0, 8);
+    if (action === "load_prepared") return `Vista previa ${short}`;
+    if (action === "stop_requested") return `Parada ${short}`;
+    return short;
+  }
+  const arrow = detail.match(/^(\w+)\s*→\s*(\w+)$/);
+  if (arrow) {
+    const [, from, to] = arrow;
+    return `${profileShort[from] ?? from} → ${profileShort[to] ?? to}`;
+  }
+  const forecastChange = detail.match(
+    /^(Ventana \d+)\s*·\s*change\s*→\s*(\w+)$/,
+  );
+  if (forecastChange) {
+    const [, win, target] = forecastChange;
+    return `${win} · cambiar a ${profileShort[target] ?? target}`;
+  }
+  const forecastKeep = detail.match(/^(Ventana \d+)\s*·\s*keep$/);
+  if (forecastKeep) {
+    return `${forecastKeep[1]} · mantener perfil`;
+  }
+  return detail;
+}
 export const calibrationStatuses: Record<string, string> = {
   not_prepared: "Sin preparar",
   campaign_incomplete: "Campaña incompleta",

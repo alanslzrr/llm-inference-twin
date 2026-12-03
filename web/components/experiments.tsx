@@ -5,8 +5,10 @@ import type { components } from "../lib/api.generated";
 import {
   actions,
   explainDiagnostics,
+  formatActivityDetail,
   label,
   loadLabel,
+  partitionLabels,
   profileShort,
   states,
   terminal,
@@ -124,6 +126,33 @@ function mutation(body: unknown, key?: string): RequestInit {
     },
     body: JSON.stringify(body),
   };
+}
+
+function formatPreviewInterval(
+  partition: string,
+  startIso: string,
+  endIso: string,
+  durationSeconds: number,
+) {
+  const part = partitionLabels[partition] ?? partition;
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${part} · ${startIso}–${endIso}`;
+  }
+  const dayFmt = new Intl.DateTimeFormat("es", {
+    dateStyle: "short",
+    timeZone: "UTC",
+  });
+  const timeFmt = new Intl.DateTimeFormat("es", {
+    timeStyle: "medium",
+    timeZone: "UTC",
+  });
+  const sameDay = dayFmt.format(start) === dayFmt.format(end);
+  const span = sameDay
+    ? `${dayFmt.format(start)}, ${timeFmt.format(start)}–${timeFmt.format(end)} UTC`
+    : `${dayFmt.format(start)} ${timeFmt.format(start)}–${dayFmt.format(end)} ${timeFmt.format(end)} UTC`;
+  return `${part} · ${span} (${number(durationSeconds, 0)} s)`;
 }
 
 export function Experiments() {
@@ -305,6 +334,23 @@ export function Experiments() {
   const seconds = preview ? preview.manifest.duration_ns / 1e9 : 0;
   const selectedLoad = experimentLoadName(selected);
   const selectedPlanned = experimentPlannedRequests(selected);
+  const selectedResult = selected?.result as
+    { completed?: number; states?: Record<string, number> } | null | undefined;
+  const completedCount = selectedResult
+    ? (selectedResult.states?.completed ?? selectedResult.completed ?? 0)
+    : null;
+  const notSentCount = selectedResult?.states?.not_sent ?? 0;
+  const progressValue =
+    selected && terminal.has(selected.state) && completedCount !== null
+      ? completedCount
+      : (selected?.resolved ?? 0);
+  const progressTone =
+    selected?.state === "failed" ||
+    selected?.state === "awaiting_reconciliation"
+      ? ("danger" as const)
+      : selected?.state === "cancelled" || selected?.state === "interrupted"
+        ? ("warning" as const)
+        : ("default" as const);
   const diagnosticMessage = selected
     ? explainDiagnostics(
         selected.diagnostics as ExperimentDiagnostics | null | undefined,
@@ -378,13 +424,18 @@ export function Experiments() {
               Revisar carga
             </Button>
           </div>
-          {preview && population && (
+          {preview && population ? (
             <div className="stack">
               <Details
                 items={[
                   [
                     "Intervalo",
-                    `${preview.manifest.load.partition} · ${preview.manifest.load.start}–${preview.manifest.load.end}`,
+                    formatPreviewInterval(
+                      preview.manifest.load.partition,
+                      preview.manifest.load.start,
+                      preview.manifest.load.end,
+                      seconds,
+                    ),
                   ],
                   [
                     "Peticiones",
@@ -429,6 +480,21 @@ export function Experiments() {
                 onCheckedChange={(value) => setConfirmed(value === true)}
               />
             </div>
+          ) : (
+            <ol className="steps-hint">
+              <li>
+                Revisa la carga seleccionada para inspeccionar peticiones
+                compatibles y exclusiones.
+              </li>
+              <li>
+                Elige el perfil del motor (<code>Serial</code> o{" "}
+                <code>Concurrente</code>) y el ritmo de reproducción.
+              </li>
+              <li>
+                Confirma las exclusiones para habilitar el inicio del
+                experimento.
+              </li>
+            </ol>
           )}
           {pending && (
             <p role="status" className="muted">
@@ -472,10 +538,16 @@ export function Experiments() {
                   ],
                   ["Fase", label(states, selected.phase)],
                   [
-                    "Peticiones registradas",
+                    terminal.has(selected.state) && completedCount !== null
+                      ? "Peticiones completadas"
+                      : "Peticiones procesadas",
                     selectedPlanned
-                      ? `${number(selected.resolved, 0)} de ${number(selectedPlanned, 0)}`
-                      : number(selected.resolved, 0),
+                      ? `${number(progressValue, 0)} de ${number(selectedPlanned, 0)}${
+                          terminal.has(selected.state) && notSentCount > 0
+                            ? ` (${number(notSentCount, 0)} no enviadas)`
+                            : ""
+                        }`
+                      : number(progressValue, 0),
                   ],
                   ...(selected.result
                     ? ([
@@ -495,11 +567,12 @@ export function Experiments() {
               />
               {selectedPlanned && selectedPlanned > 0 && (
                 <Progress
-                  value={selected.resolved}
+                  value={progressValue}
                   max={selectedPlanned}
+                  tone={progressTone}
                   label={
                     terminal.has(selected.state)
-                      ? "Progreso final registrado"
+                      ? "Peticiones completadas"
                       : "Avance del experimento"
                   }
                   showValue
@@ -577,18 +650,28 @@ export function Experiments() {
               <Timeline
                 label="Fases de la ejecución"
                 now={Date.now()}
-                maxHeight={320}
+                maxHeight={220}
                 events={activity.map((item) => ({
                   id: String(item.seq),
                   at: item.created_at,
-                  title: states[item.detail] ?? label(actions, item.action),
+                  title:
+                    item.action === "phase"
+                      ? label(states, item.detail)
+                      : item.action === "accepted" &&
+                          item.detail === "experiment"
+                        ? label(actions, item.action)
+                        : `${label(actions, item.action)}${
+                            item.detail
+                              ? ` · ${formatActivityDetail(item.action, item.detail)}`
+                              : ""
+                          }`,
                 }))}
               />
             </>
           )}
         </Panel>
       </div>
-      {selected && <Results id={selected.id} requests />}
+      {selected && <Results id={selected.id} requests showDiagnostic={false} />}
       <Panel title="Historial">
         <form
           className="filters"
@@ -637,8 +720,8 @@ export function Experiments() {
             defaultValue={ALL}
             options={[
               { value: ALL, label: "Todos" },
-              { value: "serial", label: "serial" },
-              { value: "concurrent", label: "concurrent" },
+              { value: "serial", label: profileShort.serial },
+              { value: "concurrent", label: profileShort.concurrent },
             ]}
           />
           <Input label="Desde" name="since" type="datetime-local" />

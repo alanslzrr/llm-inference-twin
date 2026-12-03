@@ -26,6 +26,7 @@ export interface ProgressProps extends Omit<
   max?: number;
   label?: string;
   showValue?: boolean;
+  tone?: "default" | "danger" | "warning";
 }
 
 const exitFast: Transition = {
@@ -155,6 +156,7 @@ export function Progress({
   max = 100,
   label,
   showValue = false,
+  tone = "default",
   className,
   ...props
 }: ProgressProps) {
@@ -165,7 +167,7 @@ export function Progress({
     safeMax,
   );
   const percentage = Math.round((safeValue / safeMax) * 100);
-  const complete = percentage >= 100;
+  const complete = percentage >= 100 && tone === "default";
   // One spring drives both the fill and the counted label, so the number always matches the bar.
   const progress = useMotionValue(percentage);
   // The fill slides in from the left instead of scaling, so its rounded end keeps its shape at every value.
@@ -199,6 +201,7 @@ export function Progress({
         data-ui=""
         className={classes}
         data-complete={complete ? "" : undefined}
+        data-tone={tone !== "default" ? tone : undefined}
         role="progressbar"
         aria-label={label ?? "Progreso"}
         aria-valuemin={0}
