@@ -3,14 +3,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
-import {
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  type Transition,
-} from "motion/react";
+import { animate, motion, useMotionValue, type Transition } from "motion/react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./data-table.module.css";
 
 type SortState = { key: string; direction: "asc" | "desc" };
@@ -47,7 +42,10 @@ const enter: Transition = {
   duration: motionTokens.duration.standard,
   ease: [...motionTokens.ease.enter],
 };
-const instant: Transition = { duration: motionTokens.duration.instant };
+const instant: Transition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
+};
 /** The arrow fades in where a column becomes sorted and flips on a spring when the direction changes. */
 function SortGlyph({
   active,
@@ -77,7 +75,7 @@ function SortGlyph({
       ? { opacity: enter, filter: enter, scale: motionTokens.spring.snappy }
       : {
           duration: motionTokens.duration.instant,
-          ease: [...motionTokens.ease.standard],
+          ease: [...motionTokens.ease.exit],
         };
   return (
     <span className={styles.sortIcon} aria-hidden="true">
@@ -89,7 +87,13 @@ function SortGlyph({
         animate={
           active
             ? { opacity: 1, scale: 1, filter: blur(0) }
-            : { opacity: 0, scale: 0.6, filter: blur(motionTokens.blur.subtle) }
+            : reduced
+              ? { opacity: 0, scale: 1, filter: blur(0) }
+              : {
+                  opacity: 0,
+                  scale: 0.92,
+                  filter: blur(motionTokens.blur.subtle),
+                }
         }
         transition={transition}
       >
@@ -107,7 +111,7 @@ export function DataTable<T extends Record<string, unknown>>({
   emptyMessage = "Sin filas",
   maxHeight,
 }: DataTableProps<T>) {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useLiveReducedMotion();
   const tableRef = useRef<HTMLTableElement>(null);
   const [sort, setSort] = useState<SortState | null>(null);
   const [announcement, setAnnouncement] = useState("");

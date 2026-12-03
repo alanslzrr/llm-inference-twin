@@ -8,11 +8,11 @@ import {
   useInView,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useTransform,
   type Variants,
 } from "motion/react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./gauge.module.css";
 
 type GaugeTone = "accent" | "success" | "warning" | "danger";
@@ -54,7 +54,7 @@ const rise: Variants = {
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
-      ease: [...motionTokens.ease.standard],
+      ease: [...motionTokens.ease.exit],
     },
   }),
 };
@@ -65,24 +65,30 @@ const fade: Variants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
   gone: {
     opacity: 0,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
 };
 /** The first fill is slower and never overshoots, like a ring closing when the view opens. */
 const reveal = {
   ...motionTokens.spring.smooth,
-  visualDuration: motionTokens.duration.considered * 1.6,
+  visualDuration: motionTokens.duration.considered * 1.35,
 };
 
 /** New copy rises in while the old copy leaves, popped out of flow so the line never holds both. */
 function Swap({ text, direction = 1 }: { text: string; direction?: number }) {
-  const reduceMotion = !!useReducedMotion();
+  const reduceMotion = useLiveReducedMotion();
   return (
     <span className={styles.swap}>
       <AnimatePresence mode="popLayout" initial={false} custom={direction}>
@@ -148,7 +154,7 @@ export function Gauge({
   const ref = useRef<HTMLElement>(null);
   const sizer = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
-  const reduceMotion = !!useReducedMotion();
+  const reduceMotion = useLiveReducedMotion();
   const sweep = useMotionValue(0);
   const count = useMotionValue(0);
   const digitsWidth = useMotionValue<number | "auto">("auto");

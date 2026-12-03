@@ -184,12 +184,19 @@ export function SegmentedControl({
             >
               {value === option.value && (
                 <motion.span
-                  key={reduced ? "reduced" : "full"}
+                  key={reduced ? `reduced-${option.value}` : "full"}
                   className={styles.selection}
-                  layoutId="selection"
+                  layoutId={reduced ? undefined : "selection"}
                   layoutDependency={value}
+                  initial={reduced ? { opacity: 0 } : false}
+                  animate={{ opacity: 1 }}
                   transition={
-                    reduced ? { duration: 0 } : motionTokens.spring.morph
+                    reduced
+                      ? {
+                          duration: motionTokens.duration.instant,
+                          ease: [...motionTokens.ease.standard],
+                        }
+                      : motionTokens.spring.morph
                   }
                   aria-hidden="true"
                 />

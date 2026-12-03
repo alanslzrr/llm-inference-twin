@@ -39,7 +39,7 @@ interface AlertProps {
 const icons = { warning: TriangleAlert, danger: CircleX };
 const exitFast: Transition = {
   duration: motionTokens.duration.fast,
-  ease: [...motionTokens.ease.standard],
+  ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {
   opacity: 0,
@@ -54,7 +54,7 @@ const textOut: TargetAndTransition = {
 };
 const iconIn: TargetAndTransition = {
   opacity: 0,
-  scale: 0.6,
+  scale: 0.92,
   filter: `blur(${motionTokens.blur.subtle}px)`,
 };
 const shown: TargetAndTransition = {
@@ -65,7 +65,14 @@ const shown: TargetAndTransition = {
 };
 const fadeOut: TargetAndTransition = {
   opacity: 0,
-  transition: { duration: motionTokens.duration.instant },
+  transition: {
+    duration: motionTokens.duration.instant,
+    ease: [...motionTokens.ease.standard],
+  },
+};
+const fadeIn: Transition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
 };
 const MotionPreference = createContext(false);
 
@@ -83,7 +90,7 @@ function Swap(props: HTMLMotionProps<"span">) {
       controls.set({ y: 0, scale: 1, filter: "blur(0px)" });
       controls.start({
         opacity: 1,
-        transition: { duration: motionTokens.duration.instant },
+        transition: fadeIn,
       });
     } else if (present) controls.start(shown);
     wasReduced.current = reduce;
@@ -108,22 +115,37 @@ function PresenceShell(props: HTMLMotionProps<"div">) {
   const reduce = useContext(MotionPreference);
   const controls = useAnimationControls();
   const shell = useRef<HTMLDivElement>(null);
+  const wasReduced = useRef(reduce);
+  const reduceStarted = reduce && !wasReduced.current;
   useLayoutEffect(() => {
-    if (!present && reduce) safeToRemove?.();
-    else if (present && reduce) {
+    let cancelled = false;
+    if (!present && reduceStarted) safeToRemove?.();
+    else if (!present && reduce) {
       controls.stop();
-      controls.set({ height: "auto", opacity: 1 });
+      controls.set({ height: "auto" });
       if (shell.current) shell.current.style.overflow = "";
+      controls.start({ opacity: 0, transition: fadeIn }).then(() => {
+        if (!cancelled) safeToRemove?.();
+      });
+    } else if (present && reduce) {
+      controls.stop();
+      controls.set({ height: "auto" });
+      if (shell.current) shell.current.style.overflow = "";
+      controls.start({ opacity: 1, transition: fadeIn });
     } else if (present) controls.start({ height: "auto", opacity: 1 });
-  }, [present, reduce, controls, safeToRemove]);
-  if (!present && reduce) return null;
+    wasReduced.current = reduce;
+    return () => {
+      cancelled = true;
+    };
+  }, [present, reduce, reduceStarted, controls, safeToRemove]);
+  if (!present && reduceStarted) return null;
   return (
     <motion.div
       {...props}
       ref={shell}
       animate={controls}
       onAnimationStart={() => {
-        if (shell.current) shell.current.style.overflow = "hidden";
+        if (!reduce && shell.current) shell.current.style.overflow = "hidden";
       }}
       onAnimationComplete={() => {
         if (!present) safeToRemove?.();
@@ -218,7 +240,7 @@ function AlertBox({
   }, [reduce, iconControls]);
   const Icon = icons[tone];
   const enter: Transition = reduce
-    ? { duration: motionTokens.duration.instant }
+    ? fadeIn
     : {
         duration: motionTokens.duration.standard,
         ease: [...motionTokens.ease.enter],
@@ -287,7 +309,7 @@ function AlertBox({
 export function Alert({ open, ...props }: AlertProps) {
   const reduce = useLiveReducedMotion();
   const presence: Transition = reduce
-    ? { duration: 0 }
+    ? fadeIn
     : {
         height: motionTokens.spring.smooth,
         opacity: {
@@ -295,13 +317,13 @@ export function Alert({ open, ...props }: AlertProps) {
           ease: [...motionTokens.ease.enter],
         },
       };
-  const exit: TargetAndTransition = {
-    height: 0,
-    opacity: 0,
-    transition: reduce
-      ? { duration: 0 }
-      : { height: motionTokens.spring.smooth, opacity: exitFast },
-  };
+  const exit: TargetAndTransition = reduce
+    ? { opacity: 0, transition: fadeIn }
+    : {
+        height: 0,
+        opacity: 0,
+        transition: { height: motionTokens.spring.smooth, opacity: exitFast },
+      };
   // Presence collapses the height with the fade, so the content below closes the gap instead of jumping.
   return (
     <MotionPreference.Provider value={reduce}>
@@ -310,7 +332,7 @@ export function Alert({ open, ...props }: AlertProps) {
           <PresenceShell
             key="alert"
             className={styles.presence}
-            initial={{ height: 0, opacity: 0 }}
+            initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }}
             exit={exit}
             transition={presence}
           >

@@ -31,7 +31,7 @@ export interface ProgressProps extends Omit<
 
 const exitFast: Transition = {
   duration: motionTokens.duration.fast,
-  ease: [...motionTokens.ease.standard],
+  ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {
   opacity: 0,
@@ -46,7 +46,7 @@ const textOut: TargetAndTransition = {
 };
 const iconIn: TargetAndTransition = {
   opacity: 0,
-  scale: 0.6,
+  scale: 0.92,
   filter: `blur(${motionTokens.blur.subtle}px)`,
 };
 const shown: TargetAndTransition = {
@@ -55,9 +55,13 @@ const shown: TargetAndTransition = {
   scale: 1,
   filter: "blur(0px)",
 };
+const fadeInstant: Transition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
+};
 const fadeOut: TargetAndTransition = {
   opacity: 0,
-  transition: { duration: motionTokens.duration.instant },
+  transition: fadeInstant,
 };
 const MotionPreference = createContext(false);
 
@@ -78,7 +82,7 @@ function Swap({
       controls
         .start({
           opacity: present ? 1 : 0,
-          transition: { duration: motionTokens.duration.instant },
+          transition: fadeInstant,
         })
         .then(() => {
           if (!present && !cancelled) safeToRemove?.();
@@ -116,7 +120,7 @@ function CompletionMark({ reduce }: { reduce: boolean }) {
       controls
         .start({
           opacity: present ? 1 : 0,
-          transition: { duration: motionTokens.duration.instant },
+          transition: fadeInstant,
         })
         .then(() => {
           if (!present && !cancelled) safeToRemove?.();
@@ -138,9 +142,7 @@ function CompletionMark({ reduce }: { reduce: boolean }) {
       initial={reduce ? { opacity: 0 } : iconIn}
       animate={controls}
       transition={
-        reduce
-          ? { duration: motionTokens.duration.instant }
-          : { ...motionTokens.spring.snappy, delay: 0.24 }
+        reduce ? fadeInstant : { ...motionTokens.spring.snappy, delay: 0.14 }
       }
       onAnimationComplete={() => {
         if (!present) safeToRemove?.();
@@ -188,7 +190,7 @@ export function Progress({
     return () => controls.stop();
   }, [percentage, progress, reduce]);
   const enter: Transition = reduce
-    ? { duration: motionTokens.duration.instant }
+    ? fadeInstant
     : {
         duration: motionTokens.duration.standard,
         ease: [...motionTokens.ease.enter],

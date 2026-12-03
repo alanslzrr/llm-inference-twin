@@ -18,11 +18,11 @@ import {
   useInView,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useTransform,
   type Variants,
 } from "motion/react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./sparkline.module.css";
 
 export interface SparklineProps {
@@ -67,7 +67,7 @@ const rise: Variants = {
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
-      ease: [...motionTokens.ease.standard],
+      ease: [...motionTokens.ease.exit],
     },
   }),
 };
@@ -77,13 +77,19 @@ const fade: Variants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
   gone: {
     opacity: 0,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
 };
 const amountIn = (text: string) =>
@@ -94,13 +100,17 @@ const amountIn = (text: string) =>
       .match(/-?\d+(?:\.\d+)?/)?.[0] ?? NaN,
   );
 const grouped = new Intl.NumberFormat("en-US");
-/** The first draw: one smooth stroke, slow at both ends like a pen. */
+/** The first draw: one smooth stroke that responds immediately and settles cleanly. */
 const draw = {
-  duration: motionTokens.duration.considered * 1.75,
-  ease: [...motionTokens.ease.inOut],
+  duration: motionTokens.duration.considered * 1.4,
+  ease: [...motionTokens.ease.standard],
 } as const;
 const quick = {
   duration: motionTokens.duration.fast,
+  ease: [...motionTokens.ease.standard],
+} as const;
+const reducedFade = {
+  duration: motionTokens.duration.instant,
   ease: [...motionTokens.ease.standard],
 } as const;
 
@@ -137,7 +147,7 @@ function Roll({
   morph?: boolean;
   tone?: string;
 }) {
-  const reduceMotion = !!useReducedMotion();
+  const reduceMotion = useLiveReducedMotion();
   const sizer = useRef<HTMLSpanElement>(null);
   const width = useMotionValue<number | "auto">("auto");
   const [shown, setShown] = useState({ text, direction: 1 });
@@ -358,7 +368,7 @@ export function Sparkline({
   const ref = useRef<HTMLElement>(null);
   const plot = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
-  const reduceMotion = !!useReducedMotion();
+  const reduceMotion = useLiveReducedMotion();
   const [box, setBox] = useState({ w: width, h: height });
   const [active, setActive] = useState<number | null>(null);
   if ((empty || !interactive) && active !== null) setActive(null);
@@ -636,7 +646,7 @@ export function Sparkline({
             clipPath={`url(#${uid}-dim)`}
             initial={false}
             animate={{ opacity: scrubbing && landed ? 1 : 0 }}
-            transition={reduceMotion ? { duration: 0 } : quick}
+            transition={reduceMotion ? reducedFade : quick}
           />
           <motion.polyline
             className={[styles.line, styles[tone]].join(" ")}
@@ -652,7 +662,7 @@ export function Sparkline({
             y2={box.h}
             initial={false}
             animate={{ opacity: scrubbing ? 1 : 0 }}
-            transition={reduceMotion ? { duration: 0 } : quick}
+            transition={reduceMotion ? reducedFade : quick}
           />
           {/* A zero-length round-capped stroke is a true circle, and it takes the line's colour. It rests on the latest point and becomes the scrub handle. */}
           <motion.polyline
@@ -665,7 +675,7 @@ export function Sparkline({
             }}
             transition={
               reduceMotion
-                ? { duration: 0 }
+                ? { opacity: reducedFade, strokeWidth: { duration: 0 } }
                 : { opacity: quick, strokeWidth: motionTokens.spring.snappy }
             }
             fill="none"

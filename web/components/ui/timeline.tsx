@@ -9,17 +9,12 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import {
-  AnimatePresence,
-  motion,
-  useIsPresent,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Transition } from "motion/react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./timeline.module.css";
 
 interface TimelineEvent {
@@ -50,26 +45,24 @@ type Group = { day: string; label: string; rows: Row[] };
 const LOCALE = "es-ES";
 const HOUR = 3_600_000;
 const enter = [...motionTokens.ease.enter] as [number, number, number, number];
+const exitEase = [...motionTokens.ease.exit] as [
+  number,
+  number,
+  number,
+  number,
+];
 const standard = [...motionTokens.ease.standard] as [
   number,
   number,
   number,
   number,
 ];
+const reducedFade: Transition = {
+  duration: motionTokens.duration.instant,
+  ease: standard,
+};
 /** Seconds between rows revealed together, so the line reads as drawing downward. */
-const STEP = 0.09;
-const noopSubscribe = () => () => {};
-
-/** Reduced motion only after hydration, so the server and the first client render agree. */
-function useReducedMotionSafe() {
-  const hydrated = useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false,
-  );
-  const reduced = useReducedMotion();
-  return hydrated && !!reduced;
-}
+const STEP = 0.06;
 
 /** Rows reveal against the viewport, which already clips by the scroll area, so they wait until they are visible in both. */
 type Clock = { schedule: () => number; reduced: boolean; fresh: Set<string> };
@@ -104,26 +97,28 @@ function RiseText({
             to: { opacity: 1, y: "0em", filter: "blur(0px)" },
             gone: (dir: number) =>
               reduced
-                ? { opacity: 0, transition: { duration: 0 } }
+                ? { opacity: 0, transition: reducedFade }
                 : {
                     opacity: 0,
                     y: `${-0.3 * dir}em`,
                     filter: `blur(${motionTokens.blur.subtle}px)`,
                     transition: {
                       duration: motionTokens.duration.fast,
-                      ease: standard,
+                      ease: exitEase,
                     },
                   },
           }}
           initial="from"
           animate="to"
           exit="gone"
-          transition={{
-            duration: reduced
-              ? motionTokens.duration.instant
-              : motionTokens.duration.standard,
-            ease: enter,
-          }}
+          transition={
+            reduced
+              ? reducedFade
+              : {
+                  duration: motionTokens.duration.standard,
+                  ease: enter,
+                }
+          }
         >
           {text}
         </motion.span>
@@ -205,21 +200,25 @@ function DaySection({
       className={styles.group}
       aria-labelledby={id}
       data-entering={entering || undefined}
-      initial={fresh ? { height: 0, opacity: 0 } : false}
+      initial={
+        fresh ? (reduced ? { opacity: 0 } : { height: 0, opacity: 0 }) : false
+      }
       animate={{ height: "auto", opacity: 1 }}
-      exit={{
-        height: 0,
-        opacity: 0,
-        transition: {
-          duration: reduced
-            ? motionTokens.duration.instant
-            : motionTokens.duration.exit,
-          ease: standard,
-        },
-      }}
+      exit={
+        reduced
+          ? { opacity: 0, transition: reducedFade }
+          : {
+              height: 0,
+              opacity: 0,
+              transition: {
+                duration: motionTokens.duration.exit,
+                ease: exitEase,
+              },
+            }
+      }
       transition={
         reduced
-          ? { duration: 0.15 }
+          ? { height: { duration: 0 }, opacity: reducedFade }
           : {
               height: motionTokens.spring.smooth,
               opacity: {
@@ -256,20 +255,17 @@ function TimelineRow({
   const shown = revealDelay !== null;
   const delay = (revealDelay ?? 0) + (fresh ? 0.12 : 0);
   const pop: Transition = reduced
-    ? { duration: 0, opacity: { duration: 0.15 } }
+    ? { scale: { duration: 0 }, opacity: reducedFade }
     : {
         ...motionTokens.spring.morph,
-        visualDuration: 0.36,
-        bounce: 0.32,
         delay,
         opacity: { duration: motionTokens.duration.fast, ease: enter, delay },
       };
   const draw: Transition = reduced
-    ? { duration: 0 }
+    ? { scaleY: { duration: 0 }, opacity: reducedFade }
     : {
         ...motionTokens.spring.smooth,
-        visualDuration: 0.34,
-        delay: delay + 0.1,
+        delay: delay + 0.06,
       };
 
   return (
@@ -278,19 +274,28 @@ function TimelineRow({
       aria-hidden={present ? undefined : true}
       className={styles.item}
       data-entering={entering || undefined}
-      initial={fresh ? { height: 0 } : false}
-      animate={{ height: "auto" }}
-      exit={{
-        height: 0,
-        opacity: 0,
-        transition: reduced
-          ? { duration: 0.1 }
+      initial={fresh ? (reduced ? { opacity: 0 } : { height: 0 }) : false}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={
+        reduced
+          ? { opacity: 0, transition: reducedFade }
           : {
-              height: { ...motionTokens.spring.smooth, visualDuration: 0.3 },
-              opacity: { duration: 0.12 },
-            },
-      }}
-      transition={reduced ? { duration: 0 } : motionTokens.spring.smooth}
+              height: 0,
+              opacity: 0,
+              transition: {
+                height: motionTokens.spring.smooth,
+                opacity: {
+                  duration: motionTokens.duration.instant,
+                  ease: exitEase,
+                },
+              },
+            }
+      }
+      transition={
+        reduced
+          ? { height: { duration: 0 }, opacity: reducedFade }
+          : motionTokens.spring.smooth
+      }
       onAnimationComplete={() => setEntering(false)}
       onViewportEnter={() =>
         setRevealDelay((current) => current ?? clock.schedule())
@@ -300,7 +305,7 @@ function TimelineRow({
       <motion.span
         className={styles.marker}
         aria-hidden="true"
-        initial={{ scale: 0.4, opacity: 0 }}
+        initial={reduced ? { opacity: 0 } : { scale: 0.92, opacity: 0 }}
         animate={shown ? { scale: 1, opacity: 1 } : undefined}
         transition={pop}
       />
@@ -308,8 +313,8 @@ function TimelineRow({
         <motion.span
           className={styles.segment}
           aria-hidden="true"
-          initial={{ scaleY: 0 }}
-          animate={shown ? { scaleY: 1 } : undefined}
+          initial={reduced ? { opacity: 0 } : { scaleY: 0 }}
+          animate={shown ? { scaleY: 1, opacity: 1 } : undefined}
           transition={draw}
         />
       )}
@@ -329,18 +334,18 @@ function TimelineRow({
         animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
         transition={
           reduced
-            ? { duration: 0.15 }
+            ? reducedFade
             : {
                 y: motionTokens.spring.smooth,
                 opacity: {
                   duration: motionTokens.duration.standard,
                   ease: enter,
-                  delay: 0.05,
+                  delay: 0.04,
                 },
                 filter: {
                   duration: motionTokens.duration.standard,
                   ease: enter,
-                  delay: 0.05,
+                  delay: 0.04,
                 },
               }
         }
@@ -360,7 +365,7 @@ function TimelineRow({
 }
 
 export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
-  const reduced = useReducedMotionSafe();
+  const reduced = useLiveReducedMotion();
   const id = useId();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;

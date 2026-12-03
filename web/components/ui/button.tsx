@@ -42,7 +42,10 @@ const pressVariants: Variants = {
     const width = button.current?.offsetWidth ?? 0;
     return {
       scale: width > 220 ? 0.985 : width && width <= 48 ? 0.96 : 0.97,
-      transition: motionTokens.spring.snappy,
+      transition: {
+        duration: motionTokens.duration.instant,
+        ease: [...motionTokens.ease.exit],
+      },
     };
   },
 };
@@ -65,27 +68,30 @@ const textOut: TargetAndTransition = {
   filter: `blur(${motionTokens.blur.soft}px)`,
   transition: {
     duration: motionTokens.duration.fast,
-    ease: [...motionTokens.ease.standard],
+    ease: [...motionTokens.ease.exit],
   },
 };
 const iconIn: TargetAndTransition = {
   opacity: 0,
-  scale: 0.6,
+  scale: 0.92,
   filter: `blur(${motionTokens.blur.subtle}px)`,
 };
 const iconOut: TargetAndTransition = {
   opacity: 0,
-  scale: 0.6,
+  scale: 0.92,
   filter: `blur(${motionTokens.blur.subtle}px)`,
   transition: {
     duration: motionTokens.duration.fast,
-    ease: [...motionTokens.ease.standard],
+    ease: [...motionTokens.ease.exit],
   },
 };
 const fadeIn: TargetAndTransition = { ...rest, opacity: 0 };
 const fadeOut: TargetAndTransition = {
   opacity: 0,
-  transition: { duration: motionTokens.duration.instant },
+  transition: {
+    duration: motionTokens.duration.instant,
+    ease: [...motionTokens.ease.standard],
+  },
 };
 /** Scale rides the spring; opacity and blur tween so blur never overshoots below zero. */
 const iconEnter = {
@@ -198,7 +204,10 @@ function LabelPhase({
       exit={reduced ? fadeOut : icon ? iconOut : textOut}
       transition={
         reduced
-          ? { duration: motionTokens.duration.instant }
+          ? {
+              duration: motionTokens.duration.instant,
+              ease: [...motionTokens.ease.standard],
+            }
           : icon
             ? iconEnter
             : {
@@ -272,13 +281,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
               className={styles.loader}
               aria-hidden="true"
               initial={
-                reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.6 }
+                reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92 }
               }
               animate={{ opacity: 1, scale: 1 }}
-              exit={reduceMotion ? fadeOut : { ...iconOut, scale: 0.8 }}
+              exit={reduceMotion ? fadeOut : { ...iconOut, scale: 0.92 }}
               transition={
                 reduceMotion
-                  ? { duration: motionTokens.duration.instant }
+                  ? {
+                      duration: motionTokens.duration.instant,
+                      ease: [...motionTokens.ease.standard],
+                    }
                   : iconEnter
               }
             >

@@ -145,7 +145,7 @@
   .line,
   .end,
   .caption small {
-    transition: none;
+    transition-duration: var(--duration-instant);
   }
 }
 

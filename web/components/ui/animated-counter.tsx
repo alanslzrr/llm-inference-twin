@@ -102,6 +102,13 @@ const presence = {
   animate: { width: "auto", opacity: 1 },
   exit: { width: 0, opacity: 0 },
 };
+const reducedPresence = {
+  width: { duration: 0 },
+  opacity: {
+    duration: motionTokens.duration.instant,
+    ease: [...motionTokens.ease.standard],
+  },
+} as const;
 
 /** A digit wheel. It always turns in the direction the whole number moved, wrapping 9 → 0 like an odometer. */
 function Column({
@@ -148,7 +155,7 @@ function Column({
     <motion.span
       className={styles.column}
       {...presence}
-      transition={reduceMotion ? { duration: 0 } : motionTokens.spring.morph}
+      transition={reduceMotion ? reducedPresence : motionTokens.spring.morph}
     >
       <span className={styles.sizer}>0</span>
       {DIGITS.map((item) => (
@@ -200,7 +207,7 @@ export function AnimatedCounter({
                 className={styles.symbol}
                 {...presence}
                 transition={
-                  reduceMotion ? { duration: 0 } : motionTokens.spring.morph
+                  reduceMotion ? reducedPresence : motionTokens.spring.morph
                 }
               >
                 {part.text}

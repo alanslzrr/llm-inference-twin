@@ -118,12 +118,12 @@ const follow = {
   restDelta: 0.01,
 };
 const draw = {
-  duration: duration.considered * 1.75,
-  ease: [...ease.inOut],
+  duration: duration.considered * 1.4,
+  ease: [...ease.standard],
 } as const;
 const fadeFast = {
   duration: duration.instant,
-  ease: [...ease.standard],
+  ease: [...ease.exit],
 } as const;
 
 /** Room above the top gridline, and the gap between the crosshair and its tooltip. */
@@ -959,6 +959,10 @@ export function LineChart({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: fadeFast }}
+                transition={{
+                  duration: reduced ? duration.instant : duration.fast,
+                  ease: [...ease.enter],
+                }}
               >
                 {empty ? emptyLabel : "Selecciona una serie para mostrar"}
               </motion.p>
@@ -970,6 +974,10 @@ export function LineChart({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: fadeFast }}
+                transition={{
+                  duration: reduced ? duration.instant : duration.fast,
+                  ease: [...ease.enter],
+                }}
                 aria-hidden="true"
               />
             )}

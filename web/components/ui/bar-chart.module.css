@@ -215,7 +215,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bar {
-    transition: none;
+    transition-duration: var(--duration-instant);
   }
 }
 .measure {

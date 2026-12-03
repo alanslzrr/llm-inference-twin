@@ -59,6 +59,7 @@
   --leading-display: 1.1;
   --leading-body: 1.4;
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: linear(
@@ -103,8 +104,8 @@
   --duration-instant: 0.12s;
   --duration-fast: 0.16s;
   --duration-standard: 0.24s;
-  --duration-considered: 0.48s;
-  --duration-spring: 0.58s;
+  --duration-considered: 0.32s;
+  --duration-spring: 0.26s;
   --series-1: #1f7dcf;
   --series-2: #0f8a5f;
   --series-3: #d97706;

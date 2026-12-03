@@ -26,6 +26,10 @@ export function Checkbox({ label, checked, ...props }: CheckboxProps) {
     duration: checked
       ? motionTokens.duration.instant
       : motionTokens.duration.fast,
+    ease: [...(checked ? motionTokens.ease.enter : motionTokens.ease.exit)],
+  };
+  const reducedFade: Transition = {
+    duration: motionTokens.duration.instant,
     ease: [...motionTokens.ease.standard],
   };
   return (
@@ -41,10 +45,13 @@ export function Checkbox({ label, checked, ...props }: CheckboxProps) {
             key={reduced ? "reduced" : "full"}
             className={styles.fill}
             initial={false}
-            animate={{ opacity: checked ? 1 : 0, scale: checked ? 1 : 0.6 }}
+            animate={{
+              opacity: checked ? 1 : 0,
+              scale: reduced ? 1 : checked ? 1 : 0.92,
+            }}
             transition={
               reduced
-                ? { duration: 0 }
+                ? { scale: { duration: 0 }, opacity: reducedFade }
                 : { scale: motionTokens.spring.snappy, opacity: fade }
             }
           />
@@ -59,12 +66,12 @@ export function Checkbox({ label, checked, ...props }: CheckboxProps) {
               d={checkPath}
               initial={false}
               animate={{
-                pathLength: checked ? 1 : 0,
+                pathLength: reduced ? 1 : checked ? 1 : 0,
                 opacity: checked ? 1 : 0,
               }}
               transition={
                 reduced
-                  ? { duration: 0 }
+                  ? { pathLength: { duration: 0 }, opacity: reducedFade }
                   : { pathLength: motionTokens.spring.snappy, opacity: fade }
               }
               stroke="currentColor"

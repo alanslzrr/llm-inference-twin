@@ -64,8 +64,8 @@
   --cell-fill: var(--cell-base);
   background-color: var(--cell-fill);
   transition:
-    background-color var(--duration-standard) var(--ease-standard),
-    color var(--duration-standard) var(--ease-standard);
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 .table th[data-sorted],
 .table td[data-sorted] {
@@ -132,7 +132,12 @@
   align-items: center;
   gap: 6px;
   border-radius: var(--radius-control);
-  transition: color var(--duration-fast) var(--ease-standard);
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-instant) var(--ease-exit);
+}
+.sortButton:active .sortInner {
+  transform: scale(0.97);
 }
 /* Right-aligned columns lead with the arrow so the label lines up with the digits below it. */
 .table th[data-numeric] .sortInner {
@@ -243,8 +248,8 @@
     border-radius: var(--radius-control);
     padding: 0 10px;
     transition:
-      background-color var(--duration-standard) var(--ease-standard),
-      color var(--duration-standard) var(--ease-standard);
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
   }
   .table th[data-sorted] .sortButton {
     background: var(--surface-muted);
@@ -274,7 +279,7 @@
     padding: 10px var(--space-4);
     border-bottom: 1px solid var(--border-subtle);
     background-color: var(--row-fill);
-    transition: background-color var(--duration-standard) var(--ease-standard);
+    transition: background-color var(--duration-fast) var(--ease-standard);
   }
   .table tbody tr:last-child {
     border-bottom: 0;
@@ -333,9 +338,14 @@
   .table th,
   .table td,
   .table tbody tr,
-  .sortInner,
   .sortHint,
   .table th .sortButton {
-    transition: none !important;
+    transition-duration: var(--duration-instant);
+  }
+  .sortInner {
+    transition: color var(--duration-instant) var(--ease-standard);
+  }
+  .sortButton:active .sortInner {
+    transform: none;
   }
 }

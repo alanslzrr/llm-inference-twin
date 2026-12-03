@@ -17,7 +17,7 @@
   border-radius: var(--radius-panel);
   background: var(--surface-muted);
   color: var(--text-secondary);
-  animation: empty-state-icon var(--duration-considered) var(--ease-enter) both;
+  animation: empty-state-icon var(--duration-standard) var(--ease-enter) both;
 }
 /* Centered copy wraps into even lines, so no single word is left hanging. */
 .root h3 {
@@ -53,8 +53,14 @@
     transform: scale(1);
   }
 }
+@keyframes empty-state-fade {
+  from {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .icon {
-    animation: none;
+    animation: empty-state-fade var(--duration-instant) var(--ease-standard)
+      both;
   }
 }

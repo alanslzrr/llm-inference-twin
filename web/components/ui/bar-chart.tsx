@@ -87,6 +87,10 @@ const zoom = physical(spring.smooth, 0.00001);
 const collapse = physical({ visualDuration: duration.standard, bounce: 0 });
 const fadeFast = {
   duration: duration.instant,
+  ease: [...ease.exit],
+} as const;
+const reducedFade = {
+  duration: duration.instant,
   ease: [...ease.standard],
 } as const;
 /** Starts animations on the next frame, so the render that caused them never swallows a spring's first frames. Returns a cleanup. */
@@ -450,7 +454,7 @@ const rise: Variants = {
     opacity: 0,
     y: `${-0.3 * direction}em`,
     filter: `blur(${blur.subtle}px)`,
-    transition: { duration: duration.instant, ease: [...ease.standard] },
+    transition: { duration: duration.instant, ease: [...ease.exit] },
   }),
 };
 const fade: Variants = {
@@ -459,13 +463,13 @@ const fade: Variants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: duration.fast },
+    transition: { duration: duration.fast, ease: [...ease.standard] },
   },
   gone: {
     opacity: 0,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: duration.instant },
+    transition: { duration: duration.instant, ease: [...ease.standard] },
   },
 };
 
@@ -894,7 +898,7 @@ export function BarChart({
               y2={height}
               initial={false}
               animate={{ opacity: scrubbing ? 1 : 0 }}
-              transition={reduced ? { duration: 0 } : fadeFast}
+              transition={reduced ? reducedFade : fadeFast}
             />
             <BarMotionContext.Provider value={reduced}>
               <AnimatePresence initial={false}>
@@ -933,8 +937,12 @@ export function BarChart({
                 animate={{ opacity: shown ? 1 : 0 }}
                 transition={
                   reduced
-                    ? { duration: 0 }
-                    : { duration: duration.standard, delay: 0.12 }
+                    ? reducedFade
+                    : {
+                        duration: duration.standard,
+                        ease: [...ease.enter],
+                        delay: 0.12,
+                      }
                 }
               />
             )}
@@ -961,8 +969,12 @@ export function BarChart({
               animate={{ opacity: shown ? 1 : 0 }}
               transition={
                 reduced
-                  ? { duration: 0 }
-                  : { duration: duration.standard, delay: 0.12 }
+                  ? reducedFade
+                  : {
+                      duration: duration.standard,
+                      ease: [...ease.enter],
+                      delay: 0.12,
+                    }
               }
             >
               <motion.span className={styles.tickText}>{meanText}</motion.span>

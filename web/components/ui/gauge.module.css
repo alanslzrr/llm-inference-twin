@@ -130,6 +130,6 @@
   .track,
   .ui,
   .status {
-    transition: none;
+    transition-duration: var(--duration-instant);
   }
 }

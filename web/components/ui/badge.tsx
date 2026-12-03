@@ -25,7 +25,7 @@ interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
 
 const exitFast: Transition = {
   duration: motionTokens.duration.fast,
-  ease: [...motionTokens.ease.standard],
+  ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {
   opacity: 0,
@@ -46,7 +46,10 @@ const shown: TargetAndTransition = {
 };
 const fadeOnly: TargetAndTransition = {
   opacity: 0,
-  transition: { duration: motionTokens.duration.instant },
+  transition: {
+    duration: motionTokens.duration.instant,
+    ease: [...motionTokens.ease.standard],
+  },
 };
 
 /** Outgoing copies are hidden from assistive tech while they fade, so only the current text is read. */
@@ -125,7 +128,10 @@ export function Badge({
     };
   }, [width, reduce]);
   const enter: Transition = reduce
-    ? { duration: motionTokens.duration.instant }
+    ? {
+        duration: motionTokens.duration.instant,
+        ease: [...motionTokens.ease.standard],
+      }
     : {
         duration: motionTokens.duration.standard,
         ease: [...motionTokens.ease.enter],

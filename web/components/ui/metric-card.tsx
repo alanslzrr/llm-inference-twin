@@ -41,7 +41,7 @@ const rise: Variants = {
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
-      ease: [...motionTokens.ease.standard],
+      ease: [...motionTokens.ease.exit],
     },
   }),
 };
@@ -51,13 +51,19 @@ const fade: Variants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
   gone: {
     opacity: 0,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
 };
 

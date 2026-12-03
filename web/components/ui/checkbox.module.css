@@ -55,10 +55,10 @@
   }
 }
 .box:active:not(:disabled) .visual {
-  transform: scale(0.95);
+  transform: scale(0.96);
   transition:
     border-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-instant) var(--ease-standard);
+    transform var(--duration-instant) var(--ease-exit);
 }
 .box:disabled {
   opacity: 0.5;
@@ -82,7 +82,7 @@
 @media (prefers-reduced-motion: reduce) {
   .visual,
   .box:active:not(:disabled) .visual {
-    transition: none;
+    transition: border-color var(--duration-instant) var(--ease-standard);
     transform: none;
   }
 }

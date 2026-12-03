@@ -57,7 +57,7 @@
 }
 .progress[data-complete] .fill {
   background: var(--success);
-  transition-delay: 200ms;
+  transition-delay: 120ms;
 }
 .progress[data-tone="danger"] .fill {
   background: var(--danger);
@@ -68,7 +68,8 @@
 @media (prefers-reduced-motion: reduce) {
   .fill,
   .progress[data-complete] .fill {
-    transition: none;
+    transition: background-color var(--duration-instant) var(--ease-standard);
+    transition-delay: 0ms;
   }
 }
 

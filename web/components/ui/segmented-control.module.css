@@ -64,13 +64,16 @@
   transition: color var(--duration-fast) var(--ease-standard);
 }
 @media (hover: hover) and (pointer: fine) {
-  .button:hover {
+  .button:hover:not(:disabled) {
     color: var(--foreground);
   }
 }
-.button:active,
+.button:active:not(:disabled),
 .button[aria-pressed="true"] {
   color: var(--foreground);
+}
+.button:active:not(:disabled) .label {
+  transform: scale(0.97);
 }
 .selection {
   position: absolute;
@@ -86,6 +89,7 @@
   z-index: 1;
   display: inline-flex;
   align-items: center;
+  transition: transform var(--duration-instant) var(--ease-exit);
 }
 @media (max-width: 480px) {
   .button {
@@ -95,6 +99,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .button {
+    transition: color var(--duration-instant) var(--ease-standard);
+  }
+  .label {
     transition: none;
+  }
+  .button:active:not(:disabled) .label {
+    transform: none;
   }
 }

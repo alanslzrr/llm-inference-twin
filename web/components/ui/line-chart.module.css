@@ -34,7 +34,7 @@
   transition:
     color var(--duration-fast) var(--ease-standard),
     background-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-instant) var(--ease-standard);
+    transform var(--duration-instant) var(--ease-exit);
 }
 .toggle:active {
   transform: scale(0.97);
@@ -69,7 +69,7 @@
   transform: translateY(-50%) scaleX(1);
   transform-origin: left;
   transition:
-    transform var(--duration-standard) var(--ease-spring),
+    transform var(--duration-spring) var(--ease-spring),
     opacity var(--duration-fast) var(--ease-standard);
 }
 .swatch[data-dashed]::before {
@@ -186,8 +186,8 @@
   pointer-events: none;
   scale: 0.96;
   transition:
-    opacity var(--duration-fast) var(--ease-standard),
-    scale var(--duration-fast) var(--ease-standard);
+    opacity var(--duration-fast) var(--ease-exit),
+    scale var(--duration-fast) var(--ease-exit);
 }
 .chart[data-scrubbing] .tooltip {
   opacity: 1;
@@ -320,14 +320,26 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .toggle,
-  .swatch::before,
+  .toggle {
+    transition:
+      color var(--duration-instant) var(--ease-standard),
+      background-color var(--duration-instant) var(--ease-standard);
+  }
+  .toggle:active {
+    transform: none;
+  }
+  .swatch::before {
+    transition: opacity var(--duration-instant) var(--ease-standard);
+  }
+  .tooltip {
+    scale: 1;
+    transition: opacity var(--duration-instant) var(--ease-standard);
+  }
   .line,
-  .tooltip,
   .crosshair,
   .dot,
   .series {
-    transition: none;
+    transition-duration: var(--duration-instant);
   }
   .chart[data-loading] .series,
   .skeleton {

@@ -49,6 +49,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .input {
-    transition-duration: 0.01ms;
+    transition-duration: var(--duration-instant);
   }
 }

@@ -3,10 +3,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef } from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import type { Variants } from "motion/react";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./select.module.css";
 
 const placeholder = "Selecciona una opción";
@@ -41,7 +42,7 @@ const valueRoll: Variants = {
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
       duration: motionTokens.duration.fast,
-      ease: [...motionTokens.ease.standard],
+      ease: [...motionTokens.ease.exit],
     },
   }),
 };
@@ -52,9 +53,18 @@ const valueFade: Variants = {
     opacity: 1,
     y: 0,
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
-  exit: { opacity: 0, transition: { duration: motionTokens.duration.instant } },
+  exit: {
+    opacity: 0,
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
+  },
 };
 
 function isCompositionKey(event: KeyboardEvent) {
@@ -76,7 +86,7 @@ export function Select({
   ...rootProps
 }: SelectProps) {
   const controlId = useId();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useLiveReducedMotion();
   const [uncontrolledValue, setUncontrolledValue] = useState(
     defaultValue ?? "",
   );
