@@ -20,7 +20,7 @@ interface BadgeProps extends Omit<HTMLAttributes<HTMLSpanElement>, "children"> {
 }
 
 const exitFast: Transition = {
-  duration: motionTokens.duration.fast,
+  duration: motionTokens.duration.exit,
   ease: [...motionTokens.ease.exit],
 };
 const textIn: TargetAndTransition = {

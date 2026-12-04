@@ -35,8 +35,12 @@ function EyeMorph({ slashed }: { slashed: boolean }) {
       }
     : {
         pathLength: {
-          duration: motionTokens.duration.fast,
-          ease: [...motionTokens.ease.enter],
+          duration: slashed
+            ? motionTokens.duration.fast
+            : motionTokens.duration.instant,
+          ease: [
+            ...(slashed ? motionTokens.ease.enter : motionTokens.ease.exit),
+          ],
         },
         opacity: {
           duration: motionTokens.duration.instant,

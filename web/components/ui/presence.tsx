@@ -39,11 +39,11 @@ const swapVariants: Record<"x" | "y" | "none" | "reduced", Variants> = {
   x: {
     enter: (direction: number) => ({
       opacity: 0,
-      x: direction * 16,
+      transform: `translate3d(${direction * 16}px, 0, 0)`,
     }),
     center: {
       opacity: 1,
-      x: 0,
+      transform: "translate3d(0px, 0, 0)",
       transitionEnd: { transform: "none" },
       transition: {
         duration: motionTokens.duration.standard,
@@ -52,7 +52,7 @@ const swapVariants: Record<"x" | "y" | "none" | "reduced", Variants> = {
     },
     exit: (direction: number) => ({
       opacity: 0,
-      x: direction * -16,
+      transform: `translate3d(${direction * -16}px, 0, 0)`,
       transition: {
         duration: motionTokens.duration.exit,
         ease: exitEase,
@@ -62,11 +62,11 @@ const swapVariants: Record<"x" | "y" | "none" | "reduced", Variants> = {
   y: {
     enter: (direction: number) => ({
       opacity: 0,
-      y: direction * 8,
+      transform: `translate3d(0, ${direction * 8}px, 0)`,
     }),
     center: {
       opacity: 1,
-      y: 0,
+      transform: "translate3d(0, 0px, 0)",
       transitionEnd: { transform: "none" },
       transition: {
         duration: motionTokens.duration.standard,
@@ -75,7 +75,7 @@ const swapVariants: Record<"x" | "y" | "none" | "reduced", Variants> = {
     },
     exit: (direction: number) => ({
       opacity: 0,
-      y: direction * -8,
+      transform: `translate3d(0, ${direction * -8}px, 0)`,
       transition: {
         duration: motionTokens.duration.exit,
         ease: exitEase,
@@ -202,7 +202,7 @@ function CollapseItem({
         pointerEvents: present ? undefined : "none",
       }}
       initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-      animate={reduced ? { opacity: 1 } : { height: "auto", opacity: 1 }}
+      animate={{ height: "auto", opacity: 1 }}
       exit={
         reduced
           ? { opacity: 0, transition: reducedTransition }
@@ -223,7 +223,7 @@ function CollapseItem({
       }
       transition={
         reduced
-          ? reducedTransition
+          ? { height: { duration: 0 }, opacity: reducedTransition }
           : {
               height: motionTokens.spring.smooth,
               opacity: {
@@ -233,7 +233,8 @@ function CollapseItem({
             }
       }
       onAnimationStart={() => {
-        if (!reduced && shell.current) shell.current.style.overflow = "hidden";
+        if (!shell.current) return;
+        shell.current.style.overflow = reduced ? "" : "hidden";
       }}
       onAnimationComplete={() => {
         if (present && shell.current) shell.current.style.overflow = "";

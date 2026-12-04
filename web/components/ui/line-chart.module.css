@@ -366,7 +366,8 @@
   .line,
   .crosshair,
   .dot,
-  .series {
+  .series,
+  .toggleLabel {
     transition-duration: var(--duration-instant);
   }
   .chart[data-loading] .series,

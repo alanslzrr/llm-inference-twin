@@ -919,7 +919,7 @@ export function Sparkline({
             initial={false}
             animate={{
               opacity: landed ? 1 : 0,
-              strokeWidth: landed ? (scrubbing ? 10 : 7) : 0,
+              strokeWidth: landed ? (scrubbing ? 10 : 7) : 6.4,
             }}
             transition={
               reduceMotion

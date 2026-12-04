@@ -382,7 +382,7 @@ function TimelineRow({
             : false
         }
         animate={
-          freshRow && !reduced
+          freshRow
             ? {
                 opacity: 1,
                 transform: "translateY(0px)",
@@ -393,7 +393,11 @@ function TimelineRow({
         }
         transition={
           reduced
-            ? reducedFade
+            ? {
+                transform: { duration: 0 },
+                filter: { duration: 0 },
+                opacity: reducedFade,
+              }
             : {
                 transform: motionTokens.spring.smooth,
                 opacity: {

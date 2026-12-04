@@ -99,11 +99,6 @@
 .danger {
   --badge-tone: var(--danger);
 }
-@media (hover: hover) and (pointer: fine) {
-  .badge:hover {
-    background: color-mix(in oklab, var(--badge-tone) 16%, var(--surface));
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .badge {
     transition-duration: var(--duration-instant);

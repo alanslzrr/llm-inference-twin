@@ -1270,11 +1270,18 @@ export function LineChart({
                 className={styles.message}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: fadeFast }}
-                transition={{
-                  duration: reduced ? duration.instant : duration.fast,
-                  ease: [...ease.enter],
+                exit={{
+                  opacity: 0,
+                  transition: reduced ? reducedFade : fadeFast,
                 }}
+                transition={
+                  reduced
+                    ? reducedFade
+                    : {
+                        duration: duration.fast,
+                        ease: [...ease.enter],
+                      }
+                }
               >
                 {empty ? emptyLabel : "Selecciona una serie para mostrar"}
               </motion.p>
@@ -1285,11 +1292,18 @@ export function LineChart({
                 className={styles.skeleton}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: fadeFast }}
-                transition={{
-                  duration: reduced ? duration.instant : duration.fast,
-                  ease: [...ease.enter],
+                exit={{
+                  opacity: 0,
+                  transition: reduced ? reducedFade : fadeFast,
                 }}
+                transition={
+                  reduced
+                    ? reducedFade
+                    : {
+                        duration: duration.fast,
+                        ease: [...ease.enter],
+                      }
+                }
                 aria-hidden="true"
               />
             )}

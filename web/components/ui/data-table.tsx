@@ -3,7 +3,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
-import { animate, motion, useMotionValue, type Transition } from "motion/react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useTransform,
+  type Transition,
+} from "motion/react";
 import { motionTokens } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./data-table.module.css";
@@ -74,6 +80,7 @@ function SortGlyph({
   reduced: boolean;
 }) {
   const rotate = useMotionValue(descending ? 180 : 0);
+  const rotateTransform = useTransform(rotate, (deg) => `rotate(${deg}deg)`);
   const seen = useRef({ active, hiddenAt: -Infinity });
   useLayoutEffect(() => {
     const state = seen.current;
@@ -95,7 +102,11 @@ function SortGlyph({
   const transition: Transition = reduced
     ? instant
     : active
-      ? { opacity: enter, filter: enter, scale: motionTokens.spring.snappy }
+      ? {
+          opacity: enter,
+          filter: enter,
+          transform: motionTokens.spring.snappy,
+        }
       : {
           duration: motionTokens.duration.instant,
           ease: [...motionTokens.ease.exit],
@@ -105,33 +116,40 @@ function SortGlyph({
       <ArrowUp className={styles.sortHint} size={16} strokeWidth={1.75} />
       <motion.span
         className={styles.sortArrow}
-        style={{ rotate }}
         initial={false}
         animate={
           active
             ? {
                 opacity: 1,
-                scale: 1,
+                transform: "scale(1)",
                 filter: blur(0),
-                transitionEnd: { filter: "none" },
+                transitionEnd: { filter: "none", transform: "none" },
               }
             : reduced
               ? {
                   opacity: 0,
-                  scale: 1,
+                  transform: "scale(1)",
                   filter: blur(0),
-                  transitionEnd: { filter: "none" },
+                  transitionEnd: { filter: "none", transform: "none" },
                 }
               : {
                   opacity: 0,
-                  scale: 0.92,
+                  transform: "scale(0.92)",
                   filter: blur(motionTokens.blur.subtle),
                   transitionEnd: { filter: "none" },
                 }
         }
         transition={transition}
       >
-        <ArrowUp size={16} strokeWidth={1.75} />
+        <motion.span
+          style={{
+            display: "grid",
+            placeItems: "center",
+            transform: rotateTransform,
+          }}
+        >
+          <ArrowUp size={16} strokeWidth={1.75} />
+        </motion.span>
       </motion.span>
     </span>
   );
