@@ -111,3 +111,30 @@
   --series-3: #d97706;
   --series-4: #7c3aed;
 }
+/* Dark theme: same neutral scale inverted, lighter status and series hues. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(19% 0 0);
+  --surface: oklch(21.5% 0 0);
+  --surface-raised: oklch(24% 0 0);
+  --surface-muted: oklch(26% 0 0);
+  --foreground: oklch(96% 0 0);
+  --text-secondary: oklch(77% 0 0);
+  --text-muted: oklch(64% 0 0);
+  --border: oklch(29% 0 0);
+  --border-subtle: oklch(25% 0 0);
+  --border-strong: oklch(40% 0 0);
+  --accent: oklch(80% 0 0);
+  --accent-strong: oklch(91% 0 0);
+  --control-on: oklch(93% 0 0);
+  --control-glyph: oklch(19% 0 0);
+  --success: oklch(78% 0.18 150);
+  --warning: oklch(83% 0.17 80);
+  --danger: oklch(76% 0.2 25);
+  --shadow-resting: 0 1px 2px oklch(0% 0 0/0.18);
+  --shadow-floating: 0 22px 55px oklch(0% 0 0/0.34);
+  --series-1: #5aa9ec;
+  --series-2: #3cc28e;
+  --series-3: #f0a43a;
+  --series-4: #a98bf5;
+}
