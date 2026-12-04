@@ -12,8 +12,8 @@
   --surface-muted: var(--neutral-2);
   --foreground: var(--neutral-11);
   --text-secondary: var(--neutral-8);
-  /* Darkened so small text keeps a 4.5:1 contrast. */
-  --text-muted: oklch(53% 0 0);
+  /* Darkened so small text keeps >= 4.5:1 contrast even on muted surfaces. */
+  --text-muted: oklch(49% 0 0);
   --border: oklch(93.5% 0 0);
   --border-subtle: oklch(96.5% 0 0);
   --border-strong: oklch(82% 0 0);

@@ -6,10 +6,6 @@
   align-items: center;
   padding: clamp(var(--space-8), 8vw, var(--space-12)) var(--space-5);
   text-align: center;
-  animation: empty-state-enter var(--duration-standard) var(--ease-enter) both;
-}
-.root[data-static] {
-  animation: none;
 }
 .icon {
   display: grid;
@@ -20,6 +16,10 @@
   border-radius: var(--radius-panel);
   background: var(--surface-muted);
   color: var(--text-secondary);
+  animation: empty-state-enter var(--duration-fast) var(--ease-enter) both;
+}
+.root[data-static] .icon {
+  animation: none;
 }
 /* Centered copy wraps into even lines, so no single word is left hanging. */
 .root h3 {
@@ -61,11 +61,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .root {
+  .icon {
     animation: empty-state-fade var(--duration-instant) var(--ease-standard)
       both;
   }
-  .root[data-static] {
+  .root[data-static] .icon {
     animation: none;
   }
 }
