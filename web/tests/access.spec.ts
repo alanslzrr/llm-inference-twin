@@ -236,3 +236,22 @@ test("mobile layout, loading, disconnection and retry", async ({ page }) => {
     page.getByRole("heading", { name: "Actividad", exact: true }),
   ).toBeVisible();
 });
+
+test("the theme switch applies dark mode, keeps contrast and survives a reload", async ({
+  page,
+}) => {
+  await login(page);
+  await page.goto("/resumen");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Modo oscuro" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-motion");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({ path: path.join(evidence, "theme-dark.png") });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: path.join(evidence, "theme-dark-mobile.png") });
+  await page.getByRole("button", { name: "Modo claro" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
