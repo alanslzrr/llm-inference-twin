@@ -25,7 +25,7 @@ async def sse_data(response):
     # An event without its terminating blank line is incomplete, not dispatched.
 
 
-async def measure(client, base_url, model, tokens, output_tokens, event, timeout_s):
+async def measure(client, base_url, model, tokens, output_tokens, event, timeout_s, on_phase=None):
     body = {
         "model": model,
         "prompt": tokens,
@@ -52,6 +52,8 @@ async def measure(client, base_url, model, tokens, output_tokens, event, timeout
         output_characters=0,
     )
     event["emission_delay_ms"] = max(0, (event["sent_ns"] - event["scheduled_ns"]) / 1e6)
+    if on_phase:
+        on_phase("sent")
     try:
         async with asyncio.timeout(timeout_s):
             async with client.stream("POST", base_url + "/v1/completions", json=body) as response:
@@ -80,6 +82,8 @@ async def measure(client, base_url, model, tokens, output_tokens, event, timeout
                                 event["ttft_ms"] = (
                                     event["first_output_ns"] - event["sent_ns"]
                                 ) / 1e6
+                                if on_phase:
+                                    on_phase("first_token")
                             event["output_characters"] += len(text)
                             digest.update(text.encode())
                         if choice.get("finish_reason"):
