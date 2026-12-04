@@ -14,6 +14,7 @@ from twin.experiment_contracts import (
     PreviewRequest,
     StartExperiment,
 )
+from twin.experiment_store import Conflict
 from twin.forecasts import Forecast
 from twin.forecasts import read as read_forecasts
 from twin.observation import observe, window_results
@@ -54,11 +55,22 @@ def router(authorize):
     def service(request: Request):
         return request.app.state.experiments
 
-    @api.post("/loads/preview", response_model=PreparedLoad)
+    def engine_control(request: Request):
+        # The container deployment reads results; the engine is only driven natively.
+        if request.app.state.read_only:
+            raise Conflict(
+                "read_only_deployment",
+                "Esta instalación es de consulta. Los ensayos y los cambios de perfil "
+                "se ejecutan desde la instalación nativa en Apple Silicon.",
+            )
+
+    control = [Depends(engine_control)]
+
+    @api.post("/loads/preview", response_model=PreparedLoad, dependencies=control)
     def prepare(body: PreviewRequest, request: Request):
         return service(request).prepare(request.state.actor_id, body.load_name)
 
-    @api.post("/experiments", status_code=202, response_model=Operation)
+    @api.post("/experiments", status_code=202, response_model=Operation, dependencies=control)
     def start(body: StartExperiment, request: Request, idempotency_key: Annotated[UUID, Header()]):
         return service(request).submit(
             request.state.actor_id, str(idempotency_key), body.model_dump(mode="json")
@@ -89,7 +101,9 @@ def router(authorize):
     def detail(id: UUID, request: Request):
         return service(request).store.get(str(id))
 
-    @api.post("/experiments/{id}/stop", status_code=202, response_model=Operation)
+    @api.post(
+        "/experiments/{id}/stop", status_code=202, response_model=Operation, dependencies=control
+    )
     def stop(id: UUID, request: Request, idempotency_key: Annotated[UUID, Header()]):
         store = service(request).store
         operation = store.stop(request.state.actor_id, str(idempotency_key), str(id))
@@ -165,7 +179,7 @@ def router(authorize):
     def scenario_detail(id: UUID, request: Request):
         return read(str(id))
 
-    @api.post("/profile-changes", status_code=202, response_model=Operation)
+    @api.post("/profile-changes", status_code=202, response_model=Operation, dependencies=control)
     def change(
         body: ProfileChangeRequest, request: Request, idempotency_key: Annotated[UUID, Header()]
     ):

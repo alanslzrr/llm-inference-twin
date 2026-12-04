@@ -78,8 +78,10 @@ def port_free(port=8000):
 
 
 class Coordinator:
-    def __init__(self, directory, *, lease=LEASE, loads=LOADS, launcher=None):
+    def __init__(self, directory, *, lease=LEASE, loads=LOADS, launcher=None, read_only=False):
         self.directory = Path(directory)
+        # A read-only deployment has no engine to reserve or reconcile.
+        self.read_only = read_only
         self.store = Store(self.directory / "experiments.sqlite")
         self.lease, self.loads = lease, loads
         self.launcher = launcher or self.launch
@@ -88,12 +90,16 @@ class Coordinator:
         self.children = []
 
     def start(self):
+        if self.read_only:
+            return
         self.owner = acquire(self.directory / "coordinator.lock")
         self.reconcile()
         self.thread = threading.Thread(target=self.poll, daemon=True)
         self.thread.start()
 
     def close(self):
+        if self.read_only:
+            return
         self.closed.set()
         self.thread.join(timeout=3)
         self.owner.close()

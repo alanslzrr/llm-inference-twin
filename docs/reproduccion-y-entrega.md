@@ -68,6 +68,31 @@ Antes de tocar el destino, `restore` comprueba todos los hashes del manifiesto, 
 
 La calibración congelada está ligada por SHA-256 en [calibration_status.py](../backend/twin/calibration_status.py) a `config/inference-selection.json` y a los cinco archivos del modelo (`calibration_features.py`, `calibration_model.py`, `calibration_dataset.py`, `scripts/calibrate_profiles.py` y `config/calibration-reference.json`). Si cambia cualquiera de esos archivos, el modelo, el contexto, la versión de Metal/MLX o el hardware del equipo, Gemelo deja de dar la referencia por válida y hay que repetir calibración, ajuste y evaluación sobre un test independiente nuevo.
 
+## Despliegue de consulta con Docker
+
+En macOS, Docker Desktop ejecuta los contenedores dentro de una máquina virtual Linux sin acceso a la GPU Metal, así que `vLLM-Metal` no puede correr en un contenedor aunque el equipo sea idéntico a este MacBook Pro. El trabajador de experimentos tampoco: lanza el motor desde `.local/venvs/inference` y lee la memoria del host con `sysctl vm.swapusage` y `memory_pressure`, que solo existen en macOS. Por eso el motor y el trabajador siguen siendo nativos, y [compose.yaml](../compose.yaml) levanta el resto de la aplicación para consultar resultados en cualquier máquina con Docker:
+
+- `web`: la aplicación Next.js con Better Auth, publicada en `127.0.0.1:3000`.
+- `api`: el backend Python con `TWIN_READ_ONLY=1`, accesible solo desde la red interna de Compose. Sirve experimentos, ventanas, peticiones, actividad, calibración, previsiones y cambios de perfil registrados, y calcula escenarios sobre la referencia congelada. Rechaza con `409 read_only_deployment` la preparación de cargas, el inicio y la parada de ensayos y los cambios de perfil, y no reserva ni reconcilia el motor.
+- `prometheus`: Prometheus 3.16.0 con el scrape autenticado del backend, publicado en `127.0.0.1:9090`.
+
+El estado vive en el volumen `state` y se carga desde una copia de `backup_state.py`, la misma que sirve para restaurar una instalación nativa. En el Mac de origen, con el stack detenido:
+
+```sh
+uv run --locked python scripts/backup_state.py backup --output /ruta/estado-twin.tar.gz
+```
+
+En la máquina de consulta, desde el repositorio clonado y con un `.env` que contenga `TWIN_INTERNAL_TOKEN` y `BETTER_AUTH_SECRET` (dos valores aleatorios de 64 caracteres hexadecimales, por ejemplo con `openssl rand -hex 32`):
+
+```sh
+docker compose build
+docker compose run --rm -v /ruta/estado-twin.tar.gz:/backup/estado.tar.gz:ro api \
+  python scripts/backup_state.py restore /backup/estado.tar.gz
+docker compose up -d
+```
+
+La restauración comprueba los hashes y los recuentos de tablas antes de dar el estado por bueno. Las cuentas y los operadores se conservan; si `BETTER_AUTH_SECRET` es distinto del original, las sesiones anteriores caducan. La calibración se sigue verificando por SHA-256 contra el código y la configuración copiados en la imagen, de modo que el Gemelo solo la da por válida si la imagen se construye con los mismos ficheros de calibración que la generaron. `docker compose down` detiene los servicios y conserva los volúmenes. En este mismo Mac, el despliegue de consulta y `scripts/stack.py` usan los puertos 3000 y 9090, así que no pueden estar levantados a la vez.
+
 ## Qué se ha comprobado y qué queda pendiente
 
 Para comprobar que el proyecto se reconstruye sin depender del árbol de trabajo, exporté una copia limpia con `git archive HEAD` en un directorio temporal aislado y ejecuté la secuencia completa desde cero: `uv sync --locked`, `pnpm --dir web install --frozen-lockfile`, `python3 scripts/setup.py` (descarga y verificación SHA-256 de Prometheus 3.16.0, creación de `.env` y validación con `promtool`), `pnpm --dir web auth migrate` y `create`, `uv run --locked python scripts/check.py` (215 pruebas de backend, contratos OpenAPI/TypeScript, comprobación de tipos y compilación de Next.js) y `python3 scripts/stack.py --smoke`.
@@ -76,7 +101,9 @@ Sobre esa misma copia limpia restauré después una copia real del estado del pr
 
 En el repositorio principal volvieron a pasar `pnpm --dir web format:check`, la suite simulada `pnpm --dir web test:e2e` (16 pruebas, incluidas navegación por teclado y accesibilidad), la verificación de `.local/venvs/inference` con `vllm_metal` activo y la revisión de los 226 archivos versionados para confirmar que no hay secretos, bases de datos, modelos ni trazas en Git.
 
-Queda pendiente repetir esta instalación en un segundo Mac con Apple Silicon, al disponer únicamente de este equipo. El procedimiento anterior fija las versiones, los hashes y las comprobaciones necesarias para hacerlo cuando exista otra máquina compatible.
+Para comprobar el despliegue de consulta, construí las imágenes en este Mac con Docker 29.7.2 y Compose 5.5.0, restauré en el volumen una copia recién generada del estado (1151 archivos y 70 experimentos) y levanté los tres servicios. La web respondió en `/api/health`, Prometheus marcó `twin-backend` como activo y la API devolvió la calibración congelada como válida (`frozen_for_test`, versión `17bb6f76`), los 70 experimentos, los 7 cambios de perfil y los escenarios guardados, con la observación del motor como desconectada y sin ceros. Con la sesión del operador restaurado y a través de la web, consulté experimentos y calibración, calculé un escenario con un 40 % más de llegadas (recomienda pasar a `concurrent`) y el intento de iniciar un ensayo devolvió el mensaje de instalación de consulta. `scripts/check.py` pasó con 218 pruebas de backend, contratos sin cambios y compilación de Next.js.
+
+Queda pendiente repetir la instalación nativa completa, con el motor, en un segundo Mac con Apple Silicon, al disponer únicamente de este equipo. El procedimiento nativo fija las versiones, los hashes y las comprobaciones para hacerlo en cualquier Mac con Apple Silicon, macOS 15 o superior y al menos 24 GB de memoria unificada. Si el chip o la memoria difieren de los de este MacBook Pro M4 Pro, la aplicación funciona igual, pero las latencias medidas cambian y hay que repetir calibración, ajuste y test antes de usar las predicciones.
 
 ## Recorrido de demostración
 

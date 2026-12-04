@@ -1,0 +1,14 @@
+# Solo entran en las imágenes el código versionado y los manifiestos necesarios.
+**
+!pyproject.toml
+!uv.lock
+!backend/twin/**
+!config/**
+!scripts/*.py
+!web/**
+web/node_modules
+web/.next
+web/test-results
+web/playwright-report
+web/tsconfig.tsbuildinfo
+**/__pycache__

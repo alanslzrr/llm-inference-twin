@@ -134,3 +134,21 @@ def test_experiment_routes_require_secret_and_actor(environment, method, path, b
             == 422
         )
         assert TOKEN not in response.text
+
+
+def test_read_only_deployment_rejects_engine_control(environment):
+    coordinator = Coordinator(environment.directory, lease=environment.lease, read_only=True)
+    with TestClient(create_app(TOKEN, coordinator, read_only=True)) as client:
+        key = HEADERS | {"Idempotency-Key": str(uuid4())}
+        attempts = [
+            client.post("/api/v1/loads/preview", headers=HEADERS, json={}),
+            client.post("/api/v1/experiments", headers=key, json={}),
+            client.post(f"/api/v1/experiments/{uuid4()}/stop", headers=key),
+            client.post("/api/v1/profile-changes", headers=key, json={}),
+        ]
+        assert {(r.status_code, r.json()["code"]) for r in attempts} == {
+            (409, "read_only_deployment")
+        }
+        assert client.get("/api/v1/experiments", headers=HEADERS).status_code == 200
+        assert client.get("/api/v1/activity", headers=HEADERS).status_code == 200
+    assert not environment.lease.exists()

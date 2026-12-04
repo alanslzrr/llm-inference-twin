@@ -20,15 +20,21 @@ from twin.experiment_store import Conflict
 bearer = HTTPBearer(auto_error=False)
 
 
-def create_app(token: str | None = None, coordinator=None) -> FastAPI:
+def create_app(
+    token: str | None = None, coordinator=None, read_only: bool | None = None
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configured = token if token is not None else os.environ.get("TWIN_INTERNAL_TOKEN", "")
         if len(configured) < 32 or not configured.isascii():
             raise RuntimeError("TWIN_INTERNAL_TOKEN must contain at least 32 ASCII characters")
         app.state.token = configured
+        app.state.read_only = (
+            read_only if read_only is not None else os.environ.get("TWIN_READ_ONLY") == "1"
+        )
         app.state.experiments = coordinator or Coordinator(
-            Path(os.environ.get("TWIN_EXPERIMENT_STORAGE", str(ROOT / "storage/experiments")))
+            Path(os.environ.get("TWIN_EXPERIMENT_STORAGE", str(ROOT / "storage/experiments"))),
+            read_only=app.state.read_only,
         )
         app.state.experiments.start()
         try:
