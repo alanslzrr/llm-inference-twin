@@ -176,6 +176,7 @@
   width: var(--space-4);
   height: var(--space-4);
   margin: calc(var(--space-4) / -2);
+  pointer-events: none;
 }
 .spinner {
   border: 1.5px solid currentColor;

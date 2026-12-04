@@ -38,6 +38,7 @@ import { PresenceSwap } from "./ui/presence";
 import { Progress } from "./ui/progress";
 import { SegmentedControl } from "./ui/segmented-control";
 import { Select } from "./ui/select";
+import { SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 
 type Experiment = components["schemas"]["Experiment"];
@@ -544,9 +545,19 @@ export function Experiments() {
           }
         >
           {!selected ? (
-            <p className="muted">
-              {loaded ? "Aún no hay experimentos." : "Cargando…"}
-            </p>
+            !loaded && !pollError ? (
+              <div
+                className="stack"
+                role="status"
+                aria-label="Cargando ejecución"
+                aria-busy="true"
+              >
+                <SkeletonDetails rows={5} />
+                <SkeletonTable rows={3} columns={2} minHeight={160} />
+              </div>
+            ) : (
+              <p className="muted">Aún no hay experimentos.</p>
+            )
           ) : (
             <>
               <Details
@@ -646,11 +657,6 @@ export function Experiments() {
                       Se cierran nuevas llegadas. Las peticiones enviadas
                       terminarán y se conservarán los resultados parciales.
                     </p>
-                    {error && (
-                      <p role="alert" className="form-error">
-                        {error}
-                      </p>
-                    )}
                     <div className="dialog-actions">
                       <DialogClose asChild>
                         <Button
@@ -674,6 +680,15 @@ export function Experiments() {
                         Confirmar parada
                       </Button>
                     </div>
+                    {error && (
+                      <p
+                        role="alert"
+                        className="form-error"
+                        style={{ marginTop: "var(--space-3)" }}
+                      >
+                        {error}
+                      </p>
+                    )}
                   </DialogContent>
                 </Dialog>
               )}
@@ -709,7 +724,13 @@ export function Experiments() {
           )}
         </Panel>
       </div>
-      {selected && <Results id={selected.id} requests showDiagnostic={false} />}
+      {(selected?.id ?? contextId) && (
+        <Results
+          id={(selected?.id ?? contextId)!}
+          requests
+          showDiagnostic={false}
+        />
+      )}
       <Panel title="Historial">
         <form
           className="filters"
@@ -780,10 +801,23 @@ export function Experiments() {
           </Button>
         </form>
         <PresenceSwap
-          viewKey={loaded && !runs.length ? "empty" : "table"}
+          viewKey={
+            !loaded && !pollError
+              ? "loading"
+              : loaded && !runs.length
+                ? "empty"
+                : "table"
+          }
           axis="none"
         >
-          {loaded && !runs.length ? (
+          {!loaded && !pollError ? (
+            <SkeletonTable
+              label="Cargando historial"
+              rows={5}
+              columns={5}
+              minHeight={260}
+            />
+          ) : loaded && !runs.length ? (
             <EmptyState
               animate={false}
               title="Sin ejecuciones"

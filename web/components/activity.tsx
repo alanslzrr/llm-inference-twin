@@ -18,6 +18,7 @@ import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { CollapsePresence, PresenceSwap } from "./ui/presence";
 import { Select } from "./ui/select";
+import { SkeletonTable } from "./ui/skeleton";
 import { useLiveReducedMotion } from "./ui/use-live-reduced-motion";
 type Activity = components["schemas"]["Activity"];
 type Change = components["schemas"]["ProfileChange"];
@@ -272,7 +273,14 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
           )}
         </CollapsePresence>
         {!data ? (
-          <p className="muted">Cargando actividad…</p>
+          error ? null : (
+            <SkeletonTable
+              label="Cargando actividad"
+              rows={8}
+              columns={5}
+              minHeight={420}
+            />
+          )
         ) : (
           <DataTable
             label="Acciones registradas"

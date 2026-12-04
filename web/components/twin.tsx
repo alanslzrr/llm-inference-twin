@@ -26,6 +26,7 @@ import { DataTable } from "./ui/data-table";
 import { MetricCard } from "./ui/metric-card";
 import { PresenceSwap } from "./ui/presence";
 import { SegmentedControl } from "./ui/segmented-control";
+import { SkeletonBlock, SkeletonCard, SkeletonTable } from "./ui/skeleton";
 
 type Report = {
   status: string;
@@ -153,7 +154,7 @@ export function Twin() {
         </p>
       )}
 
-      {data && !error && (
+      {data && !error ? (
         <div className="toolbar">
           <SegmentedControl
             label="Vista del gemelo"
@@ -173,6 +174,12 @@ export function Twin() {
             ]}
           />
         </div>
+      ) : (
+        !error && (
+          <div className="toolbar" aria-hidden="true">
+            <SkeletonBlock width="100%" height="var(--control-height-md)" />
+          </div>
+        )
       )}
 
       <PresenceSwap
@@ -181,7 +188,20 @@ export function Twin() {
         axis="x"
       >
         {activeView === "scenarios" ? (
-          data?.calibrated && !error ? (
+          !data && !error ? (
+            <Panel title="Simulador de escenarios">
+              <div
+                className="stack"
+                role="status"
+                aria-label="Cargando simulador de escenarios"
+                aria-busy="true"
+              >
+                <SkeletonBlock width="70%" height="1.25rem" index={0} />
+                <SkeletonBlock width="100%" height={140} index={1} />
+                <SkeletonTable rows={3} columns={5} minHeight={180} />
+              </div>
+            </Panel>
+          ) : data?.calibrated && !error ? (
             <Scenarios
               profile={live.data?.engine.effective_profile ?? null}
               control={{
@@ -201,7 +221,25 @@ export function Twin() {
         ) : (
           <Panel title="Calibración y validación">
             {!data ? (
-              <p className="muted">Cargando…</p>
+              error ? (
+                <p className="muted">
+                  No hay datos de calibración disponibles.
+                </p>
+              ) : (
+                <div
+                  className="stack"
+                  role="status"
+                  aria-label="Cargando calibración y validación"
+                  aria-busy="true"
+                >
+                  <div className="metrics" aria-hidden="true">
+                    <SkeletonCard index={0} />
+                    <SkeletonCard index={1} />
+                    <SkeletonCard index={2} />
+                  </div>
+                  <SkeletonTable rows={2} columns={5} minHeight={160} />
+                </div>
+              )
             ) : (
               <>
                 <p className="muted">

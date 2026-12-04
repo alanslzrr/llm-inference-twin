@@ -43,11 +43,6 @@ export function Logout({ labelled = false }: { labelled?: boolean }) {
           cancel.current?.focus();
         }}
       >
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
         <div className="dialog-actions">
           <DialogClose asChild>
             <Button ref={cancel} variant="secondary" disabled={busy}>
@@ -58,6 +53,15 @@ export function Logout({ labelled = false }: { labelled?: boolean }) {
             Salir
           </Button>
         </div>
+        {error && (
+          <p
+            role="alert"
+            className="form-error"
+            style={{ marginTop: "var(--space-3)" }}
+          >
+            {error}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   );

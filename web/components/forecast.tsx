@@ -6,6 +6,7 @@ import { Panel } from "./page";
 import { ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
 import { DataTable } from "./ui/data-table";
+import { SkeletonTable } from "./ui/skeleton";
 type Forecast = components["schemas"]["Forecast"];
 type Prediction = {
   evaluable: boolean;
@@ -71,6 +72,14 @@ export function NextWindow({
         <p role="alert" className="form-error">
           No se pudo leer la previsión.
         </p>
+      )}
+      {!data && !error && (
+        <SkeletonTable
+          label="Cargando previsión"
+          rows={2}
+          columns={5}
+          minHeight={156}
+        />
       )}
       {data && !latest && (
         <p className="muted">

@@ -7,6 +7,7 @@ import { NextWindow } from "./forecast";
 import { PageHeader, Panel } from "./page";
 import { EmptyState } from "./ui/empty-state";
 import { Select } from "./ui/select";
+import { SkeletonBlock, SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 import {
   calibrationStatuses,
   label,
@@ -104,23 +105,55 @@ export function Overview() {
             }
           />
         </Panel>
-      ) : (
-        id && (
-          <>
-            <div className="toolbar">
-              <Select
-                label="Experimento"
-                value={id}
-                options={options}
-                onValueChange={(value) =>
-                  window.history.replaceState(null, "", link("/resumen", value))
-                }
+      ) : id ? (
+        <>
+          <div className="toolbar">
+            <Select
+              label="Experimento"
+              value={id}
+              options={options}
+              onValueChange={(value) =>
+                window.history.replaceState(null, "", link("/resumen", value))
+              }
+            />
+          </div>
+          <Results id={id} />
+        </>
+      ) : !runs.data && !runs.error ? (
+        <>
+          <div className="toolbar" aria-hidden="true">
+            <div className="field">
+              <SkeletonBlock width="6.5rem" height="1.25rem" index={0} />
+              <SkeletonBlock
+                width="100%"
+                height="var(--control-height-md)"
+                index={1}
               />
             </div>
-            <Results id={id} />
-          </>
-        )
-      )}
+          </div>
+          <Panel title="Resultados" label="Resultados medidos">
+            <div
+              className="stack"
+              role="status"
+              aria-label="Cargando resultados"
+              aria-busy="true"
+            >
+              <SkeletonDetails rows={5} compact />
+              <div className="chart-grid" aria-hidden="true">
+                <div className="chart-box">
+                  <SkeletonBlock width="60%" height="1.125rem" index={1} />
+                  <SkeletonBlock width="100%" height={240} index={2} />
+                </div>
+                <div className="chart-box">
+                  <SkeletonBlock width="64%" height="1.125rem" index={2} />
+                  <SkeletonBlock width="100%" height={240} index={3} />
+                </div>
+              </div>
+              <SkeletonTable rows={3} columns={6} />
+            </div>
+          </Panel>
+        </>
+      ) : null}
     </>
   );
 }

@@ -33,6 +33,7 @@ import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { LineChart } from "./ui/line-chart";
 import { Select } from "./ui/select";
+import { SkeletonBlock, SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 
 const SLO_MS = 800;
 const reasons: Record<string, string> = {
@@ -246,7 +247,8 @@ export function Results({
   const { data, error } = useRead<Windows>(
     `/api/experiments/${id}/windows?${interval}`,
   );
-  const summary = useRead<Experiment>(`/api/experiments/${id}`).data;
+  const summaryRead = useRead<Experiment>(`/api/experiments/${id}`);
+  const summary = summaryRead.data;
   const valid = summary?.result?.valid_replay;
   const diagnostic = summary
     ? explainDiagnostics(
@@ -269,7 +271,7 @@ export function Results({
         )
       }
     >
-      {summary && (
+      {summary ? (
         <Details
           compact
           items={[
@@ -299,6 +301,8 @@ export function Results({
             ["Guardado", date(summary.updated_at)],
           ]}
         />
+      ) : (
+        !summaryRead.error && <SkeletonDetails rows={5} compact />
       )}
       {showDiagnostic && diagnostic && (
         <Alert tone="warning" title="Motivo del replay parcial" open>
@@ -312,7 +316,26 @@ export function Results({
         </p>
       )}
       {!data ? (
-        <p className="muted">Cargando ventanas…</p>
+        error ? null : (
+          <div
+            className="stack"
+            role="status"
+            aria-label="Cargando ventanas"
+            aria-busy="true"
+          >
+            <div className="chart-grid" aria-hidden="true">
+              <div className="chart-box">
+                <SkeletonBlock width="58%" height="1.125rem" index={0} />
+                <SkeletonBlock width="100%" height={240} index={1} />
+              </div>
+              <div className="chart-box">
+                <SkeletonBlock width="62%" height="1.125rem" index={1} />
+                <SkeletonBlock width="100%" height={240} index={2} />
+              </div>
+            </div>
+            <SkeletonTable rows={3} columns={6} />
+          </div>
+        )
       ) : !data.ready ? (
         <p className="muted">
           {data.reason || "Los resultados todavía no están disponibles."}
@@ -469,7 +492,14 @@ function Requests({ id, interval }: { id: string; interval: string }) {
         </p>
       )}
       {!data ? (
-        <p className="muted">Cargando peticiones…</p>
+        error ? null : (
+          <SkeletonTable
+            label="Cargando peticiones"
+            rows={6}
+            columns={4}
+            minHeight={380}
+          />
+        )
       ) : (
         <DataTable
           label="Peticiones medidas"

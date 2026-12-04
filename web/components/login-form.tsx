@@ -65,11 +65,13 @@ export function LoginForm() {
         required
         disabled={busy}
       />
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <div className="form-feedback">
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
       <Button type="submit" size="lg" loading={busy} className="wide">
         Entrar
       </Button>

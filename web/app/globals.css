@@ -3,6 +3,17 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overscroll-behavior: none;
+  background: var(--background);
+}
+/* Reserve the vertical scrollbar track across routes and prevent Radix scroll-lock from double-shifting body. */
+@supports (scrollbar-gutter: stable) {
+  html {
+    scrollbar-gutter: stable;
+  }
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
 }
 
 /* Baseline for everything under [data-ui]. */
@@ -122,6 +133,12 @@ code {
   color: var(--danger);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+.form-feedback {
+  min-height: calc(var(--text-sm) * var(--leading-body));
+}
+.login-form .form-feedback {
+  margin-block: calc(var(--space-2) * -1);
 }
 .skip-link {
   position: absolute;
@@ -349,6 +366,9 @@ code {
   align-items: center;
   gap: var(--space-2);
 }
+.page-header .page-actions {
+  min-height: var(--control-height-sm);
+}
 .dialog-actions {
   justify-content: flex-end;
 }
@@ -410,10 +430,18 @@ code {
 .status-bar {
   display: flex;
   min-width: 0;
+  min-height: 1.75rem;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.status-elapsed {
+  display: inline-block;
+  min-width: 11ch;
+  max-width: 100%;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .toolbar {
@@ -507,11 +535,14 @@ code {
 }
 .live-status {
   display: inline-flex;
+  min-width: 22ch;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
   color: var(--text-secondary);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .live-dot {
   width: 8px;
@@ -772,6 +803,7 @@ code {
   gap: var(--space-3);
 }
 .record pre {
+  min-height: 220px;
   max-height: 360px;
   overflow: auto;
   overscroll-behavior: contain;

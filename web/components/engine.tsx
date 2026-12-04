@@ -8,6 +8,7 @@ import { Button } from "./ui/button";
 import { Gauge } from "./ui/gauge";
 import { LineChart } from "./ui/line-chart";
 import { MetricCard } from "./ui/metric-card";
+import { SkeletonCard } from "./ui/skeleton";
 import { Sparkline } from "./ui/sparkline";
 
 type Live = ReturnType<typeof useObservation>;
@@ -100,7 +101,9 @@ export function EngineStatus({
         </span>
       )}
       {elapsed !== null && (
-        <span className="muted tabular-nums">Hace {number(elapsed, 0)} s</span>
+        <span className="muted tabular-nums status-elapsed">
+          Hace {number(elapsed, 0)} s
+        </span>
       )}
       {action}
     </section>
@@ -115,7 +118,23 @@ const kvThresholds = [
 
 export function EngineSignals({ live }: { live: Live }) {
   const history = useSignalHistory(live);
-  if (!live.data) return null;
+  if (!live.data) {
+    if (live.error) return null;
+    return (
+      <div
+        className="signal-layout"
+        role="status"
+        aria-label="Cargando señales del motor"
+        aria-busy="true"
+      >
+        <div className="signal-cards">
+          <SkeletonCard index={0} />
+          <SkeletonCard index={1} />
+        </div>
+        <SkeletonCard index={2} />
+      </div>
+    );
+  }
   const runningSignal = live.data.signals.running;
   const waitingSignal = live.data.signals.waiting;
   const kvSignal = live.data.signals.kv_cache;

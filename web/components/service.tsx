@@ -3,7 +3,7 @@ import { EngineSignals, EngineStatus, LiveSyncStatus } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
 import { ProfileControl } from "./profile-change";
 import { DataTable } from "./ui/data-table";
-import { CollapsePresence } from "./ui/presence";
+import { Skeleton, SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 import { plural, profileShort } from "../lib/labels";
 import { number, useObservation, useRead } from "../lib/observation";
 
@@ -20,8 +20,31 @@ export function Service() {
       <PageHeader title="Servicio" actions={<LiveSyncStatus live={live} />} />
       <EngineStatus live={live} />
       <EngineSignals live={live} />
-      <CollapsePresence open={!!(data && selection)}>
-        {data && selection && (
+      {!data && !live.error ? (
+        <div className="stack" style={{ gap: "var(--space-6)" }}>
+          <div className="columns">
+            <Panel title="Configuración">
+              <SkeletonDetails rows={6} label="Cargando configuración" />
+            </Panel>
+            <Panel title="Perfiles">
+              <SkeletonTable
+                rows={2}
+                columns={3}
+                label="Cargando perfiles disponibles"
+              />
+            </Panel>
+          </div>
+          <Panel title="Cambio de perfil">
+            <Skeleton
+              label="Cargando cambio de perfil"
+              lines={3}
+              minHeight={116}
+            />
+          </Panel>
+        </div>
+      ) : (
+        data &&
+        selection && (
           <div className="stack" style={{ gap: "var(--space-6)" }}>
             <div className="columns">
               <Panel title="Configuración">
@@ -114,8 +137,8 @@ export function Service() {
               />
             </Panel>
           </div>
-        )}
-      </CollapsePresence>
+        )
+      )}
     </>
   );
 }

@@ -12,6 +12,7 @@ import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { CollapsePresence, PresenceSwap } from "./ui/presence";
 import { Select } from "./ui/select";
+import { SkeletonBlock, SkeletonTable } from "./ui/skeleton";
 
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
 type Window = {
@@ -533,11 +534,6 @@ export function Scenarios({
         llegadas y compara cómo responderían Serial (1 secuencia) y Concurrente
         (4 secuencias) antes de tocar el motor.
       </p>
-      {(error || sources.error) && (
-        <p role="alert" className="form-error">
-          {error || sources.error}
-        </p>
-      )}
       {sources.data && !sources.data.length && (
         <p className="muted">
           Todavía no hay cargas registradas suficientes para simular escenarios.
@@ -624,16 +620,33 @@ export function Scenarios({
           </Button>
         </div>
       </form>
-      <CollapsePresence open={!!shown}>
-        {shown && (
-          <Result
-            scenario={shown}
-            control={control}
-            saved={shownIsSaved}
-            matchesForm={formMatchesShown}
-          />
-        )}
-      </CollapsePresence>
+      {(error || sources.error) && (
+        <p role="alert" className="form-error">
+          {error || sources.error}
+        </p>
+      )}
+      {requestedScenario && !shown && !requested.error ? (
+        <div
+          className="stack"
+          role="status"
+          aria-label="Cargando escenario"
+          aria-busy="true"
+        >
+          <SkeletonBlock width="100%" height={132} index={0} />
+          <SkeletonTable rows={2} columns={5} minHeight={160} />
+        </div>
+      ) : (
+        <CollapsePresence open={!!shown}>
+          {shown && (
+            <Result
+              scenario={shown}
+              control={control}
+              saved={shownIsSaved}
+              matchesForm={formMatchesShown}
+            />
+          )}
+        </CollapsePresence>
+      )}
       {!!history.data?.length && (
         <section className="subsection" aria-labelledby="saved-title">
           <h3 id="saved-title">Escenarios guardados</h3>

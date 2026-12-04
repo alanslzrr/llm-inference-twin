@@ -14,10 +14,24 @@
   --font-geist: Geist, "Geist Fallback";
   --font-inter: Inter, "Inter Fallback";
 }
-/* Fallback metrics keep first paint aligned before the variable fonts arrive. */
+/* Fallback metrics keep first paint aligned across weights before the variable fonts arrive. */
 @font-face {
   font-family: "Geist Fallback";
-  src: local("Arial");
+  src:
+    local("Arial"), local("Liberation Sans"), local("Helvetica Neue"),
+    local("Helvetica");
+  font-weight: 100 599;
+  ascent-override: 94.56%;
+  descent-override: 27.76%;
+  line-gap-override: 0%;
+  size-adjust: 106.28%;
+}
+@font-face {
+  font-family: "Geist Fallback";
+  src:
+    local("Arial Bold"), local("Liberation Sans Bold"),
+    local("Helvetica Neue Bold"), local("Helvetica Bold"), local("Arial");
+  font-weight: 600 900;
   ascent-override: 94.56%;
   descent-override: 27.76%;
   line-gap-override: 0%;
@@ -25,7 +39,21 @@
 }
 @font-face {
   font-family: "Inter Fallback";
-  src: local("Arial");
+  src:
+    local("Arial"), local("Liberation Sans"), local("Helvetica Neue"),
+    local("Helvetica");
+  font-weight: 100 599;
+  ascent-override: 89.79%;
+  descent-override: 22.36%;
+  line-gap-override: 0%;
+  size-adjust: 107.89%;
+}
+@font-face {
+  font-family: "Inter Fallback";
+  src:
+    local("Arial Bold"), local("Liberation Sans Bold"),
+    local("Helvetica Neue Bold"), local("Helvetica Bold"), local("Arial");
+  font-weight: 600 900;
   ascent-override: 89.79%;
   descent-override: 22.36%;
   line-gap-override: 0%;

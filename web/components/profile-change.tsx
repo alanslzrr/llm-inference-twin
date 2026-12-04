@@ -24,6 +24,7 @@ import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { DataTable } from "./ui/data-table";
 import { CollapsePresence, PresenceSwap } from "./ui/presence";
+import { Skeleton } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
@@ -185,11 +186,6 @@ export function ConfirmChange({
           revisarla.
         </p>
       )}
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
       <Checkbox
         label={`Autorizo reiniciar el motor con el perfil ${targetLabel}.`}
         checked={confirmed}
@@ -198,6 +194,11 @@ export function ConfirmChange({
       <Button disabled={!confirmed} loading={busy} onClick={() => void apply()}>
         Aplicar {targetLabel}
       </Button>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -219,12 +220,16 @@ export function ChangeStatus({ id }: { id: string }) {
     )
       setDone(true);
   }, [data, evaluation]);
-  if (!data)
-    return (
-      <p role="status" className="muted">
-        {error ?? "Cargando el cambio…"}
-      </p>
-    );
+  if (!data) {
+    if (error) {
+      return (
+        <p role="status" className="muted">
+          {error}
+        </p>
+      );
+    }
+    return <Skeleton label="Cargando el cambio" lines={4} minHeight={180} />;
+  }
   return (
     <section className="subsection" aria-label="Seguimiento del cambio">
       <div className="subsection-header">
