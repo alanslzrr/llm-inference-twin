@@ -1,0 +1,21 @@
+/* The icon swap happens in place; the button owns the press scale. */
+.iconWrap {
+  position: relative;
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+}
+.icon {
+  position: absolute;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    transform: none !important;
+    filter: none !important;
+  }
+}
