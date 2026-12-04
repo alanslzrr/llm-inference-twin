@@ -121,12 +121,16 @@ async def replay(
     client=None,
     pause=None,
     on_boundary=None,
+    lifecycle=None,
 ):
     """`pause` holds admissions on request: `requested()`, `drain_seconds` and a blocking
     `apply(drained)` that returns once the engine can resume, or raises to stop admissions.
 
     `on_boundary(events, segment_start_ns, segment, index)` runs at each window boundary of the
-    current segment with a snapshot of its events; it is advisory and never affects the replay."""
+    current segment with a snapshot of its events; it is advisory and never affects the replay.
+
+    `lifecycle` receives each request transition (`start`, `transition`, `pause`, `resume`) for
+    the live view; like the forecasts, a failure there never affects the replay."""
     speed = Decimal(str(speed_multiplier))
     if (
         not speed.is_finite()
@@ -190,6 +194,15 @@ async def replay(
     tasks, active, issues, pauses = [], set(), [], []
     max_active = 0
 
+    def note(method, *args):
+        if lifecycle:
+            try:
+                getattr(lifecycle, method)(*args)
+            except Exception:  # noqa: S110 - the live view must not alter the measurement
+                pass
+
+    note("start", start_ns, anchor_ns, anchor_utc, events, scaled_duration)
+
     async def execute(index):
         try:
             await measure(
@@ -200,10 +213,12 @@ async def replay(
                 records[index]["output_tokens"],
                 events[index],
                 timeout_s,
+                on_phase=lambda kind: note("transition", kind, events[index]),
             )
         except Exception as exc:
             events[index].update(state="incomplete", error=f"Request task failed: {exc}")
         finally:
+            note("transition", "finished", events[index])
             if on_event:
                 on_event(events[index])
 
@@ -213,6 +228,7 @@ async def replay(
     async def hold(index):
         """Stop admissions, let emitted requests finish, then rebase the remaining schedule."""
         paused = time.monotonic_ns()
+        note("pause", paused)
         pending = {task for task in active if not task.done()}
         _, left = await asyncio.wait(pending, timeout=pause.drain_seconds) if pending else ((), ())
         try:
@@ -228,6 +244,7 @@ async def replay(
             e["scheduled_at"] = (
                 anchor_utc + timedelta(microseconds=(e["scheduled_ns"] - anchor_ns) / 1000)
             ).isoformat()
+        note("resume", resumed, shift, bool(changed))
         pauses.append(
             {
                 "paused_ns": paused,
@@ -285,6 +302,7 @@ async def replay(
             if issues:
                 for remaining in events[index:]:
                     remaining.update(state="not_sent", error=issues[-1])
+                    note("transition", "finished", remaining)
                     if on_event:
                         on_event(remaining)
                 break
@@ -315,6 +333,7 @@ async def replay(
         for event in events:
             if event["state"] == "pending":
                 event.update(state="not_sent", error="replay_interrupted")
+                note("transition", "finished", event)
                 if on_event:
                     on_event(event)
         if own_client:

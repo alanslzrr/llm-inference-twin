@@ -21,6 +21,7 @@ import {
   loadLabel,
   plural,
   profileShort,
+  requestStates,
   states,
   type ExperimentDiagnostics,
 } from "../lib/labels";
@@ -433,15 +434,6 @@ export function Results({
     </Panel>
   );
 }
-
-const requestStates: Record<string, string> = {
-  completed: "Completada",
-  not_sent: "No enviada",
-  incomplete: "Incompleta",
-  failed: "Fallida",
-  timeout: "Sin respuesta a tiempo",
-  cancelled: "Cancelada",
-};
 
 function Requests({ id, interval }: { id: string; interval: string }) {
   const [state, setState] = useState("all");

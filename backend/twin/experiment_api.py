@@ -1,3 +1,4 @@
+import json
 from typing import Annotated
 from uuid import UUID
 
@@ -14,9 +15,12 @@ from twin.experiment_contracts import (
     PreviewRequest,
     StartExperiment,
 )
+from twin.experiment_coordinator import ROOT
 from twin.experiment_store import Conflict
 from twin.forecasts import Forecast
 from twin.forecasts import read as read_forecasts
+from twin.lifecycle import Lifecycle
+from twin.lifecycle import read as read_lifecycle
 from twin.observation import observe, window_results
 from twin.observation_contracts import Observation, ObservedWindows
 from twin.observation_queries import query_page, request_detail
@@ -54,6 +58,10 @@ def router(authorize):
 
     def service(request: Request):
         return request.app.state.experiments
+
+    def slots():
+        selection = json.loads((ROOT / "config/inference-selection.json").read_text())
+        return {name: p["max_num_seqs"] for name, p in selection["profiles"].items()}
 
     def engine_control(request: Request):
         # The container deployment reads results; the engine is only driven natively.
@@ -213,6 +221,15 @@ def router(authorize):
     @api.get("/experiments/{id}/forecasts", response_model=list[Forecast])
     def forecasts(id: UUID, request: Request):
         return read_forecasts(service(request), id)
+
+    @api.get("/experiments/{id}/lifecycle", response_model=Lifecycle)
+    def lifecycle(
+        id: UUID,
+        request: Request,
+        after: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+    ):
+        return read_lifecycle(service(request), str(id), after, limit, slots())
 
     @api.get("/experiments/{id}/requests/{source_row}", response_model=dict)
     def event(id: UUID, source_row: int, request: Request):

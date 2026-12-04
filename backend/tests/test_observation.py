@@ -44,6 +44,23 @@ def client(metrics="", verified=True):
     return httpx.Client(transport=httpx.MockTransport(respond))
 
 
+def test_token_counters_are_read_from_the_engine_families(tmp_path):
+    coordinator, _ = setup(tmp_path)
+    metrics = (
+        "# TYPE vllm:generation_tokens counter\n"
+        'vllm:generation_tokens_total{model_name="twin-pilot",engine="0"} 6376\n'
+        "# TYPE vllm:prompt_tokens counter\n"
+        'vllm:prompt_tokens_total{model_name="twin-pilot",engine="0"} 105119\n'
+        "# TYPE vllm:num_preemptions counter\n"
+        'vllm:num_preemptions_total{model_name="twin-pilot",engine="0"} 0\n'
+    )
+    signals = Observation.model_validate(observe(coordinator, client(metrics))).signals
+    assert signals["generation_tokens"].value == 6376
+    assert signals["prompt_tokens"].value == 105119
+    assert signals["preemptions"].value == 0
+    assert signals["generation_tokens"].unit == "tokens"
+
+
 def test_live_zero_missing_ambiguous_and_identity(tmp_path):
     coordinator, id = setup(tmp_path)
     metric = 'vllm:num_requests_running{model_name="twin-pilot",engine="0"} 0\n'

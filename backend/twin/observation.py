@@ -16,6 +16,10 @@ METRICS = {
     "running": ("vllm:num_requests_running", "requests"),
     "waiting": ("vllm:num_requests_waiting", "requests"),
     "kv_cache": ("vllm:kv_cache_usage_perc", "ratio"),
+    # Cumulative counters; throughput is their difference between two observations.
+    "prompt_tokens": ("vllm:prompt_tokens_total", "tokens"),
+    "generation_tokens": ("vllm:generation_tokens_total", "tokens"),
+    "preemptions": ("vllm:num_preemptions_total", "requests"),
 }
 
 

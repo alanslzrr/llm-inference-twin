@@ -8,6 +8,7 @@ import {
   Layers,
   LayoutGrid,
   Server,
+  Workflow,
 } from "lucide-react";
 import { useContextLink } from "../lib/observation";
 import { Alert } from "./ui/alert";
@@ -17,6 +18,7 @@ import { Logout } from "./logout";
 const navigation = [
   { href: "/resumen", label: "Resumen", icon: LayoutGrid },
   { href: "/servicio", label: "Servicio", icon: Server },
+  { href: "/flujo", label: "Flujo", icon: Workflow },
   { href: "/experimentos", label: "Experimentos", icon: FlaskConical },
   { href: "/gemelo", label: "Gemelo", icon: Layers },
   { href: "/actividad", label: "Actividad", icon: History },
