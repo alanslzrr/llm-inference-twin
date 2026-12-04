@@ -7,6 +7,7 @@ import {
   plural,
   profileShort,
   states,
+  stepStatus,
   terminal,
   tone,
 } from "../lib/labels";
@@ -250,6 +251,13 @@ export function ChangeStatus({ id }: { id: string }) {
           id: `${p.phase}-${p.at}`,
           at: p.at,
           title: label(phases, p.phase),
+          status: stepStatus(
+            p.phase,
+            data.phases.every(
+              (other) => Date.parse(other.at) <= Date.parse(p.at),
+            ),
+            !terminal.has(data.state),
+          ),
         }))}
       />
       {result.timings && Object.keys(result.timings).length > 0 && (

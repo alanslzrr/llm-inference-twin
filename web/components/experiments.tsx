@@ -12,6 +12,7 @@ import {
   plural,
   profileShort,
   states,
+  stepStatus,
   terminal,
   tone,
   type ExperimentDiagnostics,
@@ -697,6 +698,9 @@ export function Experiments() {
                 now={Date.now()}
                 maxHeight={220}
                 events={activity.map((item) => {
+                  const newest = activity.every(
+                    (other) => other.seq <= item.seq,
+                  );
                   const detailText = formatActivityDetail(
                     item.action,
                     item.detail,
@@ -704,6 +708,13 @@ export function Experiments() {
                   return {
                     id: String(item.seq),
                     at: item.created_at,
+                    status: stepStatus(
+                      item.action === "phase" && item.detail
+                        ? item.detail
+                        : item.action,
+                      newest,
+                      !terminal.has(selected.state),
+                    ),
                     title:
                       item.action === "phase"
                         ? item.detail

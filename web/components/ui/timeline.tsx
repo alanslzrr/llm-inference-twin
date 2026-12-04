@@ -13,6 +13,7 @@ import {
 import type { CSSProperties, ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import type { Transition } from "motion/react";
+import { Check, LoaderCircle, Square, X } from "lucide-react";
 import { motionTokens } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./timeline.module.css";
@@ -22,7 +23,18 @@ interface TimelineEvent {
   /** When it happened, as an ISO string or epoch milliseconds. */
   at: string | number;
   title: string;
+  /** Outcome of the step. The title must say it too, so it never rests on the icon or color. */
+  status?: TimelineStatus;
 }
+
+export type TimelineStatus = "done" | "active" | "failed" | "stopped";
+
+const statusIcon = {
+  done: Check,
+  active: LoaderCircle,
+  failed: X,
+  stopped: Square,
+} as const;
 
 /**
  * A vertical feed grouped by day. Day labels stay pinned while their entries scroll, the connecting line draws itself
@@ -249,6 +261,11 @@ function DaySection({
   );
 }
 
+function StatusIcon({ status }: { status: TimelineStatus }) {
+  const Icon = statusIcon[status];
+  return <Icon size={14} strokeWidth={2} />;
+}
+
 function TimelineRow({
   row,
   last,
@@ -328,6 +345,7 @@ function TimelineRow({
     >
       <motion.span
         className={styles.marker}
+        data-status={row.status}
         aria-hidden="true"
         initial={
           skipSubEntrance
@@ -346,7 +364,9 @@ function TimelineRow({
             : undefined
         }
         transition={pop}
-      />
+      >
+        {row.status && <StatusIcon status={row.status} />}
+      </motion.span>
       {!last && (
         <motion.span
           className={styles.segment}

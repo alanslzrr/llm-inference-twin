@@ -232,3 +232,97 @@ test("stopping an active experiment requires confirmation in an alertdialog", as
   expect(stops).toBe(1);
   expect(stopKey).toBeTruthy();
 });
+
+test("execution phases show a check when done and the newest one turns while the run continues", async ({
+  page,
+}) => {
+  await login(page);
+  const id = "00000000-0000-4000-8000-000000000007";
+  const start = Date.now() - 4 * 60_000;
+  const stamp = (minute: number) =>
+    new Date(start + minute * 60_000).toISOString();
+  const run = (state: string, phase: string) => ({
+    schema_version: "1",
+    id,
+    actor: "operador@test.local",
+    input: { profile: "serial", speed_multiplier: 1 },
+    state,
+    phase,
+    stop_requested: false,
+    resolved: 5,
+    created_at: stamp(0),
+    updated_at: stamp(3),
+    result: null,
+    reason: null,
+  });
+  const steps = [
+    { action: "accepted", detail: "experiment" },
+    { action: "phase", detail: "warming" },
+    { action: "phase", detail: "replaying" },
+  ];
+  let current = run("running", "replaying");
+  let activity = steps.map((step, seq) => ({
+    seq: seq + 1,
+    actor: "operador@test.local",
+    experiment_id: id,
+    created_at: stamp(seq + 1),
+    ...step,
+  }));
+  await page.route("**/api/experiments?*", (route) =>
+    route.fulfill({ json: { items: [current], next_cursor: null } }),
+  );
+  await page.route(`**/api/experiments/${id}`, (route) =>
+    route.fulfill({ json: current }),
+  );
+  await page.route(`**/api/experiments/${id}/windows*`, (route) =>
+    route.fulfill({
+      json: {
+        ready: false,
+        valid_replay: false,
+        observed_at: stamp(3),
+        reason: "En curso",
+        items: [],
+      },
+    }),
+  );
+  await page.route(`**/api/experiments/${id}/requests*`, (route) =>
+    route.fulfill({ json: { items: [], next_cursor: null } }),
+  );
+  await page.route("**/api/activity*", (route) =>
+    route.fulfill({ json: { items: activity, next_cursor: null } }),
+  );
+  await page.goto(`/experimentos?id=${id}`);
+  const phases = page.getByRole("region", { name: "Fases de la ejecución" });
+  const markers = phases.locator("[data-status]");
+  await expect(markers).toHaveCount(3);
+  await expect(markers.nth(0)).toHaveAttribute("data-status", "active");
+  await expect(markers.nth(1)).toHaveAttribute("data-status", "done");
+  await expect(markers.nth(2)).toHaveAttribute("data-status", "done");
+  await expect(markers.nth(1).locator("svg")).toBeVisible();
+  await expect(markers.nth(2)).toHaveCSS("opacity", "1");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await phases.screenshot({ path: path.join(evidence, "phases-running.png") });
+
+  current = run("failed", "replaying");
+  activity = [
+    ...activity,
+    {
+      seq: 4,
+      actor: "operador@test.local",
+      experiment_id: id,
+      created_at: stamp(4),
+      action: "failed",
+      detail: "",
+    },
+  ];
+  await page.reload();
+  await expect(markers).toHaveCount(4);
+  await expect(markers.nth(0)).toHaveAttribute("data-status", "failed");
+  await expect(markers.nth(1)).toHaveAttribute("data-status", "done");
+  await expect(markers.nth(3)).toHaveCSS("opacity", "1");
+  await phases.screenshot({ path: path.join(evidence, "phases-failed.png") });
+  await page.getByRole("button", { name: "Modo oscuro" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme-motion");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await phases.screenshot({ path: path.join(evidence, "phases-dark.png") });
+});

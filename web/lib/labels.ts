@@ -203,3 +203,26 @@ export function tone(state: string) {
     return "warning" as const;
   return "info" as const;
 }
+const failedSteps = new Set([
+  "failed",
+  "interrupted",
+  "rejected",
+  "profile_change_failed",
+  "profile_change_interrupted",
+]);
+const stoppedSteps = new Set([
+  "cancelled",
+  "stopping",
+  "stop_requested",
+  "profile_change_cancelled",
+]);
+/** Marker of a step: the newest step of a run still in progress is the active one. */
+export function stepStatus(
+  step: string,
+  newest: boolean,
+  running: boolean,
+): "done" | "active" | "failed" | "stopped" {
+  if (failedSteps.has(step)) return "failed";
+  if (stoppedSteps.has(step)) return "stopped";
+  return newest && running ? "active" : "done";
+}
