@@ -17,6 +17,15 @@ export const states: Record<string, string> = {
   restarting: "Reiniciando el motor",
   verifying: "Verificando",
 };
+/** Outcome of one replayed request. */
+export const requestStates: Record<string, string> = {
+  completed: "Completada",
+  not_sent: "No enviada",
+  incomplete: "Incompleta",
+  failed: "Fallida",
+  timeout: "Sin respuesta a tiempo",
+  cancelled: "Cancelada",
+};
 export const actions: Record<string, string> = {
   load_prepared: "Carga revisada",
   accepted: "Experimento aceptado",
