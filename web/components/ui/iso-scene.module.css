@@ -1,0 +1,66 @@
+/* Isometric primitives: hairline faces drawn from the surface tokens, so both themes read the same. */
+.plate polygon,
+.block polygon {
+  stroke: var(--text-muted);
+  stroke-opacity: 0.45;
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  transition:
+    fill var(--duration-standard) var(--ease-standard),
+    stroke var(--duration-standard) var(--ease-standard);
+}
+.top {
+  fill: var(--surface);
+}
+.side {
+  fill: var(--surface-muted);
+}
+.plate[data-state="active"] .top {
+  fill: color-mix(in oklab, var(--success) 8%, var(--surface));
+  stroke: color-mix(in oklab, var(--success) 60%, var(--text-muted));
+}
+.plate[data-state="paused"] .top {
+  fill: color-mix(in oklab, var(--warning) 10%, var(--surface));
+  stroke: color-mix(in oklab, var(--warning) 60%, var(--text-muted));
+}
+.left {
+  fill: var(--surface-muted);
+}
+.right {
+  fill: color-mix(in oklab, var(--surface-muted) 70%, var(--border-strong));
+}
+.cap {
+  fill: var(--surface-raised);
+}
+/* The block of a running sequence takes the tint of its stage. */
+.block[data-state="prefill"] .cap {
+  fill: color-mix(in oklab, var(--warning) 30%, var(--surface-raised));
+  stroke: var(--warning);
+  stroke-opacity: 0.9;
+}
+.block[data-state="prefill"] .left,
+.block[data-state="prefill"] .right {
+  stroke: var(--warning);
+  stroke-opacity: 0.6;
+}
+.block[data-state="decode"] .cap {
+  fill: color-mix(in oklab, var(--success) 30%, var(--surface-raised));
+  stroke: var(--success);
+  stroke-opacity: 0.9;
+}
+.block[data-state="decode"] .left,
+.block[data-state="decode"] .right {
+  stroke: var(--success);
+  stroke-opacity: 0.6;
+}
+.block[data-state="queued"] .cap {
+  fill: color-mix(in oklab, var(--foreground) 14%, var(--surface-raised));
+}
+.floor {
+  stroke: var(--border);
+  stroke-dasharray: 2 5;
+  stroke-width: 1;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
