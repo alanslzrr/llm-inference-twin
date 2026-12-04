@@ -67,7 +67,7 @@ function ActionDetail({
     ["Fecha", date(item.created_at)],
     ["Acción", label(actions, item.action)],
     ["Detalle", formatActivityDetail(item.action, item.detail)],
-    ["Operador", <code key="actor">{item.actor}</code>],
+    ["Operador", item.actor ? <code key="actor">{item.actor}</code> : "—"],
     [
       "Ejecución",
       item.experiment_id ? (
@@ -80,7 +80,14 @@ function ActionDetail({
       ? ([
           [
             "Cambio de perfil",
-            `${profileShort[related.previous] ?? related.previous} → ${profileShort[related.profile] ?? related.profile} · ${label(states, related.state)}`,
+            [
+              related.previous || related.profile
+                ? `${profileShort[related.previous] ?? related.previous ?? "—"} → ${profileShort[related.profile] ?? related.profile ?? "—"}`
+                : null,
+              related.state ? label(states, related.state) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "—",
           ],
           ...(related.scenario_id
             ? ([
@@ -199,13 +206,14 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             const q = new URLSearchParams();
             for (const key of ["action", "actor", "since", "until"]) {
               const value = String(form.get(key) ?? "");
-              if (value && value !== ALL)
-                q.set(
-                  key,
-                  key === "since" || key === "until"
-                    ? new Date(value).toISOString()
-                    : value,
-                );
+              if (!value || value === ALL) continue;
+              if (key === "since" || key === "until") {
+                const parsed = new Date(value);
+                if (!Number.isNaN(parsed.getTime()))
+                  q.set(key, parsed.toISOString());
+              } else {
+                q.set(key, value);
+              }
             }
             setFilters(q.toString());
             setCursor(null);
@@ -309,9 +317,12 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 key: "actor",
                 label: "Operador",
                 sortable: false,
-                render: (v) => (
-                  <code title={String(v)}>{String(v).slice(0, 8)}</code>
-                ),
+                render: (v) =>
+                  v ? (
+                    <code title={String(v)}>{String(v).slice(0, 8)}</code>
+                  ) : (
+                    "—"
+                  ),
               },
               {
                 key: "experiment_id",

@@ -155,7 +155,10 @@ function RollingCount({ value, reduced }: { value: number; reduced: boolean }) {
   );
 }
 
+const UNKNOWN_DAY = "unknown";
+
 function dayKey(time: number, timeZone: string) {
+  if (!Number.isFinite(time)) return UNKNOWN_DAY;
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",
@@ -169,6 +172,7 @@ function dayKey(time: number, timeZone: string) {
 
 /** Previous local calendar date, not a fixed 24-hour jump across daylight-saving transitions. */
 function previousDayKey(key: string) {
+  if (key === UNKNOWN_DAY) return UNKNOWN_DAY;
   const [year, month, day] = key.split("-").map(Number);
   const previous = new Date(0);
   previous.setUTCFullYear(year!, month! - 1, day! - 1);
@@ -406,11 +410,15 @@ function TimelineRow({
         <span className={styles.title}>{row.title}</span>
         <time
           className={styles.time}
-          dateTime={new Date(row.time).toISOString()}
-          title={timeFull}
+          dateTime={
+            Number.isFinite(row.time)
+              ? new Date(row.time).toISOString()
+              : undefined
+          }
+          title={timeFull || undefined}
         >
           <RiseText text={timeLabel} reduced={reduced} />
-          <span className={styles.srOnly}>{timeFull}</span>
+          {timeFull && <span className={styles.srOnly}>{timeFull}</span>}
         </time>
       </motion.div>
     </motion.li>
@@ -438,7 +446,7 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
       set: new Set(events.map((event) => event.id)),
       fresh: new Set([...known.fresh, ...added.map((event) => event.id)]),
       announcement: added.length
-        ? `Nueva entrada: ${added.map((event) => event.title).join(". ")}`
+        ? `${added.length === 1 ? "Nueva entrada" : `${added.length} nuevas entradas`}: ${added.map((event) => event.title).join(". ")}`
         : known.announcement,
     });
   }
@@ -502,7 +510,8 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
       ),
   );
   const groups = useMemo<Group[]>(() => {
-    const today = dayKey(now, timeZone),
+    const safeNow = Number.isFinite(now) ? now : Date.now();
+    const today = dayKey(safeNow, timeZone),
       yesterday = previousDayKey(today);
     const heading = new Intl.DateTimeFormat(LOCALE, {
       weekday: "long",
@@ -513,7 +522,14 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
     const byDay = new Map<string, Row[]>();
     [...events]
       .map((event) => ({ ...event, time: new Date(event.at).getTime() }))
-      .sort((a, b) => b.time - a.time)
+      .sort((a, b) => {
+        const aOk = Number.isFinite(a.time);
+        const bOk = Number.isFinite(b.time);
+        if (!aOk && !bOk) return 0;
+        if (!aOk) return 1;
+        if (!bOk) return -1;
+        return b.time - a.time;
+      })
       .forEach((event) => {
         const day = dayKey(event.time, timeZone);
         byDay.set(day, [...(byDay.get(day) ?? []), { ...event, day }]);
@@ -522,11 +538,13 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
       day,
       rows,
       label:
-        day === today
-          ? "Hoy"
-          : day === yesterday
-            ? "Ayer"
-            : heading.format(new Date(rows[0]!.time)),
+        day === UNKNOWN_DAY
+          ? "Sin fecha"
+          : day === today
+            ? "Hoy"
+            : day === yesterday
+              ? "Ayer"
+              : heading.format(new Date(rows[0]!.time)),
     }));
   }, [events, now, timeZone]);
   const formats = useMemo(
@@ -616,14 +634,20 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
                   <ol className={styles.list}>
                     <AnimatePresence>
                       {group.rows.map((row, index) => {
+                        const validTime = Number.isFinite(row.time);
+                        const safeNow = Number.isFinite(now) ? now : Date.now();
                         const today =
-                          group.label === "Hoy" && now - row.time < 12 * HOUR;
-                        const time = today
-                          ? relative(row.time, now)
-                          : {
-                              short: formats.clock.format(new Date(row.time)),
-                              long: "",
-                            };
+                          validTime &&
+                          group.label === "Hoy" &&
+                          safeNow - row.time < 12 * HOUR;
+                        const time = !validTime
+                          ? { short: "—", long: "" }
+                          : today
+                            ? relative(row.time, safeNow)
+                            : {
+                                short: formats.clock.format(new Date(row.time)),
+                                long: "",
+                              };
                         return (
                           <TimelineRow
                             key={row.id}
@@ -632,9 +656,11 @@ export function Timeline({ events, now, label, maxHeight }: TimelineProps) {
                             inFreshDay={!initialDays.has(group.day)}
                             timeLabel={time.short}
                             timeFull={
-                              today
-                                ? `${time.long}, ${formats.full.format(new Date(row.time))}`
-                                : formats.full.format(new Date(row.time))
+                              !validTime
+                                ? ""
+                                : today
+                                  ? `${time.long}, ${formats.full.format(new Date(row.time))}`
+                                  : formats.full.format(new Date(row.time))
                             }
                           />
                         );

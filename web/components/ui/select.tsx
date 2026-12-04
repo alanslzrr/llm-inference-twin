@@ -10,7 +10,7 @@ import { motionTokens } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./select.module.css";
 
-const placeholder = "Selecciona una opción";
+const defaultPlaceholder = "Selecciona una opción";
 
 interface SelectProps extends Pick<
   ComponentPropsWithoutRef<typeof SelectPrimitive.Root>,
@@ -18,6 +18,7 @@ interface SelectProps extends Pick<
 > {
   label: string;
   options: { value: string; label: string }[];
+  placeholder?: string;
 }
 
 /** The shown value rolls in the direction of the list: a later option rises from below, an earlier one drops from above. */
@@ -81,6 +82,7 @@ function isCompositionKey(event: KeyboardEvent) {
 export function Select({
   label,
   options,
+  placeholder = defaultPlaceholder,
   value,
   defaultValue,
   disabled,
@@ -149,7 +151,11 @@ export function Select({
           <span className={styles.srOnly}>
             <SelectPrimitive.Value placeholder={placeholder} />
           </span>
-          <span className={styles.valueText} aria-hidden="true">
+          <span
+            className={styles.valueText}
+            title={currentValue ? shown : undefined}
+            aria-hidden="true"
+          >
             <AnimatePresence
               key={reduceMotion ? "reduced" : "normal"}
               mode="popLayout"
@@ -191,20 +197,30 @@ export function Select({
                 <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
               </SelectPrimitive.ScrollUpButton>
               <SelectPrimitive.Viewport className={styles.viewport}>
-                {options.map((option) => (
-                  <SelectPrimitive.Item
-                    key={option.value}
-                    value={option.value}
-                    className={styles.item}
-                  >
-                    <SelectPrimitive.ItemText>
-                      {option.label}
-                    </SelectPrimitive.ItemText>
-                    <SelectPrimitive.ItemIndicator className={styles.indicator}>
-                      <Check size={16} strokeWidth={1.75} aria-hidden="true" />
-                    </SelectPrimitive.ItemIndicator>
-                  </SelectPrimitive.Item>
-                ))}
+                {options.length > 0 ? (
+                  options.map((option) => (
+                    <SelectPrimitive.Item
+                      key={option.value}
+                      value={option.value}
+                      className={styles.item}
+                    >
+                      <SelectPrimitive.ItemText>
+                        {option.label}
+                      </SelectPrimitive.ItemText>
+                      <SelectPrimitive.ItemIndicator
+                        className={styles.indicator}
+                      >
+                        <Check
+                          size={16}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </SelectPrimitive.ItemIndicator>
+                    </SelectPrimitive.Item>
+                  ))
+                ) : (
+                  <div className={styles.empty}>Sin opciones disponibles</div>
+                )}
               </SelectPrimitive.Viewport>
               <SelectPrimitive.ScrollDownButton className={styles.scrollButton}>
                 <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />

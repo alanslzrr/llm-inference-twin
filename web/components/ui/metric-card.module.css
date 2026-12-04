@@ -20,13 +20,14 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
 }
 /* The outgoing copy is popped out of flow so the wrapper never holds both texts. */
 .swap {
   position: relative;
   display: block;
   max-width: 100%;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .text {
   display: block;

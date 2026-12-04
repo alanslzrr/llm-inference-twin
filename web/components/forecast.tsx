@@ -80,7 +80,7 @@ export function NextWindow({
       )}
       {latest && advice && (
         <>
-          <p className="muted">
+          <p className="muted tabular-nums">
             Del segundo {number(latest.horizon_start_s, 0)} al{" "}
             {number(latest.horizon_end_s, 0)}
             {latest.segment ? ` del tramo ${latest.segment + 1}` : ""} · solo
@@ -90,22 +90,33 @@ export function NextWindow({
           <DataTable
             label="Previsión por perfil"
             rowKey="profile"
-            rows={Object.entries(predictions).map(([profile, p]) => ({
-              profile: profileShort[profile] ?? profile,
-              p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
-              margin: p.values
-                ? seconds(p.values.p95_ttft_ms - latest.slo_p95_ttft_ms)
-                : "—",
-              throughput: p.values
-                ? number(p.values.completed_requests_per_second, 2)
-                : "—",
-              state: p.values
-                ? "Evaluable"
-                : `Sin previsión: ${(p.reason ?? "")
-                    .split(",")
-                    .map((r) => reasons[r] ?? r)
-                    .join("; ")}`,
-            }))}
+            emptyMessage="Sin perfiles previstos."
+            rows={Object.entries(predictions).map(([profile, p]) => {
+              const reasonText = (p.reason ?? "")
+                .split(",")
+                .map((r) => r.trim())
+                .filter(Boolean)
+                .map((r) => reasons[r] ?? r)
+                .join("; ");
+              return {
+                profile: profileShort[profile] ?? profile,
+                p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
+                margin:
+                  p.values &&
+                  Number.isFinite(p.values.p95_ttft_ms) &&
+                  Number.isFinite(latest.slo_p95_ttft_ms)
+                    ? seconds(p.values.p95_ttft_ms - latest.slo_p95_ttft_ms)
+                    : "—",
+                throughput: p.values
+                  ? number(p.values.completed_requests_per_second, 2)
+                  : "—",
+                state: p.values
+                  ? "Evaluable"
+                  : reasonText
+                    ? `Sin previsión: ${reasonText}`
+                    : "Sin previsión",
+              };
+            })}
             columns={[
               { key: "profile", label: "Perfil", sortable: false },
               {
@@ -116,7 +127,7 @@ export function NextWindow({
               },
               {
                 key: "margin",
-                label: `Margen sobre ${latest.slo_p95_ttft_ms} ms`,
+                label: `Margen sobre ${number(latest.slo_p95_ttft_ms, 0)} ms`,
                 numeric: true,
                 sortable: false,
               },
@@ -136,9 +147,9 @@ export function NextWindow({
                 ? ` ${profileShort[advice.profile] ?? advice.profile}`
                 : ""}
             </strong>
-            . {explain(advice.reasons[0] ?? null)}
-            {advice.limitations.includes("no_profile_meets_slo") &&
-              ` Ningún perfil alcanza ${latest.slo_p95_ttft_ms} ms.`}
+            . {explain(advice.reasons?.[0] ?? null)}
+            {advice.limitations?.includes("no_profile_meets_slo") &&
+              ` Ningún perfil alcanza ${number(latest.slo_p95_ttft_ms, 0)} ms.`}
           </p>
           {control &&
             advice.decision === "change" &&

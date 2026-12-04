@@ -2,7 +2,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { date, number, percent, seconds, useRead } from "../lib/observation";
-import { loadLabel, profileShort } from "../lib/labels";
+import { loadLabel, plural, profileShort } from "../lib/labels";
 import { Details, Panel } from "./page";
 import { ChangeStatus, ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
@@ -86,7 +86,7 @@ const features: Record<string, string> = {
 };
 
 function explain(scenario: Scenario, code: string) {
-  const slo = `${scenario.assumptions.slo_p95_ttft_ms} ms`;
+  const slo = `${number(scenario.assumptions.slo_p95_ttft_ms, 0)} ms`;
   const tolerance = percent(scenario.assumptions.change_tolerance);
   if (code === "current_meets_slo") return `El perfil actual cumple ${slo}.`;
   if (code === "improvement_exceeds_tolerance")
@@ -95,25 +95,39 @@ function explain(scenario: Scenario, code: string) {
     return `El perfil actual supera ${slo}, pero la mejora estimada no supera el margen de error del gemelo (${tolerance}).`;
   const [kind, profile] = code.split(":");
   if (kind === "profile_not_evaluable")
-    return `${profileShort[profile] ?? profile} queda fuera del dominio evaluable.`;
+    return `${profile ? (profileShort[profile] ?? profile) : "El perfil"} queda fuera del dominio evaluable.`;
   return code;
 }
 
 const decision = (r: Scenario["recommendation"]) =>
   r.decision === "keep"
-    ? `Mantener ${profileShort[r.profile ?? ""] ?? r.profile}`
+    ? r.profile
+      ? `Mantener ${profileShort[r.profile] ?? r.profile}`
+      : "Mantener perfil actual"
     : r.decision === "change"
-      ? `Cambiar a ${profileShort[r.profile ?? ""] ?? r.profile}`
+      ? r.profile
+        ? `Cambiar a ${profileShort[r.profile] ?? r.profile}`
+        : "Cambiar de perfil"
       : "No evaluable";
 
 function formatSourceLabel(source: Source, duplicated: boolean) {
-  const base = `${loadLabel(source.load_name)} · ${profileShort[source.profile] ?? source.profile} · ${source.requests} pet.`;
+  const parts = [
+    loadLabel(source.load_name),
+    source.profile ? (profileShort[source.profile] ?? source.profile) : null,
+    Number.isFinite(source.requests)
+      ? `${number(source.requests, 0)} ${plural(source.requests, "petición", "peticiones")}`
+      : null,
+  ].filter(Boolean);
+  const base = parts.join(" · ") || source.run_id.slice(0, 8);
   if (!duplicated) return base;
-  const day = new Date(source.started_at).toLocaleDateString("es", {
-    day: "2-digit",
-    month: "short",
-  });
-  return `${base} (${day})`;
+  const parsed = new Date(source.started_at);
+  const suffix = Number.isNaN(parsed.getTime())
+    ? source.run_id.slice(0, 8)
+    : parsed.toLocaleDateString("es", {
+        day: "2-digit",
+        month: "short",
+      });
+  return `${base} (${suffix})`;
 }
 
 type Control = {
@@ -136,6 +150,7 @@ function Apply({
   const canApply =
     !shown &&
     !!control.experimentId &&
+    !!r.profile &&
     control.effective === input.current_profile;
   const viewKey = shown ? `status:${shown}` : canApply ? "confirm" : "hint";
   return (
@@ -176,23 +191,36 @@ function Result({
   const change =
     input.load_factor === 1 || input.change_seconds === 0
       ? "Sin cambio de intensidad"
-      : `${input.load_factor > 1 ? "+" : ""}${number((input.load_factor - 1) * 100, 0)} % entre ${input.change_start_s} y ${input.change_start_s + input.change_seconds} s`;
+      : `${input.load_factor > 1 ? "+" : ""}${number((input.load_factor - 1) * 100, 0)} % entre ${number(input.change_start_s, 0)} y ${number(input.change_start_s + input.change_seconds, 0)} s`;
 
-  const comparisonBars = scenario.profiles.flatMap((p) =>
-    p.windows
-      .filter((w) => w.evaluable && w.predicted)
+  const comparisonBars = scenario.profiles.flatMap((p) => {
+    const shortName =
+      p.profile === "serial"
+        ? "Serial"
+        : p.profile === "concurrent"
+          ? "Conc."
+          : (profileShort[p.profile] ?? p.profile);
+    const singleName =
+      p.profile === "serial"
+        ? "Serial (1)"
+        : p.profile === "concurrent"
+          ? "Concurrente (4)"
+          : (profileShort[p.profile] ?? p.profile);
+    return p.windows
+      .filter(
+        (w) =>
+          w.evaluable &&
+          w.predicted &&
+          Number.isFinite(w.predicted.p95_ttft_ms),
+      )
       .map((w) => ({
         key: `${p.profile}-${w.index}`,
         label: `${profileShort[p.profile] ?? p.profile} · Ventana ${w.index + 1}`,
         axisLabel:
-          p.windows.length > 1
-            ? `${p.profile === "serial" ? "Serial" : "Conc."} V${w.index + 1}`
-            : p.profile === "serial"
-              ? "Serial (1)"
-              : "Concurrente (4)",
+          p.windows.length > 1 ? `${shortName} V${w.index + 1}` : singleName,
         value: Math.round((w.predicted!.p95_ttft_ms / 1000) * 100) / 100,
-      })),
-  );
+      }));
+  });
   const bestBar = comparisonBars.reduce<(typeof comparisonBars)[number] | null>(
     (best, item) => (!best || item.value < best.value ? item : best),
     null,
@@ -234,17 +262,21 @@ function Result({
             Calculado con otra versión de la referencia. Vuelve a calcularlo.
           </p>
         )}
-        <ul className="reasons">
-          {r.reasons.map((code) => (
-            <li key={code}>{explain(scenario, code)}</li>
-          ))}
-          {r.limitations.includes("no_profile_meets_slo") && (
-            <li>
-              Ningún perfil baja del objetivo de {assumptions.slo_p95_ttft_ms}{" "}
-              ms; el gemelo compara cuál ofrece menor latencia.
-            </li>
-          )}
-        </ul>
+        {(r.reasons.length > 0 ||
+          r.limitations.includes("no_profile_meets_slo")) && (
+          <ul className="reasons">
+            {r.reasons.map((code) => (
+              <li key={code}>{explain(scenario, code)}</li>
+            ))}
+            {r.limitations.includes("no_profile_meets_slo") && (
+              <li>
+                Ningún perfil baja del objetivo de{" "}
+                {number(assumptions.slo_p95_ttft_ms, 0)} ms; el gemelo compara
+                cuál ofrece menor latencia.
+              </li>
+            )}
+          </ul>
+        )}
         {r.decision === "change" && scenario.current && (
           <Apply key={scenario.id} scenario={scenario} control={control} />
         )}
@@ -253,11 +285,14 @@ function Result({
       <Details
         compact
         items={[
-          ["Carga base", `${baseLoad} · ${baseProfile}`],
+          [
+            "Carga base",
+            [baseLoad, baseProfile].filter(Boolean).join(" · ") || "—",
+          ],
           ["Variación aplicada", change],
           [
             "Horizonte",
-            `${input.horizon_seconds} s · ventanas de ${assumptions.window_seconds} s · cola vacía`,
+            `${number(input.horizon_seconds, 0)} s · ventanas de ${number(assumptions.window_seconds, 0)} s · cola vacía`,
           ],
           ["Calculado", date(scenario.created_at)],
         ]}
@@ -270,8 +305,8 @@ function Result({
             label="Comparativa de P95 de TTFT previsto entre perfiles"
             period={
               bestBar
-                ? `${bestBar.label} · objetivo ${assumptions.slo_p95_ttft_ms} ms (0,8 s)`
-                : `Objetivo de servicio: ${assumptions.slo_p95_ttft_ms} ms (0,8 s) · menor es mejor`
+                ? `${bestBar.label} · objetivo ${number(assumptions.slo_p95_ttft_ms, 0)} ms (${seconds(assumptions.slo_p95_ttft_ms)})`
+                : `Objetivo de servicio: ${number(assumptions.slo_p95_ttft_ms, 0)} ms (${seconds(assumptions.slo_p95_ttft_ms)}) · menor es mejor`
             }
             unit="s"
             averageLabel="Menor P95 previsto"
@@ -289,36 +324,48 @@ function Result({
       <DataTable
         label="Estimación por perfil"
         rowKey="key"
+        emptyMessage="Sin perfiles evaluados."
         rows={scenario.profiles.flatMap((p) =>
-          p.windows.map((w) => ({
-            key: `${p.profile}-${w.index}`,
-            profile: profileShort[p.profile] ?? p.profile,
-            window: w.index + 1,
-            samples: w.sample_count,
-            p95: w.predicted?.p95_ttft_ms ?? null,
-            margin: w.predicted
-              ? w.predicted.p95_ttft_ms - assumptions.slo_p95_ttft_ms
-              : null,
-            throughput: w.predicted?.completed_requests_per_second ?? null,
-            observed: w.observed
-              ? `${seconds(w.observed.p95_ttft_ms)} · ${percent(w.relative_errors?.p95_ttft_ms)}`
-              : "—",
-            evaluable: w.evaluable,
-            stateTitle: w.evaluable
-              ? "Evaluable"
-              : (abstentions[w.reason ?? ""] ?? w.reason ?? "No evaluable"),
-            stateDetail:
-              !w.evaluable && w.outside.length
-                ? w.outside.map((k) => features[k] ?? k).join(", ")
-                : "",
-            state: w.evaluable
-              ? "Evaluable"
-              : `${abstentions[w.reason ?? ""] ?? w.reason}${
-                  w.outside.length
-                    ? `: ${w.outside.map((k) => features[k] ?? k).join(", ")}`
-                    : ""
-                }`,
-          })),
+          p.windows.map((w) => {
+            const reasonTitle =
+              (w.reason ? (abstentions[w.reason] ?? w.reason) : null) ??
+              "No evaluable";
+            const outsideText = (w.outside ?? [])
+              .filter(Boolean)
+              .map((k) => features[k] ?? k)
+              .join(", ");
+            const observedParts = w.observed
+              ? [
+                  seconds(w.observed.p95_ttft_ms),
+                  w.relative_errors?.p95_ttft_ms != null
+                    ? percent(w.relative_errors.p95_ttft_ms)
+                    : null,
+                ].filter((part): part is string => !!part && part !== "—")
+              : [];
+            return {
+              key: `${p.profile}-${w.index}`,
+              profile: profileShort[p.profile] ?? p.profile,
+              window: w.index + 1,
+              samples: w.sample_count,
+              p95: w.predicted?.p95_ttft_ms ?? null,
+              margin:
+                w.predicted &&
+                Number.isFinite(w.predicted.p95_ttft_ms) &&
+                Number.isFinite(assumptions.slo_p95_ttft_ms)
+                  ? w.predicted.p95_ttft_ms - assumptions.slo_p95_ttft_ms
+                  : null,
+              throughput: w.predicted?.completed_requests_per_second ?? null,
+              observed: observedParts.join(" · ") || "—",
+              evaluable: w.evaluable,
+              stateTitle: w.evaluable ? "Evaluable" : reasonTitle,
+              stateDetail: !w.evaluable ? outsideText : "",
+              state: w.evaluable
+                ? "Evaluable"
+                : outsideText
+                  ? `${reasonTitle}: ${outsideText}`
+                  : reasonTitle,
+            };
+          }),
         )}
         columns={[
           { key: "profile", label: "Perfil" },
@@ -332,7 +379,7 @@ function Result({
           },
           {
             key: "margin",
-            label: `Exceso sobre ${assumptions.slo_p95_ttft_ms} ms`,
+            label: `Exceso sobre ${number(assumptions.slo_p95_ttft_ms, 0)} ms`,
             numeric: true,
             render: (v) => seconds(v as number | null),
           },
@@ -346,7 +393,9 @@ function Result({
             key: "observed",
             label: "Observado · error",
             sortable: false,
-            render: (v) => <span className="cell-nowrap">{String(v)}</span>,
+            render: (v) => (
+              <span className="cell-nowrap tabular-nums">{String(v)}</span>
+            ),
           },
           {
             key: "state",
@@ -422,13 +471,13 @@ export function Scenarios({
   }, [sources.data]);
 
   const set = (key: keyof typeof form, value: string) =>
-    setForm((old) => ({
-      ...old,
-      [key]:
-        key === "source_run_id" || key === "current_profile"
-          ? value
-          : Number(value),
-    }));
+    setForm((old) => {
+      if (key === "source_run_id" || key === "current_profile") {
+        return { ...old, [key]: value };
+      }
+      const parsed = Number(value);
+      return { ...old, [key]: Number.isFinite(parsed) ? parsed : 0 };
+    });
 
   async function calculate() {
     setBusy(true);
@@ -489,6 +538,11 @@ export function Scenarios({
           {error || sources.error}
         </p>
       )}
+      {sources.data && !sources.data.length && (
+        <p className="muted">
+          Todavía no hay cargas registradas suficientes para simular escenarios.
+        </p>
+      )}
       <form
         className="scenario-form"
         onSubmit={(e) => {
@@ -500,6 +554,12 @@ export function Scenarios({
           <Select
             label="Carga registrada"
             value={form.source_run_id || undefined}
+            placeholder={
+              sources.data && !sources.data.length
+                ? "Sin cargas disponibles"
+                : undefined
+            }
+            disabled={!!sources.data && !sources.data.length}
             onValueChange={(value) => set("source_run_id", value)}
             options={sourceOptions}
           />

@@ -4,8 +4,8 @@ import { Details, PageHeader, Panel } from "./page";
 import { ProfileControl } from "./profile-change";
 import { DataTable } from "./ui/data-table";
 import { CollapsePresence } from "./ui/presence";
-import { profileShort } from "../lib/labels";
-import { useObservation, useRead } from "../lib/observation";
+import { plural, profileShort } from "../lib/labels";
+import { number, useObservation, useRead } from "../lib/observation";
 
 export function Service() {
   const live = useObservation();
@@ -29,29 +29,51 @@ export function Service() {
                   items={[
                     [
                       "Equipo",
-                      `${data.host.name} · ${data.host.system} · ${data.host.architecture}`,
+                      [
+                        data.host?.name,
+                        data.host?.system,
+                        data.host?.architecture,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—",
                     ],
-                    ["Modelo", selection.repo],
+                    ["Modelo", selection.repo || "—"],
                     [
                       "Revisión",
-                      <code key="revision">{selection.revision}</code>,
+                      selection.revision ? (
+                        <code key="revision">{selection.revision}</code>
+                      ) : (
+                        "—"
+                      ),
                     ],
                     [
                       "Contexto",
-                      `${selection.configuration.max_model_len} tokens`,
+                      Number.isFinite(selection.configuration?.max_model_len)
+                        ? `${number(selection.configuration.max_model_len, 0)} ${plural(selection.configuration.max_model_len, "token", "tokens")}`
+                        : "—",
                     ],
                     [
                       "Lote máximo",
-                      `${selection.configuration.max_num_batched_tokens} tokens`,
+                      Number.isFinite(
+                        selection.configuration?.max_num_batched_tokens,
+                      )
+                        ? `${number(selection.configuration.max_num_batched_tokens, 0)} ${plural(selection.configuration.max_num_batched_tokens, "token", "tokens")}`
+                        : "—",
                     ],
                     [
                       "Entorno",
                       [
-                        `Python ${selection.runtime.python}`,
-                        ...Object.entries(selection.runtime.packages).map(
-                          ([name, version]) => `${name} ${version}`,
+                        selection.runtime?.python
+                          ? `Python ${selection.runtime.python}`
+                          : null,
+                        ...Object.entries(
+                          selection.runtime?.packages ?? {},
+                        ).map(([name, version]) =>
+                          [name, version].filter(Boolean).join(" "),
                         ),
-                      ].join(" · "),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "—",
                     ],
                   ]}
                 />
@@ -60,13 +82,16 @@ export function Service() {
                 <DataTable
                   label="Perfiles disponibles"
                   rowKey="name"
-                  rows={Object.entries(selection.profiles).map(([name, p]) => ({
-                    name: profileShort[name] ?? name,
-                    sequences: p.max_num_seqs,
-                    calibrated:
-                      !!calibration.data?.calibrated &&
-                      name in calibration.data.profiles,
-                  }))}
+                  emptyMessage="No hay perfiles configurados."
+                  rows={Object.entries(selection.profiles ?? {}).map(
+                    ([name, p]) => ({
+                      name: profileShort[name] ?? name,
+                      sequences: p.max_num_seqs,
+                      calibrated:
+                        !!calibration.data?.calibrated &&
+                        name in (calibration.data.profiles ?? {}),
+                    }),
+                  )}
                   columns={[
                     { key: "name", label: "Perfil" },
                     { key: "sequences", label: "Secuencias", numeric: true },

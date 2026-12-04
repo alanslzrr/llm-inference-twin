@@ -154,9 +154,11 @@ export function Gauge({
   tone = "accent",
   thresholds,
 }: GaugeProps) {
-  const safeMax = max > min ? max : min + 1;
-  const representedValue = Math.min(safeMax, Math.max(min, value));
-  const percentage = (representedValue - min) / (safeMax - min);
+  const safeMin = Number.isFinite(min) ? min : 0;
+  const safeMax = Number.isFinite(max) && max > safeMin ? max : safeMin + 1;
+  const safeInput = Number.isFinite(value) ? value : safeMin;
+  const representedValue = Math.min(safeMax, Math.max(safeMin, safeInput));
+  const percentage = (representedValue - safeMin) / (safeMax - safeMin);
   const displayValue = Math.round(percentage * 100);
   const bands = useMemo(
     () => [...(thresholds ?? [])].sort((a, b) => a.from - b.from),
@@ -242,7 +244,7 @@ export function Gauge({
 
   // The state arrives as the first fill lands. After that it follows the number on screen, so the color and label change exactly as the count crosses a threshold.
   useMotionValueEvent(count, "change", (current) => {
-    const next = bandAt(min + (current / 100) * (safeMax - min), true);
+    const next = bandAt(safeMin + (current / 100) * (safeMax - safeMin), true);
     const changed =
       next?.from !== live?.from ||
       next?.label !== live?.label ||
@@ -258,7 +260,10 @@ export function Gauge({
   // Threshold metadata can change while the animated count remains still.
   // Resolve against the current readout, not the destination, to retain value transitions.
   useEffect(() => {
-    const next = bandAt(min + (count.get() / 100) * (safeMax - min), true);
+    const next = bandAt(
+      safeMin + (count.get() / 100) * (safeMax - safeMin),
+      true,
+    );
     setLive((previous) =>
       previous?.from === next?.from &&
       previous?.label === next?.label &&
@@ -266,7 +271,7 @@ export function Gauge({
         ? previous
         : next,
     );
-  }, [bandAt, min, safeMax, count]);
+  }, [bandAt, safeMin, safeMax, count]);
   const shown = reduceMotion || !filled ? band : live;
   const activeTone = shown?.tone ?? tone;
 
@@ -315,13 +320,13 @@ export function Gauge({
     <figure
       ref={ref}
       className={[styles.figure, styles[activeTone]].join(" ")}
-      aria-label={`${label}: ${representedValue} of ${safeMax}${band ? `, ${band.label}` : ""}`}
+      aria-label={`${label}: ${representedValue} de ${safeMax}${band ? `, ${band.label}` : ""}`}
     >
       <div
         className={styles.visual}
         role="meter"
         aria-label={label}
-        aria-valuemin={min}
+        aria-valuemin={safeMin}
         aria-valuemax={safeMax}
         aria-valuenow={representedValue}
         aria-valuetext={`${displayValue}%${band ? `, ${band.label}` : ""}`}

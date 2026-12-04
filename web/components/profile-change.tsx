@@ -2,7 +2,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { components } from "../lib/api.generated";
-import { label, profileShort, states, terminal, tone } from "../lib/labels";
+import {
+  label,
+  plural,
+  profileShort,
+  states,
+  terminal,
+  tone,
+} from "../lib/labels";
 import {
   number,
   percent,
@@ -240,7 +247,7 @@ export function ChangeStatus({ id }: { id: string }) {
           title: label(phases, p.phase),
         }))}
       />
-      {result.timings && (
+      {result.timings && Object.keys(result.timings).length > 0 && (
         <Details
           items={Object.entries(result.timings).map(([key, value]) => [
             timings[key] ?? key,
@@ -293,22 +300,28 @@ function Assessment({
     <section className="subsection" aria-label="Evaluación posterior">
       <h4>Primera ventana tras el cambio</h4>
       {e.state !== "evaluated" && (
-        <p>No evaluable: {abstentions[e.reason ?? ""] ?? e.reason}.</p>
+        <p>
+          No evaluable
+          {e.reason ? `: ${abstentions[e.reason] ?? e.reason}` : ""}.
+        </p>
       )}
       {e.window && (
-        <p className="muted">
+        <p className="muted tabular-nums">
           Segundos {number(e.window.start_offset_s, 0)}–
-          {number(e.window.end_offset_s, 0)} · {e.window.sample_count} envíos
+          {number(e.window.end_offset_s, 0)} ·{" "}
+          {number(e.window.sample_count, 0)}{" "}
+          {plural(e.window.sample_count, "envío", "envíos")}
         </p>
       )}
       {e.predicted && (
         <DataTable
           label="Previsto frente a observado"
-          rowKey="profile"
-          rows={[change.profile, change.previous].map((profile) => {
-            const applied = profile === change.profile;
+          rowKey="key"
+          rows={[change.profile, change.previous].map((profile, idx) => {
+            const applied = idx === 0;
             const predicted = e.predicted?.[profile];
             return {
+              key: `${idx}-${profile}`,
               profile: `${profileName(profile)}${applied ? " · aplicado" : ""}`,
               predicted: predicted
                 ? seconds(predicted.p95_ttft_ms)
@@ -356,8 +369,8 @@ function Assessment({
               "Sin admitir llegadas",
               `${number(e.transition.paused_seconds, 1)} s`,
             ],
-            ["En curso al pausar", String(e.transition.in_flight_at_pause)],
-            ["Llegadas desplazadas", String(e.transition.deferred_arrivals)],
+            ["En curso al pausar", number(e.transition.in_flight_at_pause, 0)],
+            ["Llegadas desplazadas", number(e.transition.deferred_arrivals, 0)],
           ]}
         />
       )}
@@ -384,6 +397,9 @@ export function ProfileControl({
   const [followed, setFollowed] = useState<string | null>(null);
   const latest = useRead<Change[]>("/api/profile-changes?limit=1", 5000);
   const shown = pendingId ?? followed ?? latest.data?.[0]?.id ?? null;
+  const otherProfiles = Object.keys(profiles ?? {}).filter(
+    (p) => p !== effective,
+  );
   const ready = !!experimentId && !!effective && !pendingId;
   const confirmOpen = ready && !!target;
   if (confirmOpen && target !== shownTarget) setShownTarget(target);
@@ -402,10 +418,9 @@ export function ProfileControl({
         />
       )}
       {ready ? (
-        <div className="actions">
-          {Object.keys(profiles)
-            .filter((p) => p !== effective)
-            .map((p) => (
+        otherProfiles.length > 0 ? (
+          <div className="actions">
+            {otherProfiles.map((p) => (
               <Button
                 key={p}
                 variant="secondary"
@@ -415,7 +430,12 @@ export function ProfileControl({
                 Cambiar a {profileName(p)}
               </Button>
             ))}
-        </div>
+          </div>
+        ) : (
+          <p className="muted">
+            No hay otro perfil disponible para cambiar durante esta ejecución.
+          </p>
+        )
       ) : (
         !pendingId && (
           <p className="muted">

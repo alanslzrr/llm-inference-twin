@@ -106,32 +106,33 @@ export function formatActivityDetail(
   action: string,
   detail: string | null | undefined,
 ): string {
-  if (!detail) return "—";
-  if (states[detail]) return states[detail];
-  if (activityDetails[detail]) return activityDetails[detail];
-  if (UUID_RE.test(detail)) {
-    const short = detail.slice(0, 8);
+  const trimmed = detail?.trim();
+  if (!trimmed) return "—";
+  if (states[trimmed]) return states[trimmed];
+  if (activityDetails[trimmed]) return activityDetails[trimmed];
+  if (UUID_RE.test(trimmed)) {
+    const short = trimmed.slice(0, 8);
     if (action === "load_prepared") return `Vista previa ${short}`;
     if (action === "stop_requested") return `Parada ${short}`;
     return short;
   }
-  const arrow = detail.match(/^(\w+)\s*→\s*(\w+)$/);
+  const arrow = trimmed.match(/^(\w+)\s*→\s*(\w+)$/);
   if (arrow) {
     const [, from, to] = arrow;
     return `${profileShort[from] ?? from} → ${profileShort[to] ?? to}`;
   }
-  const forecastChange = detail.match(
+  const forecastChange = trimmed.match(
     /^(Ventana \d+)\s*·\s*change\s*→\s*(\w+)$/,
   );
   if (forecastChange) {
     const [, win, target] = forecastChange;
     return `${win} · cambiar a ${profileShort[target] ?? target}`;
   }
-  const forecastKeep = detail.match(/^(Ventana \d+)\s*·\s*keep$/);
+  const forecastKeep = trimmed.match(/^(Ventana \d+)\s*·\s*keep$/);
   if (forecastKeep) {
     return `${forecastKeep[1]} · mantener perfil`;
   }
-  return detail;
+  return trimmed;
 }
 export const calibrationStatuses: Record<string, string> = {
   not_prepared: "Sin preparar",
@@ -168,7 +169,9 @@ export function explainDiagnostics(
   if (diagnostics.resource_guard?.length) {
     if (
       typeof diagnostics.swap_delta_mib === "number" &&
-      typeof diagnostics.swap_limit_mib === "number"
+      Number.isFinite(diagnostics.swap_delta_mib) &&
+      typeof diagnostics.swap_limit_mib === "number" &&
+      Number.isFinite(diagnostics.swap_limit_mib)
     ) {
       return `Abortado por guardia de memoria: el swap creció +${Math.round(diagnostics.swap_delta_mib)} MiB (límite ${Math.round(diagnostics.swap_limit_mib)} MiB). Cierra aplicaciones pesadas para liberar RAM antes de repetir.`;
     }
@@ -186,6 +189,9 @@ export function explainDiagnostics(
   }
   return null;
 }
+/** Spanish singular/plural agreement (1 → singular; 0 or >1 → plural). */
+export const plural = (count: number, singular: string, pluralForm: string) =>
+  count === 1 ? singular : pluralForm;
 export const label = (names: Record<string, string>, key: string) =>
   names[key] ?? key;
 /** Badge tone for an experiment or change state. */

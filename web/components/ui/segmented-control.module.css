@@ -60,6 +60,7 @@
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;

@@ -126,29 +126,33 @@ function fractionDigits(value: number) {
 
 export function MetricCard({ label, value, suffix, context }: MetricCardProps) {
   const reduceMotion = useLiveReducedMotion();
-  const [trend, setTrend] = useState({ value, direction: 1 });
-  if (!Object.is(value, trend.value))
+  const safeValue =
+    typeof value === "number" && Number.isFinite(value) ? value : null;
+  const [trend, setTrend] = useState({ value: safeValue, direction: 1 });
+  if (!Object.is(safeValue, trend.value))
     setTrend({
-      value,
+      value: safeValue,
       direction:
-        value === null || trend.value === null
+        safeValue === null || trend.value === null
           ? trend.direction
-          : value < trend.value
+          : safeValue < trend.value
             ? -1
-            : value > trend.value
+            : safeValue > trend.value
               ? 1
               : trend.direction,
     });
   return (
     <article data-ui="" className={styles.card}>
-      <span className={styles.label}>{label}</span>
-      {value === null ? (
+      <span className={styles.label} title={label}>
+        {label}
+      </span>
+      {safeValue === null ? (
         <span className={styles.missing}>—</span>
       ) : (
         <AnimatedCounter
-          value={value}
+          value={safeValue}
           suffix={suffix}
-          decimals={fractionDigits(value)}
+          decimals={Math.min(4, fractionDigits(safeValue))}
         />
       )}
       <p>

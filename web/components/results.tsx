@@ -19,6 +19,7 @@ import {
   explainDiagnostics,
   label,
   loadLabel,
+  plural,
   profileShort,
   states,
   type ExperimentDiagnostics,
@@ -115,16 +116,21 @@ function ResultCharts({
     0,
   );
   const points = [...(completed.data?.items ?? [])]
-    .filter((e) => typeof e.ttft_ms === "number")
+    .filter((e) => typeof e.ttft_ms === "number" && Number.isFinite(e.ttft_ms))
     .sort((a, b) => a.source_row - b.source_row);
   const windowBars = windows
-    .filter((w) => typeof w.observed_p95_ttft_ms === "number")
+    .filter(
+      (w) =>
+        typeof w.observed_p95_ttft_ms === "number" &&
+        Number.isFinite(w.observed_p95_ttft_ms),
+    )
     .map((w) => {
       const cut = w.reasons.includes("cut_by_pause");
+      const sampleText = `${number(w.sample_count, 0)} ${plural(w.sample_count, "envío", "envíos")}`;
       const note = cut
-        ? ` · cortada (${w.sample_count} env.)`
+        ? ` · cortada (${sampleText})`
         : w.sample_count < 100
-          ? ` · ${w.sample_count} env.`
+          ? ` · ${sampleText}`
           : "";
       return {
         key: String(w.index),
@@ -156,7 +162,8 @@ function ResultCharts({
           formatTick={(v) => `${number(v, 1)} s`}
           data={points.map((e, i) => {
             const offsetS =
-              typeof e.scheduled_offset_ns === "number"
+              typeof e.scheduled_offset_ns === "number" &&
+              Number.isFinite(e.scheduled_offset_ns)
                 ? e.scheduled_offset_ns / 1e9
                 : null;
             return {
@@ -270,12 +277,23 @@ export function Results({
             ["Estado", label(states, summary.state)],
             [
               "Perfil y ritmo",
-              `${profileShort[String(summary.input.profile)] ?? String(summary.input.profile)} · ×${String(summary.input.speed_multiplier)}`,
+              [
+                summary.input?.profile
+                  ? (profileShort[String(summary.input.profile)] ??
+                    String(summary.input.profile))
+                  : null,
+                typeof summary.input?.speed_multiplier === "number" &&
+                Number.isFinite(summary.input.speed_multiplier)
+                  ? `×${number(summary.input.speed_multiplier, 2)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—",
             ],
             [
               "Registros",
               stateCounts
-                ? `${number(stateCounts.completed ?? 0, 0)} completadas · ${number(summary.resolved, 0)} totales`
+                ? `${number(stateCounts.completed ?? 0, 0)} ${plural(stateCounts.completed ?? 0, "completada", "completadas")} · ${number(summary.resolved, 0)} ${plural(summary.resolved, "total", "totales")}`
                 : number(summary.resolved, 0),
             ],
             ["Guardado", date(summary.updated_at)],
@@ -296,7 +314,9 @@ export function Results({
       {!data ? (
         <p className="muted">Cargando ventanas…</p>
       ) : !data.ready ? (
-        <p className="muted">{data.reason}</p>
+        <p className="muted">
+          {data.reason || "Los resultados todavía no están disponibles."}
+        </p>
       ) : !data.items.length ? (
         <p className="muted">No hay ventanas en este intervalo.</p>
       ) : (
@@ -315,24 +335,28 @@ export function Results({
                 key: "start_offset_s",
                 label: "Ventana (s)",
                 numeric: false,
-                render: (_, w) => range(w),
+                render: (_, w) => (
+                  <span className="tabular-nums">{range(w)}</span>
+                ),
               },
               {
                 key: "evaluable",
                 label: "Estado",
-                render: (_, w) => (
-                  <span className="cell-stack">
-                    <span>
-                      {w.status === "final" ? "Final" : "Provisional"} ·{" "}
-                      {w.evaluable ? "Evaluable" : "No evaluable"}
+                render: (_, w) => {
+                  const reasonList = (w.reasons ?? [])
+                    .filter(Boolean)
+                    .map((r) => reasons[r] ?? r)
+                    .join(", ");
+                  return (
+                    <span className="cell-stack">
+                      <span>
+                        {w.status === "final" ? "Final" : "Provisional"} ·{" "}
+                        {w.evaluable ? "Evaluable" : "No evaluable"}
+                      </span>
+                      {reasonList && <small>{reasonList}</small>}
                     </span>
-                    {!!w.reasons.length && (
-                      <small>
-                        {w.reasons.map((r) => reasons[r] ?? r).join(", ")}
-                      </small>
-                    )}
-                  </span>
-                ),
+                  );
+                },
               },
               {
                 key: "observed_p95_ttft_ms",

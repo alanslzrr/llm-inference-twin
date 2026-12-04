@@ -12,6 +12,7 @@
   min-width: 0;
   color: var(--text-secondary);
   font-size: var(--text-sm);
+  line-height: var(--leading-body);
 }
 .label {
   min-width: 0;
@@ -19,12 +20,14 @@
   white-space: nowrap;
 }
 .caption strong {
+  flex: none;
   margin-left: auto;
   color: var(--foreground);
   font-size: var(--text-lg);
   font-weight: 500;
   letter-spacing: var(--tracking-body);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .caption small {
   flex: none;

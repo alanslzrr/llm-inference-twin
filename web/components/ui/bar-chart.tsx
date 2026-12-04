@@ -516,6 +516,7 @@ function Swap({
         <motion.span
           key={text}
           className={styles.swapText}
+          title={text}
           custom={direction}
           variants={reduced ? fade : rise}
           initial="hidden"
@@ -652,7 +653,7 @@ function useReducedMotionSafe() {
 }
 
 export function BarChart({
-  data,
+  data: rawData,
   label,
   period,
   unit = "",
@@ -664,6 +665,15 @@ export function BarChart({
   height = 176,
   formatValue = (value) => grouped.format(value),
 }: BarChartProps) {
+  const data = useMemo(
+    () =>
+      rawData.map((item) => ({
+        ...item,
+        value: Number.isFinite(item.value) ? Math.max(0, item.value) : 0,
+      })),
+    [rawData],
+  );
+  const empty = data.length === 0;
   const reduced = useReducedMotionSafe();
   const figure = useRef<HTMLElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -714,7 +724,10 @@ export function BarChart({
   const meanRevealDelay = revealSpan * 0.5;
   const index = active === null ? null : Math.min(active, last);
   const scrubbing = index !== null && last >= 0;
-  const restValue = summaryValue ?? average;
+  const restValue =
+    summaryValue !== undefined && Number.isFinite(summaryValue)
+      ? summaryValue
+      : average;
   const shownValue = scrubbing ? data[index]!.value : restValue;
   // Headline copy moves the way the data did: a larger value rises from below, a later day arrives from below too.
   const [trend, setTrend] = useState({
@@ -1114,9 +1127,11 @@ export function BarChart({
     (best, item) => (!best || item.value < best.value ? item : best),
     null,
   );
-  const summary = `${label}, ${period}. ${averageLabel} ${formatValue(restValue)}${suffix}.${highest ? ` Máximo ${highest.label}, ${formatValue(highest.value)}${suffix}.` : ""}${lowest && lowest !== highest ? ` Mínimo ${lowest.label}, ${formatValue(lowest.value)}${suffix}.` : ""}`;
+  const summary = empty
+    ? `${label}, ${period}. Sin datos.`
+    : `${label}, ${period}. ${averageLabel} ${formatValue(restValue)}${suffix}.${highest ? ` Máximo ${highest.label}, ${formatValue(highest.value)}${suffix}.` : ""}${lowest && lowest !== highest ? ` Mínimo ${lowest.label}, ${formatValue(lowest.value)}${suffix}.` : ""}`;
   const shown = inView || reduced;
-  const avoid = showAverage ? meanY : null;
+  const avoid = showAverage && !empty ? meanY : null;
 
   return (
     <figure ref={figure} className={styles.figure} aria-labelledby={titleId}>
@@ -1132,12 +1147,16 @@ export function BarChart({
           />
         </span>
         <span className={styles.value}>
-          <Roll
-            text={formatValue(shownValue)}
-            unit={unit}
-            direction={trend.valueWay}
-            reduced={reduced}
-          />
+          {empty ? (
+            <span className={styles.roll}>—</span>
+          ) : (
+            <Roll
+              text={formatValue(shownValue)}
+              unit={unit}
+              direction={trend.valueWay}
+              reduced={reduced}
+            />
+          )}
         </span>
         <span className={styles.when}>
           <Swap
@@ -1208,7 +1227,7 @@ export function BarChart({
               y1={height - 0.5}
               y2={height - 0.5}
             />
-            {showAverage && (
+            {showAverage && !empty && (
               <motion.line
                 className={styles.mean}
                 x1={0}
@@ -1229,6 +1248,7 @@ export function BarChart({
               />
             )}
           </svg>
+          {empty && <p className={styles.emptyMessage}>Sin datos</p>}
         </div>
         <div className={styles.gutter} aria-hidden="true">
           <AnimatePresence initial={false}>
@@ -1244,7 +1264,7 @@ export function BarChart({
               />
             ))}
           </AnimatePresence>
-          {showAverage && (
+          {showAverage && !empty && (
             <motion.span
               className={styles.meanLabel}
               style={{ transform: meanTransform }}

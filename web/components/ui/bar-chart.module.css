@@ -84,9 +84,19 @@
 .chart {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 52px;
-  grid-template-rows: auto 26px;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  grid-template-rows: auto 1.85rem;
   min-width: 0;
+}
+.emptyMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  pointer-events: none;
 }
 .plot {
   position: relative;
@@ -160,7 +170,7 @@
   transform: translateY(-50%);
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  line-height: 1;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 .meanLabel .tickText {
@@ -176,11 +186,11 @@
 }
 .axisLabel {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 0;
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  line-height: 1;
+  line-height: 1.25;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }

@@ -148,6 +148,8 @@ const clamp = (value: number, low: number, high: number) =>
 const colorOf = (series: LineChartSeries, index: number) =>
   series.color ?? PALETTE[Math.min(index, PALETTE.length - 1)];
 const clean = (value: number) => Number(value.toPrecision(12));
+const finiteOrZero = (value: number | undefined) =>
+  typeof value === "number" && Number.isFinite(value) ? value : 0;
 
 /** Fraction of a finite range, scaled before subtraction to avoid overflow. */
 function fractionOf(value: number, min: number, max: number) {
@@ -439,7 +441,7 @@ export function LineChart({
     series.map((item) => item.key),
     data.map((item) => [
       item.key,
-      series.map((line) => String(item.values[line.key] ?? 0)),
+      series.map((line) => String(finiteOrZero(item.values[line.key]))),
     ]),
   ]);
   const targets = useMemo(
@@ -448,7 +450,7 @@ export function LineChart({
         series.map((line) => [
           line.key,
           curveFor(
-            data.map((item) => item.values[line.key] ?? 0),
+            data.map((item) => finiteOrZero(item.values[line.key])),
             curve === "smooth",
           ),
         ]),
@@ -459,7 +461,7 @@ export function LineChart({
     high = -Infinity;
   for (const line of visible)
     for (const item of data) {
-      const value = item.values[line.key] ?? 0;
+      const value = finiteOrZero(item.values[line.key]);
       low = Math.min(low, value);
       high = Math.max(high, value);
     }
@@ -1051,13 +1053,21 @@ export function LineChart({
     `${formatValue ? formatValue(value, line) : grouped.format(value)}${unit ? ` ${unit}` : ""}`;
   const reading = index === null ? null : data[index];
   const valueText = reading
-    ? `${reading.label}: ${visible.map((line) => `${line.label} ${format(reading.values[line.key] ?? 0, line)}`).join(", ")}`
+    ? `${reading.label}: ${visible.map((line) => `${line.label} ${format(finiteOrZero(reading.values[line.key]), line)}`).join(", ")}`
     : empty
       ? emptyLabel
-      : `${visible.length} de ${series.length} series mostradas`;
+      : series.length === 1
+        ? visible.length === 1
+          ? "1 serie mostrada"
+          : "0 series mostradas"
+        : `${visible.length} de ${series.length} series mostradas`;
   const summary = empty
     ? `${label}. ${emptyLabel}.`
-    : `${label}, de ${data[0]!.label} a ${data[last]!.label}. ${visible.map((line) => `${line.label}, último valor ${format(data[last]!.values[line.key] ?? 0, line)}`).join(". ")}.`;
+    : `${label}, ${
+        data.length === 1
+          ? data[0]!.label
+          : `de ${data[0]!.label} a ${data[last]!.label}`
+      }. ${visible.map((line) => `${line.label}, último valor ${format(finiteOrZero(data[last]!.values[line.key]), line)}`).join(". ")}.`;
   const picks = axisPicks(data, plotWidth);
   const allHidden = !empty && visible.length === 0;
   const tipX = reduced ? tipTargetX : tipSpringX,
@@ -1245,7 +1255,10 @@ export function LineChart({
                 />
                 <span className={styles.tipName}>{line.label}</span>
                 <span className={styles.tipValue}>
-                  {format((reading ?? data[last])?.values[line.key] ?? 0, line)}
+                  {format(
+                    finiteOrZero((reading ?? data[last])?.values[line.key]),
+                    line,
+                  )}
                 </span>
               </p>
             ))}
@@ -1335,7 +1348,7 @@ export function LineChart({
                   <th scope="row">{item.label}</th>
                   {series.map((line) => (
                     <td key={line.key}>
-                      {format(item.values[line.key] ?? 0, line)}
+                      {format(finiteOrZero(item.values[line.key]), line)}
                     </td>
                   ))}
                 </tr>

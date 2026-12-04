@@ -1,8 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
 import { RotateCw } from "lucide-react";
-import { useObservation, useSignalHistory } from "../lib/observation";
-import { profileShort } from "../lib/labels";
+import { number, useObservation, useSignalHistory } from "../lib/observation";
+import { plural, profileShort } from "../lib/labels";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Gauge } from "./ui/gauge";
@@ -47,7 +47,7 @@ export function LiveSyncStatus({
   const text = live.error
     ? "Sin conexión"
     : live.stale
-      ? `Sin actualizar (${live.elapsed ?? 0} s)`
+      ? `Sin actualizar (${number(live.elapsed ?? 0, 0)} s)`
       : live.active
         ? "En vivo · cada 1,5 s"
         : "Sincronización automática";
@@ -99,7 +99,9 @@ export function EngineStatus({
           {`${engine.model_verified ? "Modelo verificado" : "Modelo sin verificar"} · perfil ${profileLabel}`}
         </span>
       )}
-      {elapsed !== null && <span className="muted">Hace {elapsed} s</span>}
+      {elapsed !== null && (
+        <span className="muted tabular-nums">Hace {number(elapsed, 0)} s</span>
+      )}
       {action}
     </section>
   );
@@ -117,17 +119,32 @@ export function EngineSignals({ live }: { live: Live }) {
   const runningSignal = live.data.signals.running;
   const waitingSignal = live.data.signals.waiting;
   const kvSignal = live.data.signals.kv_cache;
-  const runningValue = runningSignal?.value ?? null;
-  const waitingValue = waitingSignal?.value ?? null;
+  const runningValue =
+    typeof runningSignal?.value === "number" &&
+    Number.isFinite(runningSignal.value)
+      ? runningSignal.value
+      : null;
+  const waitingValue =
+    typeof waitingSignal?.value === "number" &&
+    Number.isFinite(waitingSignal.value)
+      ? waitingSignal.value
+      : null;
   const kvPercent =
-    kvSignal?.value == null ? null : Math.round(kvSignal.value * 1000) / 10;
-  const runningSeries = history
-    .map((s) => s.running)
-    .filter((v): v is number => v !== null);
-  const waitingSeries = history
-    .map((s) => s.waiting)
-    .filter((v): v is number => v !== null);
-  const labels = history.map((s) => s.label);
+    typeof kvSignal?.value === "number" && Number.isFinite(kvSignal.value)
+      ? Math.round(kvSignal.value * 1000) / 10
+      : null;
+  const runningPoints = history.filter(
+    (s): s is (typeof history)[number] & { running: number } =>
+      s.running !== null && Number.isFinite(s.running),
+  );
+  const waitingPoints = history.filter(
+    (s): s is (typeof history)[number] & { waiting: number } =>
+      s.waiting !== null && Number.isFinite(s.waiting),
+  );
+  const runningSeries = runningPoints.map((s) => s.running);
+  const runningLabels = runningPoints.map((s) => s.label);
+  const waitingSeries = waitingPoints.map((s) => s.waiting);
+  const waitingLabels = waitingPoints.map((s) => s.label);
   const contextOf = (quality?: string) =>
     !live.current
       ? "Último valor conocido"
@@ -152,9 +169,9 @@ export function EngineSignals({ live }: { live: Live }) {
             {runningSeries.length >= 2 && (
               <Sparkline
                 data={runningSeries}
-                labels={labels}
+                labels={runningLabels}
                 label="Tendencia de peticiones en ejecución"
-                value={`${runningValue ?? 0} activas`}
+                value={`${number(runningValue ?? 0, 0)} ${plural(runningValue ?? 0, "activa", "activas")}`}
                 tone="accent"
                 area
                 interactive
@@ -170,9 +187,9 @@ export function EngineSignals({ live }: { live: Live }) {
             {waitingSeries.length >= 2 && (
               <Sparkline
                 data={waitingSeries}
-                labels={labels}
+                labels={waitingLabels}
                 label="Tendencia de peticiones en cola"
-                value={`${waitingValue ?? 0} en espera`}
+                value={`${number(waitingValue ?? 0, 0)} en espera`}
                 tone={waitingValue && waitingValue > 0 ? "warning" : "success"}
                 area
                 interactive
@@ -187,7 +204,7 @@ export function EngineSignals({ live }: { live: Live }) {
               min={0}
               max={100}
               label="Caché KV"
-              detail={`${kvPercent.toLocaleString("es", { maximumFractionDigits: 1 })} %`}
+              detail={`${number(kvPercent, 1)} %`}
               thresholds={kvThresholds}
             />
           </div>

@@ -16,7 +16,8 @@ export function experimentPlannedRequests(
       population?: { eligible?: { requests?: number } };
     } | null
   )?.population;
-  return typeof population?.eligible?.requests === "number"
+  return typeof population?.eligible?.requests === "number" &&
+    Number.isFinite(population.eligible.requests)
     ? population.eligible.requests
     : null;
 }
@@ -166,13 +167,22 @@ export function useObservation() {
   useEffect(() => {
     setCadence(active ? 1500 : 5000);
   }, [active]);
+  const observedMs = data ? Date.parse(data.observed_at) : NaN;
   const elapsed = data
     ? Math.max(
+        0,
         age ?? 0,
-        Math.floor((Date.now() - Date.parse(data.observed_at)) / 1000),
+        Number.isFinite(observedMs)
+          ? Math.floor((Date.now() - observedMs) / 1000)
+          : 0,
       )
     : null;
-  const stale = !!data && elapsed! > data.stale_after_seconds;
+  const stale =
+    !!data &&
+    (!Number.isFinite(observedMs) ||
+      (elapsed !== null &&
+        Number.isFinite(data.stale_after_seconds) &&
+        elapsed > data.stale_after_seconds));
   return {
     data,
     error,
@@ -202,7 +212,10 @@ export function useSignalHistory(live: ReturnType<typeof useObservation>) {
     if (!observedAt || !current || !connected || !signals) return;
     const readSignal = (key: string, scale = 1) => {
       const s = signals[key];
-      return s?.quality === "valid" && typeof s.value === "number"
+      return s?.quality === "valid" &&
+        typeof s.value === "number" &&
+        Number.isFinite(s.value) &&
+        Number.isFinite(s.value * scale)
         ? Math.round(s.value * scale * 10) / 10
         : null;
     };
@@ -210,11 +223,14 @@ export function useSignalHistory(live: ReturnType<typeof useObservation>) {
     const waiting = readSignal("waiting");
     const kvCache = readSignal("kv_cache", 100);
     if (running === null && waiting === null && kvCache === null) return;
-    const label = new Date(observedAt).toLocaleTimeString("es", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    const parsed = new Date(observedAt);
+    const label = Number.isNaN(parsed.getTime())
+      ? "—"
+      : parsed.toLocaleTimeString("es", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
     setSamples((previous) => {
       if (previous[previous.length - 1]?.at === observedAt) return previous;
       return [
@@ -225,17 +241,35 @@ export function useSignalHistory(live: ReturnType<typeof useObservation>) {
   }, [observedAt, current, connected, signals]);
   return samples;
 }
-export const number = (value: unknown, digits = 3) =>
-  typeof value === "number" && Number.isFinite(value)
-    ? value.toLocaleString("es", { maximumFractionDigits: digits })
-    : "—";
-export const date = (value: string) =>
-  new Date(value).toLocaleString("es", {
+export const number = (value: unknown, digits = 3) => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  const normalized = Object.is(value, -0) ? 0 : value;
+  const safeDigits = Math.min(20, Math.max(0, Math.trunc(digits)));
+  if (Math.abs(normalized) >= 1e15) {
+    return normalized.toLocaleString("es", {
+      notation: "scientific",
+      maximumFractionDigits: Math.min(safeDigits, 2),
+    });
+  }
+  return normalized.toLocaleString("es", { maximumFractionDigits: safeDigits });
+};
+export const date = (value: string | null | undefined) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("es", {
     dateStyle: "short",
     timeStyle: "medium",
   });
+};
 /** Milliseconds shown as seconds. */
 export const seconds = (ms: number | null | undefined) =>
-  typeof ms === "number" ? `${number(ms / 1000, 2)} s` : "—";
+  typeof ms === "number" && Number.isFinite(ms) && Number.isFinite(ms / 1000)
+    ? `${number(ms / 1000, 2)} s`
+    : "—";
 export const percent = (value: number | null | undefined, digits = 1) =>
-  typeof value === "number" ? `${number(value * 100, digits)} %` : "—";
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  Number.isFinite(value * 100)
+    ? `${number(value * 100, digits)} %`
+    : "—";

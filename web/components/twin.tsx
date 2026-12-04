@@ -13,6 +13,7 @@ import {
 import {
   calibrationStatuses,
   label,
+  plural,
   profileShort,
   states,
 } from "../lib/labels";
@@ -107,11 +108,16 @@ export function Twin() {
     .map((c) => {
       const oracle = c.metrics.find((m) => m.mode === "oracle");
       const err = oracle?.errors.p95_ttft_ms?.maximum;
-      if (typeof err !== "number") return null;
+      if (typeof err !== "number" || !Number.isFinite(err)) return null;
       return {
         key: c.profile,
         label: profileShort[c.profile] ?? c.profile,
-        axisLabel: c.profile === "serial" ? "Serial (1)" : "Concurrente (4)",
+        axisLabel:
+          c.profile === "serial"
+            ? "Serial (1)"
+            : c.profile === "concurrent"
+              ? "Concurrente (4)"
+              : (profileShort[c.profile] ?? c.profile),
         value: Math.round(err * 1000) / 10,
       };
     })
@@ -208,17 +214,25 @@ export function Twin() {
                   <MetricCard
                     label="Ensayos registrados"
                     value={data.recorded_trials}
-                    context={`de ${data.planned_trials} previstos en campaña`}
+                    context={`de ${number(data.planned_trials, 0)} ${plural(data.planned_trials, "previsto", "previstos")} en campaña`}
                   />
                   <MetricCard
                     label="Error máximo admitido"
-                    value={Math.round(data.error_limits.p95_ttft_ms * 100)}
+                    value={
+                      Number.isFinite(data.error_limits.p95_ttft_ms)
+                        ? Math.round(data.error_limits.p95_ttft_ms * 100)
+                        : null
+                    }
                     suffix=" %"
                     context={`P95 de TTFT · ${number(data.error_limits.completed_requests_per_second * 100, 0)} % en completadas/s`}
                   />
                   <MetricCard
                     label="Cobertura mínima"
-                    value={Math.round(data.minimum_coverage * 100)}
+                    value={
+                      Number.isFinite(data.minimum_coverage)
+                        ? Math.round(data.minimum_coverage * 100)
+                        : null
+                    }
                     suffix=" %"
                     context="Ventanas de ajuste dentro del dominio calibrado"
                   />
@@ -231,8 +245,8 @@ export function Twin() {
                       label="Error máximo de P95 de TTFT en ajuste por perfil"
                       period={
                         worstOracle
-                          ? `${worstOracle.label} · límite admitido ${Math.round(data.error_limits.p95_ttft_ms * 100)} %`
-                          : `Límite admitido: ${Math.round(data.error_limits.p95_ttft_ms * 100)} % · menor es mejor`
+                          ? `${worstOracle.label} · límite admitido ${number(data.error_limits.p95_ttft_ms * 100, 0)} %`
+                          : `Límite admitido: ${number(data.error_limits.p95_ttft_ms * 100, 0)} % · menor es mejor`
                       }
                       unit="%"
                       averageLabel="Peor error máx. P95"
@@ -291,6 +305,7 @@ export function Twin() {
                         ...features.map(([key, name]) => ({
                           key,
                           label: name,
+                          numeric: true,
                           sortable: false,
                         })),
                       ]}
@@ -339,6 +354,7 @@ export function Twin() {
                         {
                           key: "windows",
                           label: "Ventanas predichas",
+                          numeric: true,
                           sortable: false,
                         },
                         {
@@ -409,9 +425,16 @@ export function Twin() {
                   </details>
                 )}
 
-                {data.updated_at && (
-                  <p className="muted">
-                    Informe del {date(data.updated_at)} · {data.campaign}
+                {(data.updated_at || data.campaign) && (
+                  <p className="muted tabular-nums">
+                    {[
+                      data.updated_at
+                        ? `Informe del ${date(data.updated_at)}`
+                        : null,
+                      data.campaign,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
               </>

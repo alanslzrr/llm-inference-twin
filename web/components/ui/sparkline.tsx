@@ -101,7 +101,7 @@ const amountIn = (text: string) =>
       .replace(/−/g, "-")
       .match(/-?\d+(?:\.\d+)?/)?.[0] ?? NaN,
   );
-const grouped = new Intl.NumberFormat("en-US");
+const grouped = new Intl.NumberFormat("es");
 /** The first draw: one smooth stroke that responds immediately and settles cleanly. */
 const draw = {
   duration: motionTokens.duration.considered * 1.4,
@@ -242,7 +242,9 @@ function curveFor(data: number[], lower?: number, upper?: number): Point[] {
   const max = fixed ? upper : Math.max(...data);
   const span = max - min;
   const ys = data.map((value) =>
-    span ? Math.min(1, Math.max(0, (value - min) / span)) : 0.5,
+    Number.isFinite(span) && span > 0
+      ? Math.min(1, Math.max(0, (value - min) / span))
+      : 0.5,
   );
   const last = ys.length - 1,
     step = 1 / last;
@@ -349,19 +351,29 @@ function tipAt(points: Point[], cumLen: Float64Array, progress: number) {
 }
 
 export function Sparkline({
-  data,
+  data: rawData,
   label,
   value,
   change,
   tone = "accent",
   width = 160,
   height = 52,
-  labels,
+  labels: rawLabels,
   formatValue,
   domain,
   area = true,
   interactive = true,
 }: SparklineProps) {
+  const { data, labels } = useMemo(() => {
+    const nextData: number[] = [];
+    const nextLabels: string[] | undefined = rawLabels ? [] : undefined;
+    rawData.forEach((entry, at) => {
+      if (!Number.isFinite(entry)) return;
+      nextData.push(entry);
+      if (nextLabels) nextLabels.push(rawLabels![at] ?? "");
+    });
+    return { data: nextData, labels: nextLabels };
+  }, [rawData, rawLabels]);
   // A duplicate point is only a drawing fallback, never a public reading.
   const empty = data.length === 0;
   const safeData = data.length > 1 ? data : [data[0] ?? 0, data[0] ?? 0];
@@ -591,7 +603,7 @@ export function Sparkline({
       ? (change ?? "")
       : value === undefined
         ? [point, when].filter(Boolean).join(" · ")
-        : (when ?? `${index + 1} of ${last + 1}`);
+        : (when ?? `${index + 1} de ${last + 1}`);
   const readRect = () => {
     const rect = plot.current?.getBoundingClientRect();
     plotRect.current = rect?.width
@@ -674,11 +686,11 @@ export function Sparkline({
       ? {
           role: "slider",
           tabIndex: 0,
-          "aria-label": `${label}, explore values`,
+          "aria-label": `${label}, explorar valores`,
           "aria-valuemin": 1,
           "aria-valuemax": last + 1,
           "aria-valuenow": (index ?? last) + 1,
-          "aria-valuetext": `${when ?? (index === null ? "Latest" : `Point ${index + 1} of ${last + 1}`)}: ${point}`,
+          "aria-valuetext": `${when ?? (index === null ? "Último" : `Punto ${index + 1} de ${last + 1}`)}: ${point}`,
           onPointerEnter: (event: PointerEvent<HTMLDivElement>) => {
             if (event.pointerType !== "mouse" || isSyntheticMouse(event))
               return;
@@ -812,7 +824,7 @@ export function Sparkline({
   return (
     <figure ref={ref} className={styles.figure} aria-label={description}>
       <figcaption className={styles.caption}>
-        <span className={styles.label}>
+        <span className={styles.label} title={label}>
           <Roll text={label} whole />
         </span>
         {headline !== undefined && (

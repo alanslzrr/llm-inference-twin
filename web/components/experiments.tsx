@@ -9,6 +9,7 @@ import {
   label,
   loadLabel,
   partitionLabels,
+  plural,
   profileShort,
   states,
   terminal,
@@ -135,11 +136,13 @@ function formatPreviewInterval(
   endIso: string,
   durationSeconds: number,
 ) {
-  const part = partitionLabels[partition] ?? partition;
+  const part = partition ? (partitionLabels[partition] ?? partition) : "";
   const start = new Date(startIso);
   const end = new Date(endIso);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${part} · ${startIso}–${endIso}`;
+    const fallbackRange =
+      startIso || endIso ? [startIso, endIso].filter(Boolean).join("–") : "";
+    return [part, fallbackRange].filter(Boolean).join(" · ") || "—";
   }
   const dayFmt = new Intl.DateTimeFormat("es", {
     dateStyle: "short",
@@ -153,7 +156,10 @@ function formatPreviewInterval(
   const span = sameDay
     ? `${dayFmt.format(start)}, ${timeFmt.format(start)}–${timeFmt.format(end)} UTC`
     : `${dayFmt.format(start)} ${timeFmt.format(start)}–${dayFmt.format(end)} ${timeFmt.format(end)} UTC`;
-  return `${part} · ${span} (${number(durationSeconds, 0)} s)`;
+  const durationPart = Number.isFinite(durationSeconds)
+    ? ` (${number(durationSeconds, 0)} s)`
+    : "";
+  return [part, `${span}${durationPart}`].filter(Boolean).join(" · ");
 }
 
 export function Experiments() {
@@ -332,7 +338,10 @@ export function Experiments() {
     setNextCursor(page.next_cursor);
   }
   const population = preview?.manifest.population;
-  const seconds = preview ? preview.manifest.duration_ns / 1e9 : 0;
+  const seconds =
+    preview && Number.isFinite(preview.manifest.duration_ns)
+      ? preview.manifest.duration_ns / 1e9
+      : 0;
   const selectedLoad = experimentLoadName(selected);
   const selectedPlanned = experimentPlannedRequests(selected);
   const selectedResult = selected?.result as
@@ -445,11 +454,15 @@ export function Experiments() {
                     ],
                     [
                       "Peticiones",
-                      `${population.eligible.requests} de ${population.original.requests} compatibles`,
+                      `${number(population.eligible.requests, 0)} de ${number(population.original.requests, 0)} ${plural(population.eligible.requests, "compatible", "compatibles")}`,
                     ],
                     [
                       "Excluidas",
-                      `${population.excluded.requests} (${number(population.excluded_fraction * 100, 2)} %) · superan 2048 tokens`,
+                      `${number(population.excluded.requests, 0)} (${number(population.excluded_fraction * 100, 2)} %) · ${
+                        population.excluded.requests === 0
+                          ? "sin exclusiones"
+                          : `${plural(population.excluded.requests, "supera", "superan")} 2048 tokens`
+                      }`,
                     ],
                   ]}
                 />
@@ -475,12 +488,12 @@ export function Experiments() {
                     onValueChange={setSpeed}
                     options={[1, 2, 4].map((x) => ({
                       value: String(x),
-                      label: `×${x} · ${seconds / x} s`,
+                      label: `×${x} · ${number(seconds / x, 1)} s`,
                     }))}
                   />
                 </div>
                 <Checkbox
-                  label={`Acepto excluir ${population.excluded.requests} peticiones.`}
+                  label={`Acepto excluir ${number(population.excluded.requests, 0)} ${plural(population.excluded.requests, "petición", "peticiones")}.`}
                   checked={confirmed}
                   disabled={!!pending}
                   onCheckedChange={(value) => setConfirmed(value === true)}
@@ -541,7 +554,18 @@ export function Experiments() {
                   ["Carga", loadLabel(selectedLoad)],
                   [
                     "Perfil y ritmo",
-                    `${profileShort[String(selected.input.profile)] ?? String(selected.input.profile)} · ×${String(selected.input.speed_multiplier)}`,
+                    [
+                      selected.input?.profile
+                        ? (profileShort[String(selected.input.profile)] ??
+                          String(selected.input.profile))
+                        : null,
+                      typeof selected.input?.speed_multiplier === "number" &&
+                      Number.isFinite(selected.input.speed_multiplier)
+                        ? `×${number(selected.input.speed_multiplier, 2)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "—",
                   ],
                   ["Fase", label(states, selected.phase)],
                   [
@@ -551,7 +575,7 @@ export function Experiments() {
                     selectedPlanned
                       ? `${number(progressValue, 0)} de ${number(selectedPlanned, 0)}${
                           terminal.has(selected.state) && notSentCount > 0
-                            ? ` (${number(notSentCount, 0)} no enviadas)`
+                            ? ` (${number(notSentCount, 0)} ${plural(notSentCount, "no enviada", "no enviadas")})`
                             : ""
                         }`
                       : number(progressValue, 0),
@@ -568,7 +592,9 @@ export function Experiments() {
                     : []),
                   [
                     "Referencia",
-                    <code key="id">{selected.id.slice(0, 8)}</code>,
+                    <code key="id" title={selected.id}>
+                      {selected.id.slice(0, 8)}
+                    </code>,
                   ],
                 ]}
               />
@@ -655,21 +681,29 @@ export function Experiments() {
                 label="Fases de la ejecución"
                 now={Date.now()}
                 maxHeight={220}
-                events={activity.map((item) => ({
-                  id: String(item.seq),
-                  at: item.created_at,
-                  title:
-                    item.action === "phase"
-                      ? label(states, item.detail)
-                      : item.action === "accepted" &&
-                          item.detail === "experiment"
-                        ? label(actions, item.action)
-                        : `${label(actions, item.action)}${
-                            item.detail
-                              ? ` · ${formatActivityDetail(item.action, item.detail)}`
-                              : ""
-                          }`,
-                }))}
+                events={activity.map((item) => {
+                  const detailText = formatActivityDetail(
+                    item.action,
+                    item.detail,
+                  );
+                  return {
+                    id: String(item.seq),
+                    at: item.created_at,
+                    title:
+                      item.action === "phase"
+                        ? item.detail
+                          ? label(states, item.detail)
+                          : label(actions, item.action)
+                        : item.action === "accepted" &&
+                            item.detail === "experiment"
+                          ? label(actions, item.action)
+                          : `${label(actions, item.action)}${
+                              detailText && detailText !== "—"
+                                ? ` · ${detailText}`
+                                : ""
+                            }`,
+                  };
+                })}
               />
             </>
           )}
@@ -685,13 +719,14 @@ export function Experiments() {
             const params = new URLSearchParams();
             for (const key of ["state", "profile", "since", "until"]) {
               const value = String(form.get(key) ?? "");
-              if (value && value !== ALL)
-                params.set(
-                  key,
-                  key === "since" || key === "until"
-                    ? new Date(value).toISOString()
-                    : value,
-                );
+              if (!value || value === ALL) continue;
+              if (key === "since" || key === "until") {
+                const parsed = new Date(value);
+                if (!Number.isNaN(parsed.getTime()))
+                  params.set(key, parsed.toISOString());
+              } else {
+                params.set(key, value);
+              }
             }
             paged.current = false;
             setNextCursor(null);
@@ -804,7 +839,12 @@ export function Experiments() {
                   key: "id",
                   label: "Referencia",
                   sortable: false,
-                  render: (v) => <code>{String(v).slice(0, 8)}</code>,
+                  render: (v) =>
+                    v ? (
+                      <code title={String(v)}>{String(v).slice(0, 8)}</code>
+                    ) : (
+                      "—"
+                    ),
                 },
               ]}
             />

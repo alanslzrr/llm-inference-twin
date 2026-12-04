@@ -10,6 +10,8 @@
   display: grid;
   gap: 3px;
   min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 .figure strong {
   font-size: var(--text-sm);
@@ -109,7 +111,8 @@
   pointer-events: none;
 }
 .status {
-  min-width: 100px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 1.4em;
   color: var(--gauge-text);
   font-size: var(--text-xs);

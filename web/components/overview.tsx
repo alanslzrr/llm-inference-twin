@@ -36,7 +36,16 @@ export function Overview() {
   const id = search.get("id") ?? runs.data?.items[0]?.id;
   const options = (runs.data?.items ?? []).map((r) => ({
     value: r.id,
-    label: `${loadLabel(experimentLoadName(r))} · ${profileShort[String(r.input.profile)] ?? String(r.input.profile)} · ${label(states, r.state)} · ${date(r.created_at)}`,
+    label: [
+      loadLabel(experimentLoadName(r)),
+      r.input?.profile
+        ? (profileShort[String(r.input.profile)] ?? String(r.input.profile))
+        : null,
+      r.state ? label(states, r.state) : null,
+      date(r.created_at),
+    ]
+      .filter((part): part is string => !!part && part !== "—")
+      .join(" · "),
   }));
   if (id && !options.some((o) => o.value === id))
     options.unshift({ value: id, label: `Ejecución ${id.slice(0, 8)}` });
@@ -62,7 +71,9 @@ export function Overview() {
             <Link href={link("/servicio")}>Ver servicio y perfiles</Link>
             {calibration.data && (
               <Link href={link("/gemelo")}>
-                Gemelo · {label(calibrationStatuses, calibration.data.status)}
+                {calibration.data.status
+                  ? `Gemelo · ${label(calibrationStatuses, calibration.data.status)}`
+                  : "Gemelo"}
               </Link>
             )}
           </span>

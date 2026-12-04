@@ -80,7 +80,7 @@ export function Badge({
     .filter(Boolean)
     .join(" ");
   return (
-    <span {...props} className={classes}>
+    <span {...props} title={props.title ?? text} className={classes}>
       <span className={styles.body}>
         <span className={styles.content}>
           {dot && <span className={styles.dot} aria-hidden="true" />}

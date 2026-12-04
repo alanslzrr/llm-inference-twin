@@ -198,16 +198,33 @@ export function AnimatedCounter({
   suffix?: string;
   decimals: number;
 }) {
+  const finite = Number.isFinite(value);
+  const safeValue = finite ? (Object.is(value, -0) ? 0 : value) : 0;
+  const safeDecimals = Math.min(6, Math.max(0, Math.trunc(decimals)));
+  const compact = finite && Math.abs(safeValue) >= 1e15;
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.6 });
   const reduceMotion = useLiveReducedMotion();
-  const [previous, setPrevious] = useState(value);
+  const [previous, setPrevious] = useState(safeValue);
   const [direction, setDirection] = useState(1);
-  if (value !== previous) {
-    setPrevious(value);
-    setDirection(value > previous ? 1 : -1);
+  if (safeValue !== previous) {
+    setPrevious(safeValue);
+    setDirection(safeValue > previous ? 1 : -1);
   }
-  const parts = partsFor(value, decimals);
+  if (!finite || compact) {
+    const formatted = finite
+      ? `${safeValue.toLocaleString("es-ES", {
+          notation: "scientific",
+          maximumFractionDigits: Math.min(safeDecimals, 2),
+        })}${suffix}`
+      : "—";
+    return (
+      <span data-ui="" ref={ref} className={styles.counter}>
+        <span className={styles.value}>{formatted}</span>
+      </span>
+    );
+  }
+  const parts = partsFor(safeValue, safeDecimals);
   const digitCount = parts.reduce(
     (total, part) => total + ("digit" in part ? 1 : 0),
     0,

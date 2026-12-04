@@ -34,9 +34,26 @@ const collator = new Intl.Collator("es", {
   numeric: true,
   sensitivity: "base",
 });
-const isEmpty = (value: unknown) => value == null || value === "";
+const isEmpty = (value: unknown) =>
+  value == null ||
+  value === "" ||
+  (typeof value === "number" && !Number.isFinite(value));
 const comparable = (value: unknown) =>
   value instanceof Date ? value.getTime() : value;
+const formatCell = (value: unknown) => {
+  if (value == null || value === "") return "—";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "—";
+    const normalized = Object.is(value, -0) ? 0 : value;
+    return Math.abs(normalized) >= 1e15
+      ? normalized.toLocaleString("es", {
+          notation: "scientific",
+          maximumFractionDigits: 2,
+        })
+      : normalized.toLocaleString("es");
+  }
+  return String(value);
+};
 const blur = (px: number) => `blur(${px}px)`;
 const enter: Transition = {
   duration: motionTokens.duration.standard,
@@ -340,7 +357,7 @@ export function DataTable<T extends Record<string, unknown>>({
                   >
                     {column.render
                       ? column.render(row[column.key], row)
-                      : String(row[column.key] ?? "—")}
+                      : formatCell(row[column.key])}
                   </td>
                 ));
                 if (!hasSortable) {
