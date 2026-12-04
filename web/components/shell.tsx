@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useContextLink } from "../lib/observation";
 import { Alert } from "./ui/alert";
+import { ThemeSwitch } from "./ui/theme-switch";
 import { Logout } from "./logout";
 
 const navigation = [
@@ -118,6 +119,7 @@ export function Shell({
               <span title={displayEmail}>{displayEmail}</span>
             )}
           </span>
+          <ThemeSwitch />
           <Logout />
         </div>
       </aside>
