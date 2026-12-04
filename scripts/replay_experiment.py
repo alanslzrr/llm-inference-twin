@@ -10,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import closing, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +24,8 @@ from stack import stop
 
 sys.path.insert(0, str(ROOT / "backend"))
 from twin.experiment_coordinator import port_free  # noqa: E402
+from twin.lifecycle import FILE as LIFECYCLE  # noqa: E402
+from twin.lifecycle import LifecycleLog  # noqa: E402
 from twin.replay import load_prepared, prompts_for, replay  # noqa: E402
 from twin.traces import sha256  # noqa: E402
 
@@ -273,6 +276,8 @@ def run(
                     mark = time.monotonic()
                     warm(entry)
                     timings["warmup_s"] = time.monotonic() - mark
+                    with suppress(Exception):  # the live view never decides a change
+                        lifecycle.profile(change["profile"])
                 except Exception as exc:
                     report(change["id"], "failed", f"{type(exc).__name__}: {exc}")
                     raise
@@ -361,7 +366,12 @@ def run(
             record["warmup"] = first["warmup"]
             record["state"] = "replaying"
             save()
-            with (args.output / "events.jsonl").open("w") as event_file:
+            lifecycle = LifecycleLog(
+                args.output / LIFECYCLE,
+                {name: p["max_num_seqs"] for name, p in selection["profiles"].items()},
+                args.profile,
+            )
+            with (args.output / "events.jsonl").open("w") as event_file, closing(lifecycle):
                 completed = 0
 
                 def event_done(event):
@@ -391,6 +401,7 @@ def run(
                         abort=abort,
                         on_event=event_done,
                         pause=switch,
+                        lifecycle=lifecycle,
                         # The forecast is made for the profile serving at the boundary.
                         on_boundary=(
                             lambda events, start, segment, index: on_boundary(
