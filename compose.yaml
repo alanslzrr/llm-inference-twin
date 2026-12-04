@@ -1,0 +1,72 @@
+# Despliegue de consulta: web, API en modo consulta y Prometheus.
+# El motor vLLM-Metal y el trabajador de experimentos solo se ejecutan de forma
+# nativa en Apple Silicon (scripts/stack.py); aquí la API rechaza esas órdenes.
+name: llm-inference-twin
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment:
+      TWIN_INTERNAL_TOKEN: ${TWIN_INTERNAL_TOKEN:?Falta TWIN_INTERNAL_TOKEN en .env}
+    volumes:
+      - state:/app/storage
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      TWIN_INTERNAL_TOKEN: ${TWIN_INTERNAL_TOKEN:?Falta TWIN_INTERNAL_TOKEN en .env}
+      TWIN_BACKEND_URL: http://api:8001
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Falta BETTER_AUTH_SECRET en .env}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:3000}
+      TWIN_AUTH_DATABASE: storage/auth.sqlite
+    volumes:
+      - state:/app/storage
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    depends_on:
+      api:
+        condition: service_healthy
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=1GB
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+    secrets:
+      - metrics-token
+    volumes:
+      - metrics:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    restart: unless-stopped
+
+configs:
+  prometheus:
+    file: docker/prometheus.yml
+
+secrets:
+  metrics-token:
+    environment: TWIN_INTERNAL_TOKEN
+
+volumes:
+  state:
+  metrics:
