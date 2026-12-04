@@ -23,13 +23,14 @@ interface MetricCardProps {
 const rise: Variants = {
   hidden: (direction: number) => ({
     opacity: 0,
-    y: `${0.3 * direction}em`,
+    transform: `translateY(${0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.soft}px)`,
   }),
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
+    transitionEnd: { filter: "none", transform: "none" },
     transition: {
       duration: motionTokens.duration.standard,
       ease: [...motionTokens.ease.enter],
@@ -37,27 +38,34 @@ const rise: Variants = {
   },
   gone: (direction: number) => ({
     opacity: 0,
-    y: `${-0.3 * direction}em`,
+    transform: `translateY(${-0.3 * direction}em)`,
     filter: `blur(${motionTokens.blur.subtle}px)`,
     transition: {
-      duration: motionTokens.duration.fast,
-      ease: [...motionTokens.ease.standard],
+      duration: motionTokens.duration.exit,
+      ease: [...motionTokens.ease.exit],
     },
   }),
 };
 const fade: Variants = {
-  hidden: { opacity: 0, y: 0, filter: "blur(0px)" },
+  hidden: { opacity: 0, transform: "translateY(0em)", filter: "blur(0px)" },
   shown: {
     opacity: 1,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transitionEnd: { filter: "none", transform: "none" },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
   gone: {
     opacity: 0,
-    y: 0,
+    transform: "translateY(0em)",
     filter: "blur(0px)",
-    transition: { duration: motionTokens.duration.instant },
+    transition: {
+      duration: motionTokens.duration.instant,
+      ease: [...motionTokens.ease.standard],
+    },
   },
 };
 
@@ -118,29 +126,33 @@ function fractionDigits(value: number) {
 
 export function MetricCard({ label, value, suffix, context }: MetricCardProps) {
   const reduceMotion = useLiveReducedMotion();
-  const [trend, setTrend] = useState({ value, direction: 1 });
-  if (!Object.is(value, trend.value))
+  const safeValue =
+    typeof value === "number" && Number.isFinite(value) ? value : null;
+  const [trend, setTrend] = useState({ value: safeValue, direction: 1 });
+  if (!Object.is(safeValue, trend.value))
     setTrend({
-      value,
+      value: safeValue,
       direction:
-        value === null || trend.value === null
+        safeValue === null || trend.value === null
           ? trend.direction
-          : value < trend.value
+          : safeValue < trend.value
             ? -1
-            : value > trend.value
+            : safeValue > trend.value
               ? 1
               : trend.direction,
     });
   return (
     <article data-ui="" className={styles.card}>
-      <span className={styles.label}>{label}</span>
-      {value === null ? (
+      <span className={styles.label} title={label}>
+        {label}
+      </span>
+      {safeValue === null ? (
         <span className={styles.missing}>—</span>
       ) : (
         <AnimatedCounter
-          value={value}
+          value={safeValue}
           suffix={suffix}
-          decimals={fractionDigits(value)}
+          decimals={Math.min(4, fractionDigits(safeValue))}
         />
       )}
       <p>

@@ -1,9 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { components } from "../lib/api.generated";
-import { actions, label, states } from "../lib/labels";
+import {
+  actions,
+  formatActivityDetail,
+  label,
+  profileShort,
+  states,
+} from "../lib/labels";
 import { useRead, useContextLink, date, type Page } from "../lib/observation";
 import { RefreshButton } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
@@ -11,12 +17,28 @@ import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
 import { Select } from "./ui/select";
+import { SkeletonTable } from "./ui/skeleton";
+import { useLiveReducedMotion } from "./ui/use-live-reduced-motion";
 type Activity = components["schemas"]["Activity"];
 type Change = components["schemas"]["ProfileChange"];
 const ALL = "all";
 
-function ActionDetail({ item }: { item: Activity }) {
+function ActionDetail({
+  item,
+  onClose,
+}: {
+  item: Activity;
+  onClose: () => void;
+}) {
   const link = useContextLink();
+  const reduced = useLiveReducedMotion();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({
+      behavior: reduced ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [item.seq, reduced]);
   const changes = useRead<Change[]>(
     item.experiment_id
       ? `/api/profile-changes?experiment_id=${item.experiment_id}&limit=10`
@@ -42,8 +64,8 @@ function ActionDetail({ item }: { item: Activity }) {
   const rows: [string, ReactNode][] = [
     ["Fecha", date(item.created_at)],
     ["Acción", label(actions, item.action)],
-    ["Detalle", item.detail ? label(states, item.detail) : "—"],
-    ["Operador", <code key="actor">{item.actor}</code>],
+    ["Detalle", formatActivityDetail(item.action, item.detail)],
+    ["Operador", item.actor ? <code key="actor">{item.actor}</code> : "—"],
     [
       "Ejecución",
       item.experiment_id ? (
@@ -56,7 +78,14 @@ function ActionDetail({ item }: { item: Activity }) {
       ? ([
           [
             "Cambio de perfil",
-            `${related.previous} → ${related.profile} · ${label(states, related.state)}`,
+            [
+              related.previous || related.profile
+                ? `${profileShort[related.previous] ?? related.previous ?? "—"} → ${profileShort[related.profile] ?? related.profile ?? "—"}`
+                : null,
+              related.state ? label(states, related.state) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "—",
           ],
           ...(related.scenario_id
             ? ([
@@ -80,32 +109,43 @@ function ActionDetail({ item }: { item: Activity }) {
       : []),
   ];
   return (
-    <section className="record" aria-label="Detalle de la acción">
-      <h2>Detalle de la acción</h2>
-      <Details items={rows} />
-      {(item.experiment_id || related) && (
-        <div className="links">
-          {item.experiment_id && (
-            <Link href={link("/experimentos", item.experiment_id)}>
-              Ver ejecución
-            </Link>
-          )}
-          {related?.scenario_id && (
-            <Link
-              href={link("/gemelo", related.experiment_id, {
-                scenario: related.scenario_id,
-              })}
-            >
-              Ver escenario
-            </Link>
-          )}
-          {related && (
-            <Link href={link("/servicio", related.experiment_id)}>
-              Ver cambio en Servicio
-            </Link>
-          )}
-        </div>
-      )}
+    <section
+      ref={ref}
+      className="record detail-card"
+      aria-label="Detalle de la acción"
+    >
+      <div className="subsection-header">
+        <h2>Detalle de la acción</h2>
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          Cerrar
+        </Button>
+      </div>
+      <div className="record">
+        <Details items={rows} />
+        {(item.experiment_id || related) && (
+          <div className="links">
+            {item.experiment_id && (
+              <Link href={link("/experimentos", item.experiment_id)}>
+                Ver ejecución
+              </Link>
+            )}
+            {related?.scenario_id && (
+              <Link
+                href={link("/gemelo", related.experiment_id, {
+                  scenario: related.scenario_id,
+                })}
+              >
+                Ver escenario
+              </Link>
+            )}
+            {related && (
+              <Link href={link("/servicio", related.experiment_id)}>
+                Ver cambio en Servicio
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -151,13 +191,14 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             const q = new URLSearchParams();
             for (const key of ["action", "actor", "since", "until"]) {
               const value = String(form.get(key) ?? "");
-              if (value && value !== ALL)
-                q.set(
-                  key,
-                  key === "since" || key === "until"
-                    ? new Date(value).toISOString()
-                    : value,
-                );
+              if (!value || value === ALL) continue;
+              if (key === "since" || key === "until") {
+                const parsed = new Date(value);
+                if (!Number.isNaN(parsed.getTime()))
+                  q.set(key, parsed.toISOString());
+              } else {
+                q.set(key, value);
+              }
             }
             setFilters(q.toString());
             setCursor(null);
@@ -177,9 +218,26 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
               })),
             ]}
           />
-          <Input label="Operador" name="actor" />
-          <Input label="Desde" name="since" type="datetime-local" />
-          <Input label="Hasta" name="until" type="datetime-local" />
+          <Input
+            label="Operador"
+            name="actor"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          <Input
+            label="Desde"
+            name="since"
+            type="datetime-local"
+            enterKeyHint="next"
+          />
+          <Input
+            label="Hasta"
+            name="until"
+            type="datetime-local"
+            enterKeyHint="search"
+          />
           <Button variant="secondary" type="submit">
             Filtrar actividad
           </Button>
@@ -189,8 +247,22 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             No se pudo actualizar: {error}
           </p>
         )}
+        {selected && (
+          <ActionDetail
+            key={selected.seq}
+            item={selected}
+            onClose={() => setSelected(null)}
+          />
+        )}
         {!data ? (
-          <p className="muted">Cargando actividad…</p>
+          error ? null : (
+            <SkeletonTable
+              label="Cargando actividad"
+              rows={8}
+              columns={5}
+              minHeight={420}
+            />
+          )
         ) : (
           <DataTable
             label="Acciones registradas"
@@ -225,15 +297,22 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 key: "detail",
                 label: "Detalle",
                 sortable: false,
-                render: (v) => label(states, String(v ?? "")),
+                render: (_, item) => (
+                  <span title={item.detail ?? undefined}>
+                    {formatActivityDetail(item.action, item.detail)}
+                  </span>
+                ),
               },
               {
                 key: "actor",
                 label: "Operador",
                 sortable: false,
-                render: (v) => (
-                  <code title={String(v)}>{String(v).slice(0, 8)}</code>
-                ),
+                render: (v) =>
+                  v ? (
+                    <code title={String(v)}>{String(v).slice(0, 8)}</code>
+                  ) : (
+                    "—"
+                  ),
               },
               {
                 key: "experiment_id",
@@ -280,7 +359,6 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
             Siguiente
           </Button>
         </div>
-        {selected && <ActionDetail key={selected.seq} item={selected} />}
       </Panel>
     </>
   );

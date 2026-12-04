@@ -2,7 +2,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { components } from "../lib/api.generated";
-import { label, states, terminal, tone } from "../lib/labels";
+import {
+  label,
+  plural,
+  profileShort,
+  states,
+  terminal,
+  tone,
+} from "../lib/labels";
 import {
   number,
   percent,
@@ -16,6 +23,8 @@ import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { DataTable } from "./ui/data-table";
+import { CollapsePresence, PresenceSwap } from "./ui/presence";
+import { Skeleton } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
@@ -61,6 +70,8 @@ const abstentions: Record<string, string> = {
   outside_training_bounds: "fuera del dominio calibrado",
   insufficient_samples: "menos de 100 envíos",
 };
+const profileName = (name: string) => profileShort[name] ?? name;
+
 const timings: Record<string, string> = {
   server_drain_s: "Drenaje",
   restart_s: "Reinicio",
@@ -116,8 +127,10 @@ export function ConfirmChange({
   const [error, setError] = useState<string | null>(null);
   const currentSeqs = profiles?.[current]?.max_num_seqs;
   const targetSeqs = profiles?.[target]?.max_num_seqs;
+  const currentLabel = profileName(current);
+  const targetLabel = profileName(target);
   const details: [string, string][] = [
-    ["Perfil", `${current} → ${target}`],
+    ["Perfil", `${currentLabel} → ${targetLabel}`],
     ...(currentSeqs !== undefined && targetSeqs !== undefined
       ? ([["Secuencias máximas", `${currentSeqs} → ${targetSeqs}`]] as [
           string,
@@ -160,12 +173,12 @@ export function ConfirmChange({
   return (
     <div className="callout">
       <h3>
-        Cambiar de {current} a {target}
+        Cambiar de {currentLabel} a {targetLabel}
       </h3>
       <Details compact items={details} />
       <p>
         Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
-        motor con {target} y reanuda la carga donde quedó.
+        motor con {targetLabel} y reanuda la carga donde quedó.
       </p>
       {forecastIndex !== null && (
         <p className="muted">
@@ -173,19 +186,19 @@ export function ConfirmChange({
           revisarla.
         </p>
       )}
+      <Checkbox
+        label={`Autorizo reiniciar el motor con el perfil ${targetLabel}.`}
+        checked={confirmed}
+        onCheckedChange={(value) => setConfirmed(value === true)}
+      />
+      <Button disabled={!confirmed} loading={busy} onClick={() => void apply()}>
+        Aplicar {targetLabel}
+      </Button>
       {error && (
         <p role="alert" className="form-error">
           {error}
         </p>
       )}
-      <Checkbox
-        label={`Autorizo reiniciar el motor con el perfil ${target}.`}
-        checked={confirmed}
-        onCheckedChange={(value) => setConfirmed(value === true)}
-      />
-      <Button disabled={!confirmed} loading={busy} onClick={() => void apply()}>
-        Aplicar {target}
-      </Button>
     </div>
   );
 }
@@ -207,17 +220,21 @@ export function ChangeStatus({ id }: { id: string }) {
     )
       setDone(true);
   }, [data, evaluation]);
-  if (!data)
-    return (
-      <p role="status" className="muted">
-        {error ?? "Cargando el cambio…"}
-      </p>
-    );
+  if (!data) {
+    if (error) {
+      return (
+        <p role="status" className="muted">
+          {error}
+        </p>
+      );
+    }
+    return <Skeleton label="Cargando el cambio" lines={4} minHeight={180} />;
+  }
   return (
     <section className="subsection" aria-label="Seguimiento del cambio">
       <div className="subsection-header">
         <h3>
-          {data.previous} → {data.profile}
+          {profileName(data.previous)} → {profileName(data.profile)}
         </h3>
         <Badge tone={tone(data.state)} role="status">
           {label(phases, data.state)}
@@ -235,7 +252,7 @@ export function ChangeStatus({ id }: { id: string }) {
           title: label(phases, p.phase),
         }))}
       />
-      {result.timings && (
+      {result.timings && Object.keys(result.timings).length > 0 && (
         <Details
           items={Object.entries(result.timings).map(([key, value]) => [
             timings[key] ?? key,
@@ -243,14 +260,21 @@ export function ChangeStatus({ id }: { id: string }) {
           ])}
         />
       )}
-      {data.state === "completed" &&
-        (evaluation ? (
-          <Assessment change={data} evaluation={evaluation} />
-        ) : (
-          <p className="muted">
-            La evaluación aparece al terminar la ejecución.
-          </p>
-        ))}
+      {data.state === "completed" && (
+        <PresenceSwap
+          viewKey={evaluation ? "assessment" : "pending"}
+          direction={evaluation ? 1 : -1}
+          axis="y"
+        >
+          {evaluation ? (
+            <Assessment change={data} evaluation={evaluation} />
+          ) : (
+            <p className="muted">
+              La evaluación aparece al terminar la ejecución.
+            </p>
+          )}
+        </PresenceSwap>
+      )}
       <div className="links">
         <Link href={link("/experimentos", data.experiment_id)}>
           Ver ejecución
@@ -281,23 +305,29 @@ function Assessment({
     <section className="subsection" aria-label="Evaluación posterior">
       <h4>Primera ventana tras el cambio</h4>
       {e.state !== "evaluated" && (
-        <p>No evaluable: {abstentions[e.reason ?? ""] ?? e.reason}.</p>
+        <p>
+          No evaluable
+          {e.reason ? `: ${abstentions[e.reason] ?? e.reason}` : ""}.
+        </p>
       )}
       {e.window && (
-        <p className="muted">
+        <p className="muted tabular-nums">
           Segundos {number(e.window.start_offset_s, 0)}–
-          {number(e.window.end_offset_s, 0)} · {e.window.sample_count} envíos
+          {number(e.window.end_offset_s, 0)} ·{" "}
+          {number(e.window.sample_count, 0)}{" "}
+          {plural(e.window.sample_count, "envío", "envíos")}
         </p>
       )}
       {e.predicted && (
         <DataTable
           label="Previsto frente a observado"
-          rowKey="profile"
-          rows={[change.profile, change.previous].map((profile) => {
-            const applied = profile === change.profile;
+          rowKey="key"
+          rows={[change.profile, change.previous].map((profile, idx) => {
+            const applied = idx === 0;
             const predicted = e.predicted?.[profile];
             return {
-              profile: `${profile}${applied ? " · aplicado" : ""}`,
+              key: `${idx}-${profile}`,
+              profile: `${profileName(profile)}${applied ? " · aplicado" : ""}`,
               predicted: predicted
                 ? seconds(predicted.p95_ttft_ms)
                 : (abstentions[e.abstentions?.[profile] ?? ""] ?? "—"),
@@ -306,21 +336,32 @@ function Assessment({
                 applied && e.relative_errors?.p95_ttft_ms !== undefined
                   ? percent(e.relative_errors.p95_ttft_ms)
                   : "—",
-              throughput: `${number(predicted?.completed_requests_per_second)} / ${
+              throughput: `${number(predicted?.completed_requests_per_second, 2)} / ${
                 applied
-                  ? number(e.observed?.completed_requests_per_second)
+                  ? number(e.observed?.completed_requests_per_second, 2)
                   : "—"
               }`,
             };
           })}
           columns={[
             { key: "profile", label: "Perfil", sortable: false },
-            { key: "predicted", label: "P95 previsto", sortable: false },
-            { key: "observed", label: "P95 observado", sortable: false },
-            { key: "error", label: "Error", sortable: false },
+            {
+              key: "predicted",
+              label: "P95 previsto",
+              numeric: true,
+              sortable: false,
+            },
+            {
+              key: "observed",
+              label: "P95 observado",
+              numeric: true,
+              sortable: false,
+            },
+            { key: "error", label: "Error", numeric: true, sortable: false },
             {
               key: "throughput",
-              label: "Completadas/s previstas / observadas",
+              label: "Completadas/s (prev. / obs.)",
+              numeric: true,
               sortable: false,
             },
           ]}
@@ -333,8 +374,8 @@ function Assessment({
               "Sin admitir llegadas",
               `${number(e.transition.paused_seconds, 1)} s`,
             ],
-            ["En curso al pausar", String(e.transition.in_flight_at_pause)],
-            ["Llegadas desplazadas", String(e.transition.deferred_arrivals)],
+            ["En curso al pausar", number(e.transition.in_flight_at_pause, 0)],
+            ["Llegadas desplazadas", number(e.transition.deferred_arrivals, 0)],
           ]}
         />
       )}
@@ -348,20 +389,27 @@ export function ProfileControl({
   effective,
   pendingId,
   profiles,
+  embedded = false,
 }: {
   experimentId: string | null;
   effective: string | null;
   pendingId: string | null;
   profiles: Record<string, { max_num_seqs: number }>;
+  embedded?: boolean;
 }) {
   const [target, setTarget] = useState<string | null>(null);
+  const [shownTarget, setShownTarget] = useState<string | null>(null);
   const [followed, setFollowed] = useState<string | null>(null);
   const latest = useRead<Change[]>("/api/profile-changes?limit=1", 5000);
   const shown = pendingId ?? followed ?? latest.data?.[0]?.id ?? null;
+  const otherProfiles = Object.keys(profiles ?? {}).filter(
+    (p) => p !== effective,
+  );
   const ready = !!experimentId && !!effective && !pendingId;
-  return (
-    <section className="subsection" aria-labelledby="change-title">
-      <h3 id="change-title">Cambio de perfil</h3>
+  const confirmOpen = ready && !!target;
+  if (confirmOpen && target !== shownTarget) setShownTarget(target);
+  const content = (
+    <>
       {experimentId && !pendingId && (
         <NextWindow
           experimentId={experimentId}
@@ -375,20 +423,24 @@ export function ProfileControl({
         />
       )}
       {ready ? (
-        <div className="actions">
-          {Object.keys(profiles)
-            .filter((p) => p !== effective)
-            .map((p) => (
+        otherProfiles.length > 0 ? (
+          <div className="actions">
+            {otherProfiles.map((p) => (
               <Button
                 key={p}
                 variant="secondary"
                 aria-pressed={target === p}
                 onClick={() => setTarget(p)}
               >
-                Cambiar a {p}
+                Cambiar a {profileName(p)}
               </Button>
             ))}
-        </div>
+          </div>
+        ) : (
+          <p className="muted">
+            No hay otro perfil disponible para cambiar durante esta ejecución.
+          </p>
+        )
       ) : (
         !pendingId && (
           <p className="muted">
@@ -396,19 +448,29 @@ export function ProfileControl({
           </p>
         )
       )}
-      {ready && target && (
-        <ConfirmChange
-          experimentId={experimentId!}
-          current={effective!}
-          target={target}
-          profiles={profiles}
-          onAccepted={(id) => {
-            setFollowed(id);
-            setTarget(null);
-          }}
-        />
-      )}
+      <CollapsePresence open={confirmOpen}>
+        {shownTarget && experimentId && effective && (
+          <ConfirmChange
+            key={shownTarget}
+            experimentId={experimentId}
+            current={effective}
+            target={shownTarget}
+            profiles={profiles}
+            onAccepted={(id) => {
+              setFollowed(id);
+              setTarget(null);
+            }}
+          />
+        )}
+      </CollapsePresence>
       {shown && <ChangeStatus key={shown} id={shown} />}
+    </>
+  );
+  if (embedded) return <div className="subsection">{content}</div>;
+  return (
+    <section className="subsection" aria-labelledby="change-title">
+      <h3 id="change-title">Cambio de perfil</h3>
+      {content}
     </section>
   );
 }

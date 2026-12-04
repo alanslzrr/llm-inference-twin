@@ -8,18 +8,22 @@
 .lines {
   display: grid;
   flex: 1;
+  align-content: start;
   gap: var(--space-3);
   padding-top: var(--space-1);
 }
 /* A calm, finite pulse: each block dims a beat after the one above it, then rests after about 20 seconds. */
-.line {
+.line,
+.block {
   display: block;
   width: 100%;
-  height: var(--space-3);
   border-radius: var(--radius-control);
   background: color-mix(in oklab, var(--border-strong) 38%, var(--surface));
-  animation: skeleton-pulse 1.8s var(--ease-in-out) calc(var(--index) * 90ms) 11
-    both;
+  animation: skeleton-pulse 1.8s var(--ease-in-out) calc(var(--index, 0) * 90ms)
+    11 both;
+}
+.line {
+  height: var(--space-3);
 }
 .line:first-child {
   width: 48%;
@@ -27,6 +31,47 @@
 }
 .line:last-child {
   width: 72%;
+}
+.card {
+  display: grid;
+  min-width: 0;
+  min-height: 146px;
+  align-content: space-between;
+  gap: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-5);
+  background: var(--surface);
+  box-shadow: var(--shadow-resting);
+}
+.table {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  align-content: start;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.tableHead,
+.tableRow {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-4);
+}
+.tableHead {
+  min-height: 44px;
+  border-bottom: 1px solid var(--border);
+}
+.tableRow {
+  min-height: 48px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tableRow:last-child {
+  border-bottom: 0;
 }
 @keyframes skeleton-pulse {
   0%,
@@ -37,8 +82,14 @@
     opacity: 0.52;
   }
 }
+@media (max-width: 380px) {
+  .card {
+    padding: var(--space-4);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .line {
+  .line,
+  .block {
     animation: none;
   }
 }

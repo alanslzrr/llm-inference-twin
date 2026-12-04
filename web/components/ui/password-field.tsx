@@ -1,7 +1,7 @@
 "use client";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { InputHTMLAttributes } from "react";
-import { motion } from "motion/react";
+import { motion, type Transition } from "motion/react";
 import { motionTokens } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./password-field.module.css";
@@ -22,15 +22,30 @@ interface PasswordFieldProps extends Omit<
 function EyeMorph({ slashed }: { slashed: boolean }) {
   const reduced = useLiveReducedMotion();
   const maskId = `eye-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const slash = { pathLength: slashed ? 1 : 0, opacity: slashed ? 1 : 0 };
-  const transition = reduced
-    ? { duration: 0 }
-    : {
-        pathLength: {
-          duration: motionTokens.duration.standard,
+  const slash = reduced
+    ? { pathLength: 1, opacity: slashed ? 1 : 0 }
+    : { pathLength: slashed ? 1 : 0, opacity: slashed ? 1 : 0 };
+  const transition: Transition = reduced
+    ? {
+        pathLength: { duration: 0 },
+        opacity: {
+          duration: motionTokens.duration.instant,
           ease: [...motionTokens.ease.standard],
         },
-        opacity: { duration: motionTokens.duration.instant },
+      }
+    : {
+        pathLength: {
+          duration: slashed
+            ? motionTokens.duration.fast
+            : motionTokens.duration.instant,
+          ease: [
+            ...(slashed ? motionTokens.ease.enter : motionTokens.ease.exit),
+          ],
+        },
+        opacity: {
+          duration: motionTokens.duration.instant,
+          ease: [...motionTokens.ease.standard],
+        },
       };
   return (
     <svg
@@ -117,6 +132,9 @@ export function PasswordField({ label, ...props }: PasswordFieldProps) {
         <input
           data-ui-border-focus=""
           data-ui-reset-input=""
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           {...props}
           ref={inputRef}
           id={id}

@@ -4,7 +4,7 @@
 
 ## Sistema visual
 
-Elegí una interfaz técnica sobria: barra lateral discreta, contenido sobre blanco y superficies con borde fino. Los componentes viven en `web/components/ui` como código propio del proyecto (botón, insignia, selector, casilla, campos, alerta, diálogo, control segmentado, tabla ordenable, línea temporal, tarjeta de métrica, estado vacío y esqueleto). Se apoyan en primitivas Radix para el foco y el teclado, y en Motion para transiciones breves.
+Elegí una interfaz técnica sobria: barra lateral discreta, contenido centrado en escritorio hasta 1440 px sobre blanco y superficies con borde fino. Los componentes viven en `web/components/ui` como código propio del proyecto (botón, insignia, selector, casilla, campos, alerta, diálogo, control segmentado, tabla ordenable, línea temporal, tarjeta de métrica, barra de progreso, sparkline, medidor de ocupación, gráfica de líneas, gráfica de barras, estado vacío y esqueleto). Se apoyan en primitivas Radix para el foco y el teclado, y en Motion para transiciones breves.
 
 | Elemento | Decisión |
 |---|---|
@@ -19,7 +19,7 @@ Los textos son breves y nombran lo que se ve: estado, valor y unidad. Las tablas
 
 La navegación usa Resumen, Servicio, Experimentos, Gemelo y Actividad. La selección se identifica mediante texto, fondo y `aria-current`. En móvil pasa a una fila desplazable, manteniendo todos los destinos accesibles. Hay enlace para saltar al contenido y contorno visible de foco.
 
-El Resumen consulta la API protegida y distingue «Sin conexión», «Desactualizado», «Motor activo» y «Motor no accesible». La hora mostrada corresponde a esa comprobación, no a una medición de inferencia. Las señales del motor (en ejecución, en cola y caché KV) muestran «—» cuando no hay valor medido; no se muestran ceros ni gráficas simuladas.
+El Resumen consulta la API protegida con sondeo adaptativo y distingue «Sin conexión», «Desactualizado», «Motor activo» y «Motor en reposo». La hora mostrada corresponde a esa comprobación, no a una medición de inferencia. Las señales del motor (en ejecución, en cola y caché KV) muestran «—» cuando no hay valor medido; las tendencias y gráficas solo se dibujan sobre muestras reales.
 
 ## Acceso y autorización
 

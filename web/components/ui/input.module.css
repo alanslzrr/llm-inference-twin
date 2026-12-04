@@ -47,8 +47,13 @@
   opacity: 0.5;
   background: var(--surface-muted);
 }
+@media (pointer: coarse) {
+  .input {
+    font-size: 1rem;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .input {
-    transition-duration: 0.01ms;
+    transition-duration: var(--duration-instant);
   }
 }

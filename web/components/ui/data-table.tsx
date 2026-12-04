@@ -7,10 +7,11 @@ import {
   animate,
   motion,
   useMotionValue,
-  useReducedMotion,
+  useTransform,
   type Transition,
 } from "motion/react";
 import { motionTokens } from "./motion-tokens";
+import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./data-table.module.css";
 
 type SortState = { key: string; direction: "asc" | "desc" };
@@ -31,21 +32,43 @@ type DataTableProps<T extends Record<string, unknown>> = {
   /** Accessible name of the scrolling region and the table. */
   label: string;
   emptyMessage?: string;
+  /** Optional vertical scroll cap on desktop (in CSS pixels) with sticky column headers. */
+  maxHeight?: number;
 };
 
 const collator = new Intl.Collator("es", {
   numeric: true,
   sensitivity: "base",
 });
-const isEmpty = (value: unknown) => value == null || value === "";
+const isEmpty = (value: unknown) =>
+  value == null ||
+  value === "" ||
+  (typeof value === "number" && !Number.isFinite(value));
 const comparable = (value: unknown) =>
   value instanceof Date ? value.getTime() : value;
+const formatCell = (value: unknown) => {
+  if (value == null || value === "") return "—";
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) return "—";
+    const normalized = Object.is(value, -0) ? 0 : value;
+    return Math.abs(normalized) >= 1e15
+      ? normalized.toLocaleString("es", {
+          notation: "scientific",
+          maximumFractionDigits: 2,
+        })
+      : normalized.toLocaleString("es");
+  }
+  return String(value);
+};
 const blur = (px: number) => `blur(${px}px)`;
 const enter: Transition = {
   duration: motionTokens.duration.standard,
   ease: [...motionTokens.ease.enter],
 };
-const instant: Transition = { duration: motionTokens.duration.instant };
+const instant: Transition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
+};
 /** The arrow fades in where a column becomes sorted and flips on a spring when the direction changes. */
 function SortGlyph({
   active,
@@ -57,41 +80,76 @@ function SortGlyph({
   reduced: boolean;
 }) {
   const rotate = useMotionValue(descending ? 180 : 0);
+  const rotateTransform = useTransform(rotate, (deg) => `rotate(${deg}deg)`);
   const seen = useRef({ active, hiddenAt: -Infinity });
   useLayoutEffect(() => {
     const state = seen.current;
+    let controls: { stop: () => void } | undefined;
     if (active) {
       // Turn only while the arrow is visible; a freshly shown arrow starts pointing the right way.
       const visible = state.active || performance.now() - state.hiddenAt < 160;
       if (visible && !reduced)
-        animate(rotate, descending ? 180 : 0, motionTokens.spring.snappy);
+        controls = animate(
+          rotate,
+          descending ? 180 : 0,
+          motionTokens.spring.snappy,
+        );
       else rotate.jump(descending ? 180 : 0);
     } else if (state.active) state.hiddenAt = performance.now();
     state.active = active;
+    return () => controls?.stop();
   }, [active, descending, reduced, rotate]);
   const transition: Transition = reduced
     ? instant
     : active
-      ? { opacity: enter, filter: enter, scale: motionTokens.spring.snappy }
+      ? {
+          opacity: enter,
+          filter: enter,
+          transform: motionTokens.spring.snappy,
+        }
       : {
           duration: motionTokens.duration.instant,
-          ease: [...motionTokens.ease.standard],
+          ease: [...motionTokens.ease.exit],
         };
   return (
     <span className={styles.sortIcon} aria-hidden="true">
       <ArrowUp className={styles.sortHint} size={16} strokeWidth={1.75} />
       <motion.span
         className={styles.sortArrow}
-        style={{ rotate }}
         initial={false}
         animate={
           active
-            ? { opacity: 1, scale: 1, filter: blur(0) }
-            : { opacity: 0, scale: 0.6, filter: blur(motionTokens.blur.subtle) }
+            ? {
+                opacity: 1,
+                transform: "scale(1)",
+                filter: blur(0),
+                transitionEnd: { filter: "none", transform: "none" },
+              }
+            : reduced
+              ? {
+                  opacity: 0,
+                  transform: "scale(1)",
+                  filter: blur(0),
+                  transitionEnd: { filter: "none", transform: "none" },
+                }
+              : {
+                  opacity: 0,
+                  transform: "scale(0.92)",
+                  filter: blur(motionTokens.blur.subtle),
+                  transitionEnd: { filter: "none" },
+                }
         }
         transition={transition}
       >
-        <ArrowUp size={16} strokeWidth={1.75} />
+        <motion.span
+          style={{
+            display: "grid",
+            placeItems: "center",
+            transform: rotateTransform,
+          }}
+        >
+          <ArrowUp size={16} strokeWidth={1.75} />
+        </motion.span>
       </motion.span>
     </span>
   );
@@ -103,8 +161,9 @@ export function DataTable<T extends Record<string, unknown>>({
   rowKey,
   label,
   emptyMessage = "Sin filas",
+  maxHeight,
 }: DataTableProps<T>) {
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useLiveReducedMotion();
   const tableRef = useRef<HTMLTableElement>(null);
   const [sort, setSort] = useState<SortState | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -154,45 +213,7 @@ export function DataTable<T extends Record<string, unknown>>({
   );
   const keys = sortedRows.map((row) => String(row[rowKey]));
   const order = keys.join("\u0000");
-
-  // Measure the natural column widths once, then hold them with a fixed layout so nothing reflows while rows move.
-  const signature = columns.map((column) => column.key).join("\u0000");
-  const [locked, setLocked] = useState<{
-    signature: string;
-    widths: Record<string, number>;
-  } | null>(null);
-  const widths = locked?.signature === signature ? locked.widths : null;
-  useLayoutEffect(() => {
-    const table = tableRef.current;
-    if (!table || widths) return;
-    const measure = () => {
-      const total = table.getBoundingClientRect().width;
-      if (!total || getComputedStyle(table).display !== "table") return false;
-      const next: Record<string, number> = {};
-      table
-        .querySelectorAll<HTMLElement>("thead th[data-key]")
-        .forEach((cell) => {
-          next[cell.dataset.key ?? ""] =
-            (cell.getBoundingClientRect().width / total) * 100;
-        });
-      setLocked({ signature, widths: next });
-      return true;
-    };
-    // Lock only after the rendered font faces settle, never from fallback metrics.
-    let cancelled = false;
-    const observer = new ResizeObserver(() => {
-      if (document.fonts.status === "loaded" && measure())
-        observer.disconnect();
-    });
-    observer.observe(table);
-    void document.fonts.ready.then(() => {
-      if (!cancelled && measure()) observer.disconnect();
-    });
-    return () => {
-      cancelled = true;
-      observer.disconnect();
-    };
-  }, [signature, widths]);
+  const hasSortable = columns.some((column) => column.sortable !== false);
 
   // A still tint under the sorted column fills the gaps that open while rows pass each other.
   const [band, setBand] = useState<{ left: number; width: number } | null>(
@@ -249,7 +270,7 @@ export function DataTable<T extends Record<string, unknown>>({
     const observer = new ResizeObserver(update);
     observer.observe(table);
     return () => observer.disconnect();
-  }, [reduced, sort?.key, widths]);
+  }, [reduced, sort?.key]);
 
   function sortBy(column: DataColumn<T>) {
     const next: SortState = {
@@ -270,6 +291,14 @@ export function DataTable<T extends Record<string, unknown>>({
         role="region"
         aria-label={label}
         tabIndex={0}
+        data-bounded={maxHeight ? "" : undefined}
+        style={
+          maxHeight
+            ? ({
+                "--table-max-height": `${maxHeight}px`,
+              } as React.CSSProperties)
+            : undefined
+        }
       >
         {band ? (
           <span
@@ -282,20 +311,9 @@ export function DataTable<T extends Record<string, unknown>>({
           ref={tableRef}
           role="table"
           className={styles.table}
-          data-fixed={widths ? "" : undefined}
+          data-has-sort={hasSortable || undefined}
         >
           <caption>{label}</caption>
-          <colgroup>
-            {columns.map((column, index) => (
-              <col
-                key={column.key}
-                style={{
-                  width:
-                    widths && index > 0 ? `${widths[column.key]}%` : undefined,
-                }}
-              />
-            ))}
-          </colgroup>
           <thead role="rowgroup">
             <tr role="row">
               {columns.map((column) => {
@@ -345,30 +363,46 @@ export function DataTable<T extends Record<string, unknown>>({
           </thead>
           <tbody role="rowgroup">
             {sortedRows.length ? (
-              sortedRows.map((row, index) => (
-                <motion.tr
-                  key={keys[index]}
-                  role="row"
-                  layout={reduced ? false : "position"}
-                  layoutDependency={order}
-                  transition={motionTokens.spring.smooth}
-                >
-                  {columns.map((column, columnIndex) => (
-                    <td
-                      key={column.key}
-                      role="cell"
-                      data-label={column.label}
-                      data-primary={columnIndex === 0 || undefined}
-                      data-sorted={sort?.key === column.key || undefined}
-                      data-numeric={numeric.has(column.key) || undefined}
-                    >
-                      {column.render
-                        ? column.render(row[column.key], row)
-                        : String(row[column.key] ?? "—")}
-                    </td>
-                  ))}
-                </motion.tr>
-              ))
+              sortedRows.map((row, index) => {
+                const cells = columns.map((column, columnIndex) => (
+                  <td
+                    key={column.key}
+                    role="cell"
+                    data-label={column.label}
+                    data-primary={columnIndex === 0 || undefined}
+                    data-sorted={sort?.key === column.key || undefined}
+                    data-numeric={numeric.has(column.key) || undefined}
+                  >
+                    {column.render
+                      ? column.render(row[column.key], row)
+                      : formatCell(row[column.key])}
+                  </td>
+                ));
+                if (!hasSortable) {
+                  return (
+                    <tr key={keys[index]} role="row">
+                      {cells}
+                    </tr>
+                  );
+                }
+                return (
+                  <motion.tr
+                    key={keys[index]}
+                    role="row"
+                    layout={
+                      reduced || sortedRows.length > 40 ? false : "position"
+                    }
+                    layoutDependency={
+                      sort
+                        ? `${sort.key}:${sort.direction}:${order}`
+                        : "unsorted"
+                    }
+                    transition={motionTokens.spring.smooth}
+                  >
+                    {cells}
+                  </motion.tr>
+                );
+              })
             ) : (
               <tr role="row">
                 <td

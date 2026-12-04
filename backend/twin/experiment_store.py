@@ -174,6 +174,34 @@ class Store:
             self.log(db, actor, run_id, "stop_requested", id)
             return id
 
+    def _diagnostics(self, id, state, result):
+        if state not in {"failed", "interrupted", "awaiting_reconciliation"}:
+            return None
+        info: dict = {}
+        invalid = (result or {}).get("invalid_reasons")
+        if invalid:
+            info["invalid_reasons"] = invalid
+        run_path = self.path.parent / "runs" / id / "run.json"
+        if run_path.exists():
+            try:
+                record = json.loads(run_path.read_text())
+            except (OSError, ValueError):
+                record = {}
+            if record.get("resource_guard"):
+                info["resource_guard"] = record["resource_guard"]
+            before = (record.get("memory_before") or {}).get("swap_used_mib")
+            after = (record.get("memory_after_stop") or {}).get("swap_used_mib")
+            limit = (record.get("protocol") or {}).get("max_swap_growth_mib")
+            if isinstance(before, int | float) and isinstance(after, int | float):
+                info["swap_before_mib"] = round(float(before), 1)
+                info["swap_after_mib"] = round(float(after), 1)
+                info["swap_delta_mib"] = round(float(after) - float(before), 1)
+            if isinstance(limit, int | float):
+                info["swap_limit_mib"] = round(float(limit), 1)
+            if record.get("failure"):
+                info["failure"] = str(record["failure"])
+        return info or None
+
     def get(self, id):
         with self.connect() as db:
             row = db.execute("SELECT * FROM experiments WHERE id=?", (id,)).fetchone()
@@ -185,6 +213,7 @@ class Store:
             value["resolved"] = db.execute(
                 "SELECT COUNT(*) FROM events WHERE experiment_id=?", (id,)
             ).fetchone()[0]
+            value["diagnostics"] = self._diagnostics(id, value["state"], value["result"])
             return value
 
     def load_of(self, preview_id):

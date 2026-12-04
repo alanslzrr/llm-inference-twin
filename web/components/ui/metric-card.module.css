@@ -6,27 +6,28 @@
   background: var(--surface);
   box-shadow: var(--shadow-resting);
 }
-.label,
-.swap {
+.label {
   display: block;
   overflow: hidden;
-  white-space: nowrap;
-}
-.label {
   margin-bottom: var(--space-4);
   color: var(--text-secondary);
   font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .card p {
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
 }
 /* The outgoing copy is popped out of flow so the wrapper never holds both texts. */
 .swap {
   position: relative;
+  display: block;
   max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .text {
   display: block;

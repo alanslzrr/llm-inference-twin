@@ -55,6 +55,22 @@ function useSessionCheck(pathname: string) {
   return offline;
 }
 
+function firstGrapheme(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+    const segmenter = new Intl.Segmenter("es", { granularity: "grapheme" });
+    const first = segmenter.segment(trimmed)[Symbol.iterator]().next().value;
+    if (first?.segment) return first.segment.toLocaleUpperCase("es");
+  }
+  const [first] = Array.from(trimmed);
+  return first ? first.toLocaleUpperCase("es") : null;
+}
+
+function avatarInitial(name: string, email: string): string {
+  return firstGrapheme(name) ?? firstGrapheme(email) ?? "O";
+}
+
 export function Shell({
   user,
   children,
@@ -65,6 +81,8 @@ export function Shell({
   const pathname = usePathname();
   const link = useContextLink();
   const offline = useSessionCheck(pathname);
+  const displayName = user.name.trim() || user.email.trim() || "Operador";
+  const displayEmail = user.email.trim();
   return (
     <div className="shell">
       <a href="#contenido" className="skip-link">
@@ -92,11 +110,13 @@ export function Shell({
         </nav>
         <div className="profile">
           <span className="avatar" aria-hidden>
-            {user.name.slice(0, 1).toUpperCase()}
+            {avatarInitial(user.name, user.email)}
           </span>
           <span className="profile-name">
-            <strong>{user.name}</strong>
-            <span>{user.email}</span>
+            <strong title={displayName}>{displayName}</strong>
+            {displayEmail && displayEmail !== displayName && (
+              <span title={displayEmail}>{displayEmail}</span>
+            )}
           </span>
           <Logout />
         </div>

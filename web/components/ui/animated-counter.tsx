@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import {
   AnimatePresence,
   animate,
@@ -10,7 +10,7 @@ import {
   useTransform,
   type MotionValue,
 } from "motion/react";
-import { motionTokens } from "./motion-tokens";
+import { motionTokens, staggerDelay } from "./motion-tokens";
 import { useLiveReducedMotion } from "./use-live-reduced-motion";
 import styles from "./animated-counter.module.css";
 
@@ -75,7 +75,10 @@ function Glyph({
     position,
     (current) => ((((digit - current) % 10) + 15) % 10) - 5,
   );
-  const y = useTransform(offset, (current) => `${current}em`);
+  const transform = useTransform(
+    offset,
+    (current) => `translate3d(0, ${current}em, 0)`,
+  );
   const opacity = useTransform(offset, (current) =>
     Math.max(0, 1 - Math.abs(current)),
   );
@@ -90,7 +93,7 @@ function Glyph({
   return (
     <motion.span
       className={styles.glyph}
-      style={{ y, opacity, filter, visibility }}
+      style={{ transform, opacity, filter, visibility }}
     >
       {digit}
     </motion.span>
@@ -98,10 +101,30 @@ function Glyph({
 }
 
 const presence = {
-  initial: { width: 0, opacity: 0 },
-  animate: { width: "auto", opacity: 1 },
-  exit: { width: 0, opacity: 0 },
+  initial: { opacity: 0, transform: "scale(0.92)" },
+  animate: {
+    opacity: 1,
+    transform: "scale(1)",
+    transitionEnd: { transform: "none" },
+  },
+  exit: {
+    opacity: 0,
+    transform: "scale(0.92)",
+    transition: {
+      duration: motionTokens.duration.exit,
+      ease: [...motionTokens.ease.exit],
+    },
+  },
 };
+const reducedPresence = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+};
+const reducedTransition = {
+  duration: motionTokens.duration.instant,
+  ease: [...motionTokens.ease.standard],
+} as const;
 
 /** A digit wheel. It always turns in the direction the whole number moved, wrapping 9 → 0 like an odometer. */
 function Column({
@@ -110,12 +133,14 @@ function Column({
   armed,
   delay,
   reduceMotion,
+  ref,
 }: {
   digit: number;
   direction: number;
   armed: boolean;
   delay: number;
   reduceMotion: boolean;
+  ref?: Ref<HTMLSpanElement>;
 }) {
   const position = useMotionValue(armed ? 0 : digit);
   const wheel = useRef({
@@ -135,20 +160,25 @@ function Column({
         ? -((state.digit - digit + 10) % 10)
         : (digit - state.digit + 10) % 10;
     state.digit = digit;
-    if (reduceMotion) position.jump(state.target);
-    else
-      animate(
-        position,
-        state.target,
-        state.revealed ? motionTokens.spring.smooth : { ...reveal, delay },
-      );
+    if (reduceMotion) {
+      position.jump(state.target);
+      state.revealed = true;
+      return;
+    }
+    const controls = animate(
+      position,
+      state.target,
+      state.revealed ? motionTokens.spring.smooth : { ...reveal, delay },
+    );
     state.revealed = true;
+    return () => controls.stop();
   }, [armed, delay, digit, direction, position, reduceMotion]);
   return (
     <motion.span
+      ref={ref}
       className={styles.column}
-      {...presence}
-      transition={reduceMotion ? { duration: 0 } : motionTokens.spring.morph}
+      {...(reduceMotion ? reducedPresence : presence)}
+      transition={reduceMotion ? reducedTransition : motionTokens.spring.morph}
     >
       <span className={styles.sizer}>0</span>
       {DIGITS.map((item) => (
@@ -168,22 +198,43 @@ export function AnimatedCounter({
   suffix?: string;
   decimals: number;
 }) {
+  const finite = Number.isFinite(value);
+  const safeValue = finite ? (Object.is(value, -0) ? 0 : value) : 0;
+  const safeDecimals = Math.min(6, Math.max(0, Math.trunc(decimals)));
+  const compact = finite && Math.abs(safeValue) >= 1e15;
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.6 });
   const reduceMotion = useLiveReducedMotion();
-  const [previous, setPrevious] = useState(value);
+  const [previous, setPrevious] = useState(safeValue);
   const [direction, setDirection] = useState(1);
-  if (value !== previous) {
-    setPrevious(value);
-    setDirection(value > previous ? 1 : -1);
+  if (safeValue !== previous) {
+    setPrevious(safeValue);
+    setDirection(safeValue > previous ? 1 : -1);
   }
-  const parts = partsFor(value, decimals);
+  if (!finite || compact) {
+    const formatted = finite
+      ? `${safeValue.toLocaleString("es-ES", {
+          notation: "scientific",
+          maximumFractionDigits: Math.min(safeDecimals, 2),
+        })}${suffix}`
+      : "—";
+    return (
+      <span data-ui="" ref={ref} className={styles.counter}>
+        <span className={styles.value}>{formatted}</span>
+      </span>
+    );
+  }
+  const parts = partsFor(safeValue, safeDecimals);
+  const digitCount = parts.reduce(
+    (total, part) => total + ("digit" in part ? 1 : 0),
+    0,
+  );
   const text = `${parts.map((part) => ("text" in part ? part.text : part.digit)).join("")}${suffix}`;
   return (
     <span data-ui="" ref={ref} className={styles.counter}>
       <span className={styles.srOnly}>{text}</span>
       <span className={styles.value} aria-hidden="true">
-        <AnimatePresence initial={false}>
+        <AnimatePresence mode="popLayout" initial={false}>
           {parts.map((part) =>
             "digit" in part ? (
               <Column
@@ -191,16 +242,18 @@ export function AnimatedCounter({
                 digit={part.digit}
                 direction={direction}
                 armed={!inView}
-                delay={Math.min(part.order * motionTokens.stagger.item, 0.25)}
+                delay={
+                  reduceMotion ? 0 : staggerDelay(part.order, digitCount, 0.18)
+                }
                 reduceMotion={reduceMotion}
               />
             ) : (
               <motion.span
                 key={part.key}
                 className={styles.symbol}
-                {...presence}
+                {...(reduceMotion ? reducedPresence : presence)}
                 transition={
-                  reduceMotion ? { duration: 0 } : motionTokens.spring.morph
+                  reduceMotion ? reducedTransition : motionTokens.spring.morph
                 }
               >
                 {part.text}

@@ -22,6 +22,7 @@
   width: 18px;
   height: 18px;
   margin-top: 1px;
+  transition: color var(--duration-fast) var(--ease-standard);
 }
 .icon svg {
   display: block;
@@ -54,4 +55,9 @@
 }
 .danger .icon {
   color: var(--danger);
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon {
+    transition-duration: var(--duration-instant);
+  }
 }

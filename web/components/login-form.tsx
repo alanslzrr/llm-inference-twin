@@ -45,7 +45,12 @@ export function LoginForm() {
         label="Correo electrónico"
         name="email"
         type="email"
+        inputMode="email"
         autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="next"
         required
         disabled={busy}
       />
@@ -53,14 +58,20 @@ export function LoginForm() {
         label="Contraseña"
         name="password"
         autoComplete="current-password"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="go"
         required
         disabled={busy}
       />
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <div className="form-feedback">
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
       <Button type="submit" size="lg" loading={busy} className="wide">
         Entrar
       </Button>

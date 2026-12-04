@@ -2,7 +2,7 @@
   --badge-tone: var(--text-secondary);
   --badge-tint: 10%;
   --badge-ink: 84%;
-  --badge-height: 24px;
+  --badge-height: 1.5rem;
   --badge-radius: 6px;
   --badge-pad: 10px;
   --badge-gap: 5px;
@@ -22,13 +22,15 @@
   box-sizing: border-box;
   display: inline-flex;
   min-height: var(--badge-height);
+  max-width: 100%;
   flex: none;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   vertical-align: middle;
   border: 1px solid var(--badge-border);
   border-radius: var(--badge-radius);
-  padding: 0 var(--badge-pad);
+  padding: 0.2rem var(--badge-pad);
   color: var(--badge-foreground);
   background: var(--badge-background);
   font-family: var(--font-body);
@@ -36,36 +38,42 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.005em;
-  line-height: 1;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: clip;
   transition:
-    border-color var(--duration-standard) var(--ease-standard),
-    background-color var(--duration-standard) var(--ease-standard),
-    color var(--duration-standard) var(--ease-standard);
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 .withDot {
   padding-inline-start: calc(var(--badge-pad) - 1px);
 }
 .body {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
 }
 .content {
   position: relative;
   display: flex;
-  width: max-content;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: var(--badge-gap);
 }
 .label {
   position: relative;
   display: inline-flex;
+  min-width: 0;
   align-items: center;
 }
 .text {
   display: block;
-  text-box: trim-both cap alphabetic;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dot {
   display: block;
@@ -90,11 +98,6 @@
 }
 .danger {
   --badge-tone: var(--danger);
-}
-@media (hover: hover) and (pointer: fine) {
-  .badge:hover {
-    background: color-mix(in oklab, var(--badge-tone) 16%, var(--surface));
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .badge {

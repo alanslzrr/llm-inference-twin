@@ -3,6 +3,24 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { components } from "./api.generated";
 export type Experiment = components["schemas"]["Experiment"];
+export function experimentLoadName(experiment: Experiment | null | undefined) {
+  const load = (experiment?.manifest as { load?: { name?: string } } | null)
+    ?.load;
+  return typeof load?.name === "string" ? load.name : null;
+}
+export function experimentPlannedRequests(
+  experiment: Experiment | null | undefined,
+) {
+  const population = (
+    experiment?.manifest as {
+      population?: { eligible?: { requests?: number } };
+    } | null
+  )?.population;
+  return typeof population?.eligible?.requests === "number" &&
+    Number.isFinite(population.eligible.requests)
+    ? population.eligible.requests
+    : null;
+}
 export type Page<T> = { items: T[]; next_cursor: string | null };
 export type Observation = Omit<
   components["schemas"]["Observation"],
@@ -134,37 +152,124 @@ export function useContextLink() {
     return path + (query.size ? `?${query}` : "");
   };
 }
-/** Live observation with its age; `current` is false when it cannot be trusted. */
+/** Live observation with adaptive cadence (1.5 s while active, 5 s at rest). */
 export function useObservation() {
-  const { data, error, age, refresh } =
-    useRead<Observation>("/api/observation");
+  const [cadence, setCadence] = useState(5000);
+  const { data, error, age, refresh } = useRead<Observation>(
+    "/api/observation",
+    cadence,
+  );
+  const active =
+    !!data &&
+    (data.engine.connected ||
+      !!data.active_experiment_id ||
+      !!data.pending_change_id);
+  useEffect(() => {
+    setCadence(active ? 1500 : 5000);
+  }, [active]);
+  const observedMs = data ? Date.parse(data.observed_at) : NaN;
   const elapsed = data
     ? Math.max(
+        0,
         age ?? 0,
-        Math.floor((Date.now() - Date.parse(data.observed_at)) / 1000),
+        Number.isFinite(observedMs)
+          ? Math.floor((Date.now() - observedMs) / 1000)
+          : 0,
       )
     : null;
-  const stale = !!data && elapsed! > data.stale_after_seconds;
+  const stale =
+    !!data &&
+    (!Number.isFinite(observedMs) ||
+      (elapsed !== null &&
+        Number.isFinite(data.stale_after_seconds) &&
+        elapsed > data.stale_after_seconds));
   return {
     data,
     error,
     refresh,
     elapsed,
     stale,
+    active,
+    cadence,
     current: !!data && !error && !stale,
   };
 }
-export const number = (value: unknown, digits = 3) =>
-  typeof value === "number" && Number.isFinite(value)
-    ? value.toLocaleString("es", { maximumFractionDigits: digits })
-    : "—";
-export const date = (value: string) =>
-  new Date(value).toLocaleString("es", {
+export type SignalSample = {
+  at: string;
+  label: string;
+  running: number | null;
+  waiting: number | null;
+  kvCache: number | null;
+};
+/** Accumulates measured engine samples in memory while the tab stays open. */
+export function useSignalHistory(live: ReturnType<typeof useObservation>) {
+  const [samples, setSamples] = useState<SignalSample[]>([]);
+  const observedAt = live.data?.observed_at;
+  const connected = live.data?.engine.connected;
+  const current = live.current;
+  const signals = live.data?.signals;
+  useEffect(() => {
+    if (!observedAt || !current || !connected || !signals) return;
+    const readSignal = (key: string, scale = 1) => {
+      const s = signals[key];
+      return s?.quality === "valid" &&
+        typeof s.value === "number" &&
+        Number.isFinite(s.value) &&
+        Number.isFinite(s.value * scale)
+        ? Math.round(s.value * scale * 10) / 10
+        : null;
+    };
+    const running = readSignal("running");
+    const waiting = readSignal("waiting");
+    const kvCache = readSignal("kv_cache", 100);
+    if (running === null && waiting === null && kvCache === null) return;
+    const parsed = new Date(observedAt);
+    const label = Number.isNaN(parsed.getTime())
+      ? "—"
+      : parsed.toLocaleTimeString("es", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+    setSamples((previous) => {
+      if (previous[previous.length - 1]?.at === observedAt) return previous;
+      return [
+        ...previous.slice(-29),
+        { at: observedAt, label, running, waiting, kvCache },
+      ];
+    });
+  }, [observedAt, current, connected, signals]);
+  return samples;
+}
+export const number = (value: unknown, digits = 3) => {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+  const normalized = Object.is(value, -0) ? 0 : value;
+  const safeDigits = Math.min(20, Math.max(0, Math.trunc(digits)));
+  if (Math.abs(normalized) >= 1e15) {
+    return normalized.toLocaleString("es", {
+      notation: "scientific",
+      maximumFractionDigits: Math.min(safeDigits, 2),
+    });
+  }
+  return normalized.toLocaleString("es", { maximumFractionDigits: safeDigits });
+};
+export const date = (value: string | null | undefined) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("es", {
     dateStyle: "short",
     timeStyle: "medium",
   });
+};
 /** Milliseconds shown as seconds. */
 export const seconds = (ms: number | null | undefined) =>
-  typeof ms === "number" ? `${number(ms / 1000, 2)} s` : "—";
+  typeof ms === "number" && Number.isFinite(ms) && Number.isFinite(ms / 1000)
+    ? `${number(ms / 1000, 2)} s`
+    : "—";
 export const percent = (value: number | null | undefined, digits = 1) =>
-  typeof value === "number" ? `${number(value * 100, digits)} %` : "—";
+  typeof value === "number" &&
+  Number.isFinite(value) &&
+  Number.isFinite(value * 100)
+    ? `${number(value * 100, digits)} %`
+    : "—";

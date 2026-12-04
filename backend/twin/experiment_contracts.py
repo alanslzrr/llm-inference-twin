@@ -51,6 +51,7 @@ class Experiment(Contract):
     result: dict | None
     reason: str | None
     resolved: int
+    diagnostics: dict | None = None
 
 
 class Activity(Contract):

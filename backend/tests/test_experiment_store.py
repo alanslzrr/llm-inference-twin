@@ -89,3 +89,26 @@ def test_reconciliation_preserves_partial_summary(tmp_path):
     store.finish(run, "awaiting_reconciliation", "engine occupied", partial)
     store.finish(run, "interrupted", "engine free")
     assert store.get(run)["result"] == partial
+
+
+def test_failed_run_exposes_structured_diagnostics(tmp_path):
+    store = Store(tmp_path / "test.sqlite")
+    run = accept(store, submission(store))
+    run_dir = tmp_path / "runs" / run
+    run_dir.mkdir(parents=True)
+    (run_dir / "run.json").write_text(
+        '{"resource_guard":["resource_guard"],"memory_before":{"swap_used_mib":300.0},'
+        '"memory_after_stop":{"swap_used_mib":2100.5},"protocol":{"max_swap_growth_mib":1536},'
+        '"failure":"ConnectError"}'
+    )
+    store.finish(
+        run,
+        "failed",
+        "Replay invalid",
+        {"valid_replay": False, "invalid_reasons": ["resource_or_operator_abort"]},
+    )
+    diagnostics = store.get(run)["diagnostics"]
+    assert diagnostics["resource_guard"] == ["resource_guard"]
+    assert diagnostics["swap_delta_mib"] == 1800.5
+    assert diagnostics["swap_limit_mib"] == 1536.0
+    assert diagnostics["invalid_reasons"] == ["resource_or_operator_abort"]

@@ -1,10 +1,12 @@
 "use client";
 import type { components } from "../lib/api.generated";
+import { profileShort } from "../lib/labels";
 import { number, seconds, useRead } from "../lib/observation";
 import { Panel } from "./page";
 import { ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
 import { DataTable } from "./ui/data-table";
+import { SkeletonTable } from "./ui/skeleton";
 type Forecast = components["schemas"]["Forecast"];
 type Prediction = {
   evaluable: boolean;
@@ -71,6 +73,14 @@ export function NextWindow({
           No se pudo leer la previsión.
         </p>
       )}
+      {!data && !error && (
+        <SkeletonTable
+          label="Cargando previsión"
+          rows={2}
+          columns={5}
+          minHeight={156}
+        />
+      )}
       {data && !latest && (
         <p className="muted">
           El gemelo prevé cada ventana al cerrar la anterior; la primera
@@ -79,32 +89,43 @@ export function NextWindow({
       )}
       {latest && advice && (
         <>
-          <p className="muted">
+          <p className="muted tabular-nums">
             Del segundo {number(latest.horizon_start_s, 0)} al{" "}
             {number(latest.horizon_end_s, 0)}
             {latest.segment ? ` del tramo ${latest.segment + 1}` : ""} · solo
             con lo observado hasta su inicio · perfil actual{" "}
-            {latest.current_profile}.
+            {profileShort[latest.current_profile] ?? latest.current_profile}.
           </p>
           <DataTable
             label="Previsión por perfil"
             rowKey="profile"
-            rows={Object.entries(predictions).map(([profile, p]) => ({
-              profile,
-              p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
-              margin: p.values
-                ? seconds(p.values.p95_ttft_ms - latest.slo_p95_ttft_ms)
-                : "—",
-              throughput: p.values
-                ? number(p.values.completed_requests_per_second)
-                : "—",
-              state: p.values
-                ? "Evaluable"
-                : `Sin previsión: ${(p.reason ?? "")
-                    .split(",")
-                    .map((r) => reasons[r] ?? r)
-                    .join("; ")}`,
-            }))}
+            emptyMessage="Sin perfiles previstos."
+            rows={Object.entries(predictions).map(([profile, p]) => {
+              const reasonText = (p.reason ?? "")
+                .split(",")
+                .map((r) => r.trim())
+                .filter(Boolean)
+                .map((r) => reasons[r] ?? r)
+                .join("; ");
+              return {
+                profile: profileShort[profile] ?? profile,
+                p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
+                margin:
+                  p.values &&
+                  Number.isFinite(p.values.p95_ttft_ms) &&
+                  Number.isFinite(latest.slo_p95_ttft_ms)
+                    ? seconds(p.values.p95_ttft_ms - latest.slo_p95_ttft_ms)
+                    : "—",
+                throughput: p.values
+                  ? number(p.values.completed_requests_per_second, 2)
+                  : "—",
+                state: p.values
+                  ? "Evaluable"
+                  : reasonText
+                    ? `Sin previsión: ${reasonText}`
+                    : "Sin previsión",
+              };
+            })}
             columns={[
               { key: "profile", label: "Perfil", sortable: false },
               {
@@ -115,7 +136,7 @@ export function NextWindow({
               },
               {
                 key: "margin",
-                label: `Margen sobre ${latest.slo_p95_ttft_ms} ms`,
+                label: `Margen sobre ${number(latest.slo_p95_ttft_ms, 0)} ms`,
                 numeric: true,
                 sortable: false,
               },
@@ -131,11 +152,13 @@ export function NextWindow({
           <p>
             <strong>
               {decisions[advice.decision] ?? advice.decision}
-              {advice.decision === "change" ? ` ${advice.profile}` : ""}
+              {advice.decision === "change" && advice.profile
+                ? ` ${profileShort[advice.profile] ?? advice.profile}`
+                : ""}
             </strong>
-            . {explain(advice.reasons[0] ?? null)}
-            {advice.limitations.includes("no_profile_meets_slo") &&
-              ` Ningún perfil alcanza ${latest.slo_p95_ttft_ms} ms.`}
+            . {explain(advice.reasons?.[0] ?? null)}
+            {advice.limitations?.includes("no_profile_meets_slo") &&
+              ` Ningún perfil alcanza ${number(latest.slo_p95_ttft_ms, 0)} ms.`}
           </p>
           {control &&
             advice.decision === "change" &&
@@ -167,7 +190,7 @@ export function NextWindow({
       aria-label="Previsión de la próxima ventana"
     >
       <div className="subsection-header">
-        <h4>Previsión de la próxima ventana</h4>
+        <h3>Previsión de la próxima ventana</h3>
         {badge}
       </div>
       {body}

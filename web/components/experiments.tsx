@@ -2,8 +2,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { components } from "../lib/api.generated";
-import { actions, label, states, terminal, tone } from "../lib/labels";
-import { date, number, useContextLink } from "../lib/observation";
+import {
+  actions,
+  explainDiagnostics,
+  formatActivityDetail,
+  label,
+  loadLabel,
+  partitionLabels,
+  plural,
+  profileShort,
+  states,
+  terminal,
+  tone,
+  type ExperimentDiagnostics,
+} from "../lib/labels";
+import {
+  date,
+  experimentLoadName,
+  experimentPlannedRequests,
+  number,
+  useContextLink,
+} from "../lib/observation";
 import { RefreshButton } from "./engine";
 import { Details, PageHeader, Panel } from "./page";
 import { Results } from "./results";
@@ -15,8 +34,11 @@ import { DataTable } from "./ui/data-table";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "./ui/dialog";
 import { EmptyState } from "./ui/empty-state";
 import { Input } from "./ui/input";
+import { PresenceSwap } from "./ui/presence";
+import { Progress } from "./ui/progress";
 import { SegmentedControl } from "./ui/segmented-control";
 import { Select } from "./ui/select";
+import { SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 
 type Experiment = components["schemas"]["Experiment"];
@@ -109,6 +131,38 @@ function mutation(body: unknown, key?: string): RequestInit {
   };
 }
 
+function formatPreviewInterval(
+  partition: string,
+  startIso: string,
+  endIso: string,
+  durationSeconds: number,
+) {
+  const part = partition ? (partitionLabels[partition] ?? partition) : "";
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    const fallbackRange =
+      startIso || endIso ? [startIso, endIso].filter(Boolean).join("–") : "";
+    return [part, fallbackRange].filter(Boolean).join(" · ") || "—";
+  }
+  const dayFmt = new Intl.DateTimeFormat("es", {
+    dateStyle: "short",
+    timeZone: "UTC",
+  });
+  const timeFmt = new Intl.DateTimeFormat("es", {
+    timeStyle: "medium",
+    timeZone: "UTC",
+  });
+  const sameDay = dayFmt.format(start) === dayFmt.format(end);
+  const span = sameDay
+    ? `${dayFmt.format(start)}, ${timeFmt.format(start)}–${timeFmt.format(end)} UTC`
+    : `${dayFmt.format(start)} ${timeFmt.format(start)}–${dayFmt.format(end)} ${timeFmt.format(end)} UTC`;
+  const durationPart = Number.isFinite(durationSeconds)
+    ? ` (${number(durationSeconds, 0)} s)`
+    : "";
+  return [part, `${span}${durationPart}`].filter(Boolean).join(" · ");
+}
+
 export function Experiments() {
   const contextLink = useContextLink();
   const contextId = useSearchParams().get("id");
@@ -174,9 +228,11 @@ export function Experiments() {
       sessionStorage.removeItem("twin.pending-experiment");
     }
   }, []);
+  const active = runs.some((r) => !terminal.has(r.state));
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    const cadence = active ? 1500 : 4000;
     async function poll() {
       try {
         await refresh(controller.signal);
@@ -185,14 +241,14 @@ export function Experiments() {
         if (!controller.signal.aborted)
           setPollError(e instanceof Error ? e.message : "Sin conexión");
       }
-      if (!controller.signal.aborted) timer = setTimeout(poll, 3000);
+      if (!controller.signal.aborted) timer = setTimeout(poll, cadence);
     }
     void poll();
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [refresh, active]);
   async function action(work: () => Promise<void>) {
     if (gate.current) return;
     gate.current = true;
@@ -282,18 +338,62 @@ export function Experiments() {
     ]);
     setNextCursor(page.next_cursor);
   }
-  const active = runs.some((r) => !terminal.has(r.state));
   const population = preview?.manifest.population;
-  const seconds = preview ? preview.manifest.duration_ns / 1e9 : 0;
+  const seconds =
+    preview && Number.isFinite(preview.manifest.duration_ns)
+      ? preview.manifest.duration_ns / 1e9
+      : 0;
+  const selectedLoad = experimentLoadName(selected);
+  const selectedPlanned = experimentPlannedRequests(selected);
+  const selectedResult = selected?.result as
+    { completed?: number; states?: Record<string, number> } | null | undefined;
+  const completedCount = selectedResult
+    ? (selectedResult.states?.completed ?? selectedResult.completed ?? 0)
+    : null;
+  const notSentCount = selectedResult?.states?.not_sent ?? 0;
+  const progressValue =
+    selected && terminal.has(selected.state) && completedCount !== null
+      ? completedCount
+      : (selected?.resolved ?? 0);
+  const progressTone =
+    selected?.state === "failed" ||
+    selected?.state === "awaiting_reconciliation"
+      ? ("danger" as const)
+      : selected?.state === "cancelled" || selected?.state === "interrupted"
+        ? ("warning" as const)
+        : ("default" as const);
+  const diagnosticMessage = selected
+    ? explainDiagnostics(
+        selected.diagnostics as ExperimentDiagnostics | null | undefined,
+        selected.state,
+      )
+    : null;
   return (
     <>
       <PageHeader
         title="Experimentos"
         actions={
-          <RefreshButton
-            busy={busy}
-            onClick={() => void action(() => refresh())}
-          />
+          <div className="page-actions">
+            <span className="live-status" aria-live="polite">
+              <span
+                className="live-dot"
+                data-state={pollError ? "danger" : active ? "live" : "idle"}
+                aria-hidden
+              />
+              {pollError
+                ? "Sin conexión"
+                : active
+                  ? "En vivo · cada 1,5 s"
+                  : "Sincronización automática"}
+            </span>
+            {pollError && (
+              <RefreshButton
+                busy={busy}
+                label="Reintentar"
+                onClick={() => void action(() => refresh())}
+              />
+            )}
+          </div>
         }
       />
       <Alert
@@ -335,58 +435,88 @@ export function Experiments() {
               Revisar carga
             </Button>
           </div>
-          {preview && population && (
-            <div className="stack">
-              <Details
-                items={[
-                  [
-                    "Intervalo",
-                    `${preview.manifest.load.partition} · ${preview.manifest.load.start}–${preview.manifest.load.end}`,
-                  ],
-                  [
-                    "Peticiones",
-                    `${population.eligible.requests} de ${population.original.requests} compatibles`,
-                  ],
-                  [
-                    "Excluidas",
-                    `${population.excluded.requests} (${number(population.excluded_fraction * 100, 2)} %) · superan 2048 tokens`,
-                  ],
-                ]}
-              />
-              <div className="field">
-                <span className="field-label">Perfil</span>
-                <SegmentedControl
-                  label="Perfil"
-                  value={profile}
-                  disabled={!!pending}
-                  onValueChange={setProfile}
-                  options={[
-                    { value: "serial", label: "Serial · 1" },
-                    { value: "concurrent", label: "Concurrente · 4" },
+          <PresenceSwap
+            viewKey={preview && population ? "preview" : "hint"}
+            direction={preview && population ? 1 : -1}
+            axis="y"
+          >
+            {preview && population ? (
+              <div className="stack">
+                <Details
+                  items={[
+                    [
+                      "Intervalo",
+                      formatPreviewInterval(
+                        preview.manifest.load.partition,
+                        preview.manifest.load.start,
+                        preview.manifest.load.end,
+                        seconds,
+                      ),
+                    ],
+                    [
+                      "Peticiones",
+                      `${number(population.eligible.requests, 0)} de ${number(population.original.requests, 0)} ${plural(population.eligible.requests, "compatible", "compatibles")}`,
+                    ],
+                    [
+                      "Excluidas",
+                      `${number(population.excluded.requests, 0)} (${number(population.excluded_fraction * 100, 2)} %) · ${
+                        population.excluded.requests === 0
+                          ? "sin exclusiones"
+                          : `${plural(population.excluded.requests, "supera", "superan")} 2048 tokens`
+                      }`,
+                    ],
                   ]}
                 />
-              </div>
-              <div className="field">
-                <span className="field-label">Ritmo</span>
-                <SegmentedControl
-                  label="Ritmo"
-                  value={speed}
+                <div className="field">
+                  <span className="field-label">Perfil</span>
+                  <SegmentedControl
+                    label="Perfil"
+                    value={profile}
+                    disabled={!!pending}
+                    onValueChange={setProfile}
+                    options={[
+                      { value: "serial", label: "Serial · 1" },
+                      { value: "concurrent", label: "Concurrente · 4" },
+                    ]}
+                  />
+                </div>
+                <div className="field">
+                  <span className="field-label">Ritmo</span>
+                  <SegmentedControl
+                    label="Ritmo"
+                    value={speed}
+                    disabled={!!pending}
+                    onValueChange={setSpeed}
+                    options={[1, 2, 4].map((x) => ({
+                      value: String(x),
+                      label: `×${x} · ${number(seconds / x, 1)} s`,
+                    }))}
+                  />
+                </div>
+                <Checkbox
+                  label={`Acepto excluir ${number(population.excluded.requests, 0)} ${plural(population.excluded.requests, "petición", "peticiones")}.`}
+                  checked={confirmed}
                   disabled={!!pending}
-                  onValueChange={setSpeed}
-                  options={[1, 2, 4].map((x) => ({
-                    value: String(x),
-                    label: `×${x} · ${seconds / x} s`,
-                  }))}
+                  onCheckedChange={(value) => setConfirmed(value === true)}
                 />
               </div>
-              <Checkbox
-                label={`Acepto excluir ${population.excluded.requests} peticiones.`}
-                checked={confirmed}
-                disabled={!!pending}
-                onCheckedChange={(value) => setConfirmed(value === true)}
-              />
-            </div>
-          )}
+            ) : (
+              <ol className="steps-hint">
+                <li>
+                  Revisa la carga seleccionada para inspeccionar peticiones
+                  compatibles y exclusiones.
+                </li>
+                <li>
+                  Elige el perfil del motor (<code>Serial</code> o{" "}
+                  <code>Concurrente</code>) y el ritmo de reproducción.
+                </li>
+                <li>
+                  Confirma las exclusiones para habilitar el inicio del
+                  experimento.
+                </li>
+              </ol>
+            )}
+          </PresenceSwap>
           {pending && (
             <p role="status" className="muted">
               La solicitud anterior no recibió respuesta. Reintentar usa la
@@ -415,16 +545,52 @@ export function Experiments() {
           }
         >
           {!selected ? (
-            <p className="muted">
-              {loaded ? "Aún no hay experimentos." : "Cargando…"}
-            </p>
+            !loaded && !pollError ? (
+              <div
+                className="stack"
+                role="status"
+                aria-label="Cargando ejecución"
+                aria-busy="true"
+              >
+                <SkeletonDetails rows={5} />
+                <SkeletonTable rows={3} columns={2} minHeight={160} />
+              </div>
+            ) : (
+              <p className="muted">Aún no hay experimentos.</p>
+            )
           ) : (
             <>
               <Details
                 items={[
-                  ["ID", <code key="id">{selected.id.slice(0, 8)}</code>],
+                  ["Carga", loadLabel(selectedLoad)],
+                  [
+                    "Perfil y ritmo",
+                    [
+                      selected.input?.profile
+                        ? (profileShort[String(selected.input.profile)] ??
+                          String(selected.input.profile))
+                        : null,
+                      typeof selected.input?.speed_multiplier === "number" &&
+                      Number.isFinite(selected.input.speed_multiplier)
+                        ? `×${number(selected.input.speed_multiplier, 2)}`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "—",
+                  ],
                   ["Fase", label(states, selected.phase)],
-                  ["Registros", number(selected.resolved, 0)],
+                  [
+                    terminal.has(selected.state) && completedCount !== null
+                      ? "Peticiones completadas"
+                      : "Peticiones procesadas",
+                    selectedPlanned
+                      ? `${number(progressValue, 0)} de ${number(selectedPlanned, 0)}${
+                          terminal.has(selected.state) && notSentCount > 0
+                            ? ` (${number(notSentCount, 0)} ${plural(notSentCount, "no enviada", "no enviadas")})`
+                            : ""
+                        }`
+                      : number(progressValue, 0),
+                  ],
                   ...(selected.result
                     ? ([
                         [
@@ -435,9 +601,35 @@ export function Experiments() {
                         ],
                       ] as [string, string][])
                     : []),
+                  [
+                    "Referencia",
+                    <code key="id" title={selected.id}>
+                      {selected.id.slice(0, 8)}
+                    </code>,
+                  ],
                 ]}
               />
-              {selected.reason && (
+              {selectedPlanned && selectedPlanned > 0 && (
+                <Progress
+                  value={progressValue}
+                  max={selectedPlanned}
+                  tone={progressTone}
+                  label={
+                    terminal.has(selected.state)
+                      ? "Peticiones completadas"
+                      : "Avance del experimento"
+                  }
+                  showValue
+                />
+              )}
+              <Alert
+                tone={selected.state === "failed" ? "danger" : "warning"}
+                title="Motivo de detención"
+                open={!!diagnosticMessage}
+              >
+                {diagnosticMessage}
+              </Alert>
+              {!diagnosticMessage && selected.reason && (
                 <p>{outcomes[selected.state] ?? selected.reason}</p>
               )}
               {!terminal.has(selected.state) && (
@@ -465,11 +657,6 @@ export function Experiments() {
                       Se cierran nuevas llegadas. Las peticiones enviadas
                       terminarán y se conservarán los resultados parciales.
                     </p>
-                    {error && (
-                      <p role="alert" className="form-error">
-                        {error}
-                      </p>
-                    )}
                     <div className="dialog-actions">
                       <DialogClose asChild>
                         <Button
@@ -493,24 +680,57 @@ export function Experiments() {
                         Confirmar parada
                       </Button>
                     </div>
+                    {error && (
+                      <p
+                        role="alert"
+                        className="form-error"
+                        style={{ marginTop: "var(--space-3)" }}
+                      >
+                        {error}
+                      </p>
+                    )}
                   </DialogContent>
                 </Dialog>
               )}
               <Timeline
                 label="Fases de la ejecución"
                 now={Date.now()}
-                maxHeight={320}
-                events={activity.map((item) => ({
-                  id: String(item.seq),
-                  at: item.created_at,
-                  title: states[item.detail] ?? label(actions, item.action),
-                }))}
+                maxHeight={220}
+                events={activity.map((item) => {
+                  const detailText = formatActivityDetail(
+                    item.action,
+                    item.detail,
+                  );
+                  return {
+                    id: String(item.seq),
+                    at: item.created_at,
+                    title:
+                      item.action === "phase"
+                        ? item.detail
+                          ? label(states, item.detail)
+                          : label(actions, item.action)
+                        : item.action === "accepted" &&
+                            item.detail === "experiment"
+                          ? label(actions, item.action)
+                          : `${label(actions, item.action)}${
+                              detailText && detailText !== "—"
+                                ? ` · ${detailText}`
+                                : ""
+                            }`,
+                  };
+                })}
               />
             </>
           )}
         </Panel>
       </div>
-      {selected && <Results id={selected.id} requests />}
+      {(selected?.id ?? contextId) && (
+        <Results
+          id={(selected?.id ?? contextId)!}
+          requests
+          showDiagnostic={false}
+        />
+      )}
       <Panel title="Historial">
         <form
           className="filters"
@@ -520,13 +740,14 @@ export function Experiments() {
             const params = new URLSearchParams();
             for (const key of ["state", "profile", "since", "until"]) {
               const value = String(form.get(key) ?? "");
-              if (value && value !== ALL)
-                params.set(
-                  key,
-                  key === "since" || key === "until"
-                    ? new Date(value).toISOString()
-                    : value,
-                );
+              if (!value || value === ALL) continue;
+              if (key === "since" || key === "until") {
+                const parsed = new Date(value);
+                if (!Number.isNaN(parsed.getTime()))
+                  params.set(key, parsed.toISOString());
+              } else {
+                params.set(key, value);
+              }
             }
             paged.current = false;
             setNextCursor(null);
@@ -559,68 +780,110 @@ export function Experiments() {
             defaultValue={ALL}
             options={[
               { value: ALL, label: "Todos" },
-              { value: "serial", label: "serial" },
-              { value: "concurrent", label: "concurrent" },
+              { value: "serial", label: profileShort.serial },
+              { value: "concurrent", label: profileShort.concurrent },
             ]}
           />
-          <Input label="Desde" name="since" type="datetime-local" />
-          <Input label="Hasta" name="until" type="datetime-local" />
+          <Input
+            label="Desde"
+            name="since"
+            type="datetime-local"
+            enterKeyHint="next"
+          />
+          <Input
+            label="Hasta"
+            name="until"
+            type="datetime-local"
+            enterKeyHint="search"
+          />
           <Button variant="secondary" type="submit">
             Filtrar
           </Button>
         </form>
-        {loaded && !runs.length ? (
-          <EmptyState
-            title="Sin ejecuciones"
-            description="Ninguna ejecución coincide con el filtro."
-          />
-        ) : (
-          <DataTable
-            label="Ejecuciones guardadas"
-            rowKey="id"
-            rows={runs}
-            columns={[
-              {
-                key: "created_at",
-                label: "Inicio",
-                render: (_, run) => (
-                  <button
-                    type="button"
-                    className="row-link"
-                    aria-pressed={selected?.id === run.id}
-                    onClick={() => {
-                      setSelected(run);
-                      window.history.replaceState(
-                        null,
-                        "",
-                        contextLink("/experimentos", run.id),
-                      );
-                    }}
-                  >
-                    {date(run.created_at)}
-                  </button>
-                ),
-              },
-              {
-                key: "state",
-                label: "Estado",
-                render: (v) => label(states, String(v)),
-              },
-              {
-                key: "input",
-                label: "Perfil",
-                sortable: false,
-                render: (_, run) => String(run.input.profile),
-              },
-              {
-                key: "id",
-                label: "ID",
-                sortable: false,
-                render: (v) => <code>{String(v).slice(0, 8)}</code>,
-              },
-            ]}
-          />
-        )}
+        <PresenceSwap
+          viewKey={
+            !loaded && !pollError
+              ? "loading"
+              : loaded && !runs.length
+                ? "empty"
+                : "table"
+          }
+          axis="none"
+        >
+          {!loaded && !pollError ? (
+            <SkeletonTable
+              label="Cargando historial"
+              rows={5}
+              columns={5}
+              minHeight={260}
+            />
+          ) : loaded && !runs.length ? (
+            <EmptyState
+              animate={false}
+              title="Sin ejecuciones"
+              description="Ninguna ejecución coincide con el filtro."
+            />
+          ) : (
+            <DataTable
+              label="Ejecuciones guardadas"
+              rowKey="id"
+              rows={runs}
+              columns={[
+                {
+                  key: "created_at",
+                  label: "Inicio",
+                  render: (_, run) => (
+                    <button
+                      type="button"
+                      className="row-link"
+                      aria-pressed={selected?.id === run.id}
+                      onClick={() => {
+                        setSelected(run);
+                        window.history.replaceState(
+                          null,
+                          "",
+                          contextLink("/experimentos", run.id),
+                        );
+                      }}
+                    >
+                      {date(run.created_at)}
+                    </button>
+                  ),
+                },
+                {
+                  key: "manifest",
+                  label: "Carga",
+                  sortable: false,
+                  render: (_, run) => loadLabel(experimentLoadName(run)),
+                },
+                {
+                  key: "state",
+                  label: "Estado",
+                  render: (v) => label(states, String(v)),
+                },
+                {
+                  key: "input",
+                  label: "Perfil",
+                  sortable: false,
+                  render: (_, run) =>
+                    profileShort[String(run.input.profile)] ??
+                    String(run.input.profile),
+                },
+                {
+                  key: "id",
+                  label: "Referencia",
+                  sortable: false,
+                  render: (v) =>
+                    v ? (
+                      <code title={String(v)}>{String(v).slice(0, 8)}</code>
+                    ) : (
+                      "—"
+                    ),
+                },
+              ]}
+            />
+          )}
+        </PresenceSwap>
         {nextCursor && (
           <Button
             variant="secondary"

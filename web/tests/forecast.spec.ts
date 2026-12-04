@@ -84,7 +84,7 @@ test("the next-window forecast is shown apart from measurements and cited by the
   });
   await expect(summary).toContainText("Previsión · no medida");
   await expect(summary).toContainText("Del segundo 600 al 1200");
-  await expect(summary).toContainText("Cambiar a concurrent");
+  await expect(summary).toContainText("Cambiar a Concurrente (4 sec.)");
   await expect(summary.getByRole("button")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
@@ -94,9 +94,13 @@ test("the next-window forecast is shown apart from measurements and cited by the
   });
   await expect(control).toContainText("Ningún perfil alcanza 800 ms");
   await control
-    .getByLabel("Autorizo reiniciar el motor con el perfil concurrent.")
+    .getByLabel(
+      "Autorizo reiniciar el motor con el perfil Concurrente (4 sec.).",
+    )
     .check();
-  await control.getByRole("button", { name: "Aplicar concurrent" }).click();
+  await control
+    .getByRole("button", { name: "Aplicar Concurrente (4 sec.)" })
+    .click();
   await expect(control.getByRole("alert")).toContainText(
     "Hay una previsión más reciente",
   );

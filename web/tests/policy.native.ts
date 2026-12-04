@@ -98,10 +98,14 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
   };
   let change: Change | null = null;
   if (advice.decision === "change") {
+    const targetLabel =
+      advice.profile === "concurrent"
+        ? "Concurrente (4 sec.)"
+        : advice.profile === "serial"
+          ? "Serial (1 sec.)"
+          : String(advice.profile);
     await region
-      .getByLabel(
-        `Autorizo reiniciar el motor con el perfil ${advice.profile}.`,
-      )
+      .getByLabel(`Autorizo reiniciar el motor con el perfil ${targetLabel}.`)
       .check();
     const changeResponse = page.waitForResponse(
       (r) =>
@@ -109,7 +113,7 @@ test(`the twin's boundary forecast decides the profile live on ${load}`, async (
         new URL(r.url()).pathname === "/api/profile-changes",
     );
     await region
-      .getByRole("button", { name: `Aplicar ${advice.profile}` })
+      .getByRole("button", { name: `Aplicar ${targetLabel}` })
       .click();
     const created = await changeResponse;
     expect(created.status()).toBe(202);

@@ -18,6 +18,10 @@
   color: var(--control-glyph);
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 /* The square is the only part that reacts to a press, so the hit area and label never move. */
@@ -38,6 +42,11 @@
   inset: -1px;
   border-radius: inherit;
   background: var(--control-on);
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    transform var(--duration-instant) var(--ease-exit),
+    opacity var(--duration-instant) var(--ease-exit);
 }
 .mark {
   position: absolute;
@@ -46,8 +55,30 @@
   height: 18px;
   overflow: visible;
 }
+.markPath {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset var(--duration-instant) var(--ease-exit),
+    opacity var(--duration-instant) var(--ease-exit);
+}
 .box[data-state="checked"] .visual {
   border-color: var(--control-on);
+}
+.box[data-state="checked"] .fill {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    transform var(--duration-fast) var(--ease-enter),
+    opacity var(--duration-instant) var(--ease-enter);
+}
+.box[data-state="checked"] .markPath {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset var(--duration-fast) var(--ease-enter) 35ms,
+    opacity var(--duration-instant) var(--ease-enter) 20ms;
 }
 @media (hover: hover) and (pointer: fine) {
   .box[data-state="unchecked"]:hover:not(:disabled) .visual {
@@ -55,10 +86,10 @@
   }
 }
 .box:active:not(:disabled) .visual {
-  transform: scale(0.95);
+  transform: scale(0.96);
   transition:
     border-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-instant) var(--ease-standard);
+    transform var(--duration-instant) var(--ease-exit);
 }
 .box:disabled {
   opacity: 0.5;
@@ -72,17 +103,41 @@
   padding-top: calc((var(--control-height-md) - var(--text-sm) * 1.4) / 2);
 }
 .copy label {
+  position: relative;
   color: var(--foreground);
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
   cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (pointer: coarse) {
+  .copy label::before {
+    content: "";
+    position: absolute;
+    inset: -12px 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .visual,
   .box:active:not(:disabled) .visual {
-    transition: none;
+    transition: border-color var(--duration-instant) var(--ease-standard);
     transform: none;
+  }
+  .fill,
+  .box[data-state="checked"] .fill {
+    transform: none;
+    transition: opacity var(--duration-instant) var(--ease-standard);
+  }
+  .markPath,
+  .box[data-state="checked"] .markPath {
+    stroke-dashoffset: 0;
+    transition: opacity var(--duration-instant) var(--ease-standard);
+    transition-delay: 0ms;
   }
 }

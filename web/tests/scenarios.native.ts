@@ -104,8 +104,9 @@ test("scenarios use registered loads, abstain outside the domain and keep observ
   await form.getByRole("combobox", { name: "Carga registrada" }).click();
   await page
     .getByRole("option", {
-      name: new RegExp(`^${tuning[0].run_id.slice(0, 8)}`),
+      name: /Ajuste ·/,
     })
+    .first()
     .click();
   await form.getByRole("combobox", { name: "Perfil actual" }).click();
   await page.getByRole("option", { name: "Serial · 1 secuencia" }).click();
@@ -115,7 +116,7 @@ test("scenarios use registered loads, abstain outside the domain and keep observ
   ).toBeVisible();
   await expect(
     form.getByRole("region", { name: "Estimación por perfil" }),
-  ).toContainText("concurrent");
+  ).toContainText("Concurrente (4 sec.)");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   mkdirSync(evidence, { recursive: true });
   await page.screenshot({

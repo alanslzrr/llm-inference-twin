@@ -3,6 +3,7 @@
   inset: 0;
   z-index: 50;
   background: oklch(10% 0 0 / 0.46);
+  touch-action: none;
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
 }
@@ -10,18 +11,29 @@
 .content {
   position: fixed;
   z-index: 51;
-  inset: 0;
-  width: min(calc(100vw - var(--space-8)), 440px);
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  width: min(
+    calc(
+      100vw - var(--space-8) - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    ),
+    440px
+  );
   height: fit-content;
-  max-height: calc(100vh - var(--space-8));
-  max-height: calc(100dvh - var(--space-8));
+  max-height: calc(
+    100dvh - var(--space-8) - env(safe-area-inset-top, 0px) -
+      env(safe-area-inset-bottom, 0px)
+  );
   margin: auto;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-surface);
   background: var(--surface-raised);
   color: var(--foreground);
   box-shadow: var(--shadow-floating);
+  transform-origin: center;
 }
 .content:focus {
   outline: none;
@@ -50,6 +62,7 @@
 }
 /* A compact icon button: quick press, spring release. The negative margin centres it on the title's first line. */
 .close {
+  position: relative;
   flex: 0 0 auto;
   margin-block: calc(
     (var(--text-lg) * var(--leading-body) - var(--space-8)) / 2
@@ -67,10 +80,17 @@
   font-size: 16px;
   line-height: var(--leading-body);
   cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard),
     transform var(--duration-spring) var(--ease-spring);
+}
+.close::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
 }
 @media (hover: hover) and (pointer: fine) {
   .close:hover {
@@ -79,11 +99,11 @@
   }
 }
 .close:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-instant) var(--ease-standard);
+    transform var(--duration-instant) var(--ease-exit);
 }
 .body {
   padding: var(--space-6);
@@ -93,7 +113,9 @@
 @media (prefers-reduced-motion: reduce) {
   .close,
   .close:active {
-    transition: none;
+    transition:
+      background-color var(--duration-instant) var(--ease-standard),
+      color var(--duration-instant) var(--ease-standard);
   }
   .close:active {
     transform: none;

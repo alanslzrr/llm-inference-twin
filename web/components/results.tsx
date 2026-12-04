@@ -4,7 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   date,
+  experimentLoadName,
   number,
+  seconds,
   useRead,
   useContextLink,
   type Experiment,
@@ -13,13 +15,25 @@ import {
   type Page,
   type RequestEvent,
 } from "../lib/observation";
-import { label, states } from "../lib/labels";
+import {
+  explainDiagnostics,
+  label,
+  loadLabel,
+  plural,
+  profileShort,
+  states,
+  type ExperimentDiagnostics,
+} from "../lib/labels";
 import { Details, Panel } from "./page";
+import { Alert } from "./ui/alert";
 import { Badge } from "./ui/badge";
+import { BarChart } from "./ui/bar-chart";
 import { Button } from "./ui/button";
 import { DataTable } from "./ui/data-table";
 import { Input } from "./ui/input";
+import { LineChart } from "./ui/line-chart";
 import { Select } from "./ui/select";
+import { SkeletonBlock, SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 
 const SLO_MS = 800;
 const reasons: Record<string, string> = {
@@ -61,8 +75,10 @@ export function IntervalFilter() {
         label="Desde (s)"
         name="from_s"
         type="number"
+        inputMode="decimal"
         min="0"
         step="any"
+        enterKeyHint="next"
         defaultValue={search.get("from_s") ?? "0"}
       />
       <Input
@@ -70,8 +86,10 @@ export function IntervalFilter() {
         label="Hasta (s)"
         name="to_s"
         type="number"
+        inputMode="decimal"
         min="0"
         step="any"
+        enterKeyHint="search"
         defaultValue={search.get("to_s") ?? ""}
       />
       <Button variant="secondary" type="submit">
@@ -81,45 +99,143 @@ export function IntervalFilter() {
   );
 }
 
-/** Observed P95 per window against the 800 ms objective. */
-function P95Chart({ windows }: { windows: WindowResult[] }) {
-  const max = Math.max(
-    SLO_MS,
-    ...windows.map((w) => w.observed_p95_ttft_ms ?? 0),
+/** Observed P95 per window and request-level TTFT evolution against the 800 ms objective. */
+function ResultCharts({
+  id,
+  interval,
+  windows,
+}: {
+  id: string;
+  interval: string;
+  windows: WindowResult[];
+}) {
+  const params = new URLSearchParams(interval);
+  params.set("state", "completed");
+  params.set("limit", "200");
+  const completed = useRead<Page<RequestEvent>>(
+    `/api/experiments/${id}/requests?${params}`,
+    0,
   );
+  const points = [...(completed.data?.items ?? [])]
+    .filter((e) => typeof e.ttft_ms === "number" && Number.isFinite(e.ttft_ms))
+    .sort((a, b) => a.source_row - b.source_row);
+  const windowBars = windows
+    .filter(
+      (w) =>
+        typeof w.observed_p95_ttft_ms === "number" &&
+        Number.isFinite(w.observed_p95_ttft_ms),
+    )
+    .map((w) => {
+      const cut = w.reasons.includes("cut_by_pause");
+      const sampleText = `${number(w.sample_count, 0)} ${plural(w.sample_count, "envío", "envíos")}`;
+      const note = cut
+        ? ` · cortada (${sampleText})`
+        : w.sample_count < 100
+          ? ` · ${sampleText}`
+          : "";
+      return {
+        key: String(w.index),
+        label: `Ventana ${w.index + 1} (${range(w)} s${note})`,
+        axisLabel: `V${w.index + 1} · ${range(w)} s`,
+        value: Math.round((w.observed_p95_ttft_ms ?? 0) / 10) / 100,
+        cut,
+        samples: w.sample_count,
+      };
+    });
+  const primaryBars = windowBars.filter((b) => !b.cut && b.samples >= 100);
+  const summaryPool = primaryBars.length ? primaryBars : windowBars;
+  const peakBar = summaryPool.reduce<(typeof windowBars)[number] | null>(
+    (best, item) => (!best || item.value > best.value ? item : best),
+    null,
+  );
+  const step = Math.max(1, Math.ceil(points.length / 6));
   return (
-    <figure className="bars">
-      <figcaption>P95 de TTFT por ventana · objetivo {SLO_MS} ms</figcaption>
-      {windows.map((w) => {
-        const value = w.observed_p95_ttft_ms;
-        return (
-          <div className="bar-row" key={w.index}>
-            <span>{range(w)} s</span>
-            <div className="bar-track">
-              <span
-                className="bar"
-                data-over={(value ?? 0) > SLO_MS || undefined}
-                style={{ width: `${((value ?? 0) / max) * 100}%` }}
-              />
-              <span
-                className="bar-goal"
-                style={{ left: `${(SLO_MS / max) * 100}%` }}
-              />
-            </div>
-            <strong>{value === null ? "—" : `${number(value, 0)} ms`}</strong>
-          </div>
-        );
-      })}
-    </figure>
+    <div className="chart-grid">
+      <div className="chart-box">
+        <h3>Latencia inicial (TTFT) por petición</h3>
+        <LineChart
+          label="Evolución de TTFT por petición completada frente al objetivo de 800 ms"
+          height={216}
+          unit="s"
+          categoryLabel="Petición"
+          emptyLabel="Sin peticiones completadas en este intervalo"
+          formatValue={(v) => number(v, 2)}
+          formatTick={(v) => `${number(v, 1)} s`}
+          data={points.map((e, i) => {
+            const offsetS =
+              typeof e.scheduled_offset_ns === "number" &&
+              Number.isFinite(e.scheduled_offset_ns)
+                ? e.scheduled_offset_ns / 1e9
+                : null;
+            return {
+              key: String(e.source_row),
+              label:
+                offsetS !== null
+                  ? `Petición ${i + 1} (${number(offsetS, 0)} s)`
+                  : `Petición ${i + 1}`,
+              axisLabel:
+                i === 0 || i === points.length - 1 || i % step === 0
+                  ? offsetS !== null
+                    ? `${number(offsetS, 0)} s`
+                    : `#${i + 1}`
+                  : undefined,
+              values: {
+                ttft: Math.round(((e.ttft_ms ?? 0) / 1000) * 100) / 100,
+                goal: SLO_MS / 1000,
+              },
+            };
+          })}
+          series={[
+            {
+              key: "ttft",
+              label: "TTFT medido",
+              color: "var(--series-1)",
+              area: true,
+            },
+            {
+              key: "goal",
+              label: "Objetivo (0,8 s)",
+              color: "var(--danger)",
+              dashed: true,
+              area: false,
+            },
+          ]}
+        />
+      </div>
+      <div className="chart-box">
+        <h3>P95 de TTFT observado por ventana</h3>
+        <BarChart
+          label="P95 de TTFT observado por ventana"
+          period={
+            peakBar
+              ? `${peakBar.label} · objetivo 0,8 s`
+              : `Objetivo de servicio: ${SLO_MS} ms (0,8 s)`
+          }
+          unit="s"
+          averageLabel={
+            windowBars.length <= 1 ? "P95 observado" : "Peor P95 observado"
+          }
+          valueLabel="P95 observado"
+          categoryLabel="Ventana"
+          showAverage={false}
+          summaryValue={peakBar?.value}
+          height={180}
+          formatValue={(v) => number(v, 2)}
+          data={windowBars}
+        />
+      </div>
+    </div>
   );
 }
 
 export function Results({
   id,
   requests = false,
+  showDiagnostic = true,
 }: {
   id: string;
   requests?: boolean;
+  showDiagnostic?: boolean;
 }) {
   const query = useSearchParams();
   const link = useContextLink();
@@ -131,8 +247,18 @@ export function Results({
   const { data, error } = useRead<Windows>(
     `/api/experiments/${id}/windows?${interval}`,
   );
-  const summary = useRead<Experiment>(`/api/experiments/${id}`).data;
+  const summaryRead = useRead<Experiment>(`/api/experiments/${id}`);
+  const summary = summaryRead.data;
   const valid = summary?.result?.valid_replay;
+  const diagnostic = summary
+    ? explainDiagnostics(
+        summary.diagnostics as ExperimentDiagnostics | null | undefined,
+        summary.state,
+      )
+    : null;
+  const stateCounts = (
+    summary?.result as { states?: Record<string, number> } | null | undefined
+  )?.states;
   return (
     <Panel
       title="Resultados"
@@ -145,20 +271,43 @@ export function Results({
         )
       }
     >
-      {summary && (
+      {summary ? (
         <Details
           compact
           items={[
-            ["Ejecución", <code key="id">{id.slice(0, 8)}</code>],
+            ["Carga", loadLabel(experimentLoadName(summary))],
             ["Estado", label(states, summary.state)],
             [
               "Perfil y ritmo",
-              `${String(summary.input.profile)} · ×${String(summary.input.speed_multiplier)}`,
+              [
+                summary.input?.profile
+                  ? (profileShort[String(summary.input.profile)] ??
+                    String(summary.input.profile))
+                  : null,
+                typeof summary.input?.speed_multiplier === "number" &&
+                Number.isFinite(summary.input.speed_multiplier)
+                  ? `×${number(summary.input.speed_multiplier, 2)}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—",
             ],
-            ["Registros", number(summary.resolved, 0)],
+            [
+              "Registros",
+              stateCounts
+                ? `${number(stateCounts.completed ?? 0, 0)} ${plural(stateCounts.completed ?? 0, "completada", "completadas")} · ${number(summary.resolved, 0)} ${plural(summary.resolved, "total", "totales")}`
+                : number(summary.resolved, 0),
+            ],
             ["Guardado", date(summary.updated_at)],
           ]}
         />
+      ) : (
+        !summaryRead.error && <SkeletonDetails rows={5} compact />
+      )}
+      {showDiagnostic && diagnostic && (
+        <Alert tone="warning" title="Motivo del replay parcial" open>
+          {diagnostic}
+        </Alert>
       )}
       <IntervalFilter />
       {error && (
@@ -167,14 +316,39 @@ export function Results({
         </p>
       )}
       {!data ? (
-        <p className="muted">Cargando ventanas…</p>
+        error ? null : (
+          <div
+            className="stack"
+            role="status"
+            aria-label="Cargando ventanas"
+            aria-busy="true"
+          >
+            <div className="chart-grid" aria-hidden="true">
+              <div className="chart-box">
+                <SkeletonBlock width="58%" height="1.125rem" index={0} />
+                <SkeletonBlock width="100%" height={240} index={1} />
+              </div>
+              <div className="chart-box">
+                <SkeletonBlock width="62%" height="1.125rem" index={1} />
+                <SkeletonBlock width="100%" height={240} index={2} />
+              </div>
+            </div>
+            <SkeletonTable rows={3} columns={6} />
+          </div>
+        )
       ) : !data.ready ? (
-        <p className="muted">{data.reason}</p>
+        <p className="muted">
+          {data.reason || "Los resultados todavía no están disponibles."}
+        </p>
       ) : !data.items.length ? (
         <p className="muted">No hay ventanas en este intervalo.</p>
       ) : (
         <>
-          <P95Chart windows={data.items} />
+          <ResultCharts
+            id={id}
+            interval={interval.toString()}
+            windows={data.items}
+          />
           <DataTable
             label="Ventanas medidas"
             rowKey="index"
@@ -184,48 +358,52 @@ export function Results({
                 key: "start_offset_s",
                 label: "Ventana (s)",
                 numeric: false,
-                render: (_, w) => range(w),
+                render: (_, w) => (
+                  <span className="tabular-nums">{range(w)}</span>
+                ),
               },
               {
                 key: "evaluable",
                 label: "Estado",
-                render: (_, w) => (
-                  <span className="cell-stack">
-                    <span>
-                      {w.status === "final" ? "Final" : "Provisional"} ·{" "}
-                      {w.evaluable ? "Evaluable" : "No evaluable"}
+                render: (_, w) => {
+                  const reasonList = (w.reasons ?? [])
+                    .filter(Boolean)
+                    .map((r) => reasons[r] ?? r)
+                    .join(", ");
+                  return (
+                    <span className="cell-stack">
+                      <span>
+                        {w.status === "final" ? "Final" : "Provisional"} ·{" "}
+                        {w.evaluable ? "Evaluable" : "No evaluable"}
+                      </span>
+                      {reasonList && <small>{reasonList}</small>}
                     </span>
-                    {!!w.reasons.length && (
-                      <small>
-                        {w.reasons.map((r) => reasons[r] ?? r).join(", ")}
-                      </small>
-                    )}
-                  </span>
-                ),
+                  );
+                },
               },
               {
                 key: "observed_p95_ttft_ms",
-                label: "P95 observado (ms)",
+                label: "P95 observado",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => seconds(v as number | null),
               },
               {
                 key: "p95_ttft_ms",
-                label: "P95 cerrado (ms)",
+                label: "P95 cerrado",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => seconds(v as number | null),
               },
               {
                 key: "completed_requests_per_second",
                 label: "Completadas/s",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => number(v, 2),
               },
               {
                 key: "output_tokens_per_second",
                 label: "Tokens/s",
                 numeric: true,
-                render: (v) => number(v),
+                render: (v) => number(v, 2),
               },
               {
                 key: "sample_count",
@@ -314,12 +492,20 @@ function Requests({ id, interval }: { id: string; interval: string }) {
         </p>
       )}
       {!data ? (
-        <p className="muted">Cargando peticiones…</p>
+        error ? null : (
+          <SkeletonTable
+            label="Cargando peticiones"
+            rows={6}
+            columns={4}
+            minHeight={380}
+          />
+        )
       ) : (
         <DataTable
           label="Peticiones medidas"
           rowKey="source_row"
           rows={data.items}
+          maxHeight={380}
           emptyMessage="No hay peticiones que coincidan."
           columns={[
             {
@@ -348,17 +534,17 @@ function Requests({ id, interval }: { id: string; interval: string }) {
             },
             {
               key: "ttft_ms",
-              label: "TTFT (ms)",
+              label: "TTFT",
               numeric: true,
               sortable: false,
-              render: (v) => number(v),
+              render: (v) => seconds(v as number | null),
             },
             {
               key: "emission_delay_ms",
               label: "Retraso de envío (ms)",
               numeric: true,
               sortable: false,
-              render: (v) => number(v),
+              render: (v) => number(v, 1),
             },
           ]}
         />

@@ -46,10 +46,13 @@ type DialogContentProps = Omit<
   "title" | "className" | "onPointerDownOutside" | "onEscapeKeyDown"
 > & { title: string; children: ReactNode };
 
-const fade: Transition = { duration: motionTokens.duration.instant };
-const leave: Transition = {
-  duration: motionTokens.duration.fast,
+const fade: Transition = {
+  duration: motionTokens.duration.instant,
   ease: [...motionTokens.ease.standard],
+};
+const leave: Transition = {
+  duration: motionTokens.duration.exit,
+  ease: [...motionTokens.ease.exit],
 };
 
 /** The exit remains painted briefly but is no longer an interactive modal. */
@@ -149,13 +152,30 @@ export function DialogContent({
               data-ui=""
               className={styles.content}
               initial={
-                reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }
+                reduced
+                  ? { opacity: 0 }
+                  : {
+                      opacity: 0,
+                      transform: "translate3d(0, 8px, 0) scale(0.96)",
+                    }
               }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
+              animate={
+                reduced
+                  ? { opacity: 1 }
+                  : {
+                      opacity: 1,
+                      transform: "translate3d(0, 0px, 0) scale(1)",
+                      transitionEnd: { transform: "none" },
+                    }
+              }
               exit={
                 reduced
                   ? { opacity: 0, transition: fade }
-                  : { opacity: 0, y: 4, scale: 0.98, transition: leave }
+                  : {
+                      opacity: 0,
+                      transform: "translate3d(0, 4px, 0) scale(0.97)",
+                      transition: leave,
+                    }
               }
               transition={
                 reduced
