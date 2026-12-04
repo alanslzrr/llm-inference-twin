@@ -1,0 +1,293 @@
+/* Scene on the left, readouts on the right; they stack on narrow screens. */
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-6);
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--space-5);
+}
+.scene {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 960 / 300;
+  margin-block: var(--space-6) var(--space-10);
+}
+.scene[data-narrow] {
+  aspect-ratio: 420 / 720;
+}
+.svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.route {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.doc {
+  stroke: var(--text-muted);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.35;
+  transition: opacity var(--duration-standard) var(--ease-standard);
+}
+.doc[data-active] {
+  opacity: 0.85;
+}
+.packet {
+  fill: var(--surface);
+  stroke: var(--foreground);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.packet[data-phase="prefill"] {
+  fill: var(--warning);
+  stroke: var(--warning);
+}
+.packet[data-phase="decode"] {
+  fill: var(--success);
+  stroke: var(--success);
+}
+.packet[data-phase="done"] {
+  fill: var(--success);
+  stroke: var(--surface);
+}
+.packet[data-failed] {
+  fill: var(--danger);
+}
+.decodeBar {
+  fill: var(--success);
+}
+
+.label {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  max-width: 220px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.label strong {
+  font-weight: 500;
+}
+.label small {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chip i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.chip[data-state="success"] i {
+  background: var(--success);
+}
+.chip[data-state="warning"] i {
+  background: var(--warning);
+}
+.chip[data-state="danger"] i {
+  background: var(--danger);
+}
+.kv {
+  display: grid;
+  grid-template-columns: auto 72px auto;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.kvTrack {
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+.kvTrack i {
+  display: block;
+  height: 100%;
+  background: var(--foreground);
+  transform-origin: left;
+  transition: transform var(--duration-considered) var(--ease-standard);
+}
+.scene[data-narrow] .label {
+  font-size: 12px;
+}
+
+/* Readouts: a caption, a stat grid, the trend and the latest answers. */
+.side {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.caption {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--border-subtle);
+}
+.stats > div {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.stats > div:nth-child(odd) {
+  padding-right: var(--space-3);
+  border-right: 1px solid var(--border-subtle);
+}
+.stats > div:nth-child(even) {
+  padding-left: var(--space-3);
+}
+.stats dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.stats dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+.stats dd small {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.section {
+  display: grid;
+  gap: var(--space-2);
+}
+.section h3 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+.answers {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.answers li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.answers li i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.answers li[data-failed] i {
+  background: var(--danger);
+}
+.answers li span:last-child {
+  color: var(--text-secondary);
+}
+
+/* Stage bar: each phase of the run; the current one fills as it advances. */
+.stagesList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  min-width: 0;
+  gap: 12px 8px;
+  margin: 0;
+  padding: 0;
+}
+.stage {
+  position: relative;
+  min-width: 84px;
+  flex: 1;
+  padding: 8px 2px 0;
+  border-top: 2px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  list-style: none;
+  white-space: nowrap;
+}
+.stage[data-done] {
+  border-top-color: var(--text-secondary);
+  color: var(--text-secondary);
+}
+.stage[aria-current="step"] {
+  color: var(--foreground);
+}
+.stage[aria-current="step"]::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--foreground);
+  transform: scaleX(var(--stage-progress, 1));
+  transform-origin: left;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.scrub {
+  min-width: 160px;
+  flex: 1;
+  accent-color: var(--foreground);
+}
+.clock {
+  min-width: 96px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.footnote {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
