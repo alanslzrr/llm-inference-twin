@@ -102,8 +102,37 @@
   left: 0;
   width: var(--marker);
   height: var(--marker);
+  display: grid;
+  place-items: center;
   border-radius: var(--radius-pill);
   background: var(--surface);
+  color: var(--text-secondary);
+}
+/* A finished step carries a check; a failure a cross; the running step turns slowly. */
+.marker[data-status="done"] {
+  background: color-mix(in oklab, var(--success) 12%, var(--surface));
+  color: var(--success);
+}
+.marker[data-status="failed"] {
+  background: color-mix(in oklab, var(--danger) 12%, var(--surface));
+  color: var(--danger);
+}
+.marker[data-status="active"] svg {
+  animation: timeline-spin 1.2s linear infinite;
+}
+.marker[data-status="stopped"] svg {
+  width: 10px;
+  height: 10px;
+}
+@keyframes timeline-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marker[data-status="active"] svg {
+    animation: none;
+  }
 }
 /* A quiet node on a hairline ring. */
 .marker::after {
