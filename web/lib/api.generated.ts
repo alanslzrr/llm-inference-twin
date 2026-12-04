@@ -90,6 +90,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/experiments/{id}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lifecycle */
+        get: operations["lifecycle_api_v1_experiments__id__lifecycle_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments/{id}/requests": {
         parameters: {
             query?: never;
@@ -540,6 +557,69 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** Lifecycle */
+        Lifecycle: {
+            /** Complete */
+            complete: boolean;
+            /** Experiment Id */
+            experiment_id: string;
+            /** Items */
+            items: components["schemas"]["LifecycleEntry"][];
+            /** Next After */
+            next_after: number;
+            /** Now Ms */
+            now_ms: number | null;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /** Phase */
+            phase: string | null;
+            /** Source */
+            source: string;
+            /** Start At */
+            start_at: string | null;
+            /** State */
+            state: string;
+            /** Total */
+            total: number;
+        };
+        /** LifecycleEntry */
+        LifecycleEntry: {
+            /** At */
+            at?: string | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Emission Delay Ms */
+            emission_delay_ms?: number | null;
+            /** Engine Changed */
+            engine_changed?: boolean | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Kind */
+            kind: string;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Profile */
+            profile?: string | null;
+            /** Requests */
+            requests?: number | null;
+            /** Row */
+            row?: number | null;
+            /** Seq */
+            seq: number;
+            /** Shift Ms */
+            shift_ms?: number | null;
+            /** Slots */
+            slots?: number | null;
+            /** State */
+            state?: string | null;
+            /** T Ms */
+            t_ms: number;
+            /** Ttft Ms */
+            ttft_ms?: number | null;
         };
         /** LoadSpec */
         LoadSpec: {
@@ -1498,6 +1578,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Forecast"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    lifecycle_api_v1_experiments__id__lifecycle_get: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header: {
+                "x-actor-id": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lifecycle"];
                 };
             };
             /** @description Unauthorized */
