@@ -2,7 +2,7 @@
 
 **26 de octubre de 2026**
 
-En relación con las vistas que voy a mostrar en el gemelo, las organicé en **Resumen, Servicio, Experimentos, Gemelo y Actividad**. Busco plantear un recorrido principal que permita observar el servicio, ejecutar una carga, comparar escenarios, autorizar un cambio y comprobar su efecto. El acceso lo voy a resolver con Better Auth.
+En relación con las vistas que voy a mostrar en el gemelo, las organicé en **Resumen, Servicio, Flujo, Experimentos, Gemelo y Actividad**. Busco plantear un recorrido principal que permita observar el servicio, ejecutar una carga, comparar escenarios, autorizar un cambio y comprobar su efecto. El acceso lo voy a resolver con Better Auth.
 
 ## 1. Acceso
 
@@ -22,7 +22,13 @@ En esta sección quiero reunir la información del Mac y de lo que está ejecuta
 
 - **RF-03 · Inspeccionar el activo.** La idea es consultar la configuración efectiva y las mediciones de cada perfil. También quiero ver las peticiones ejecutándose o en espera y la ocupación de caché KV, con su fuente y antigüedad. Para incluir estas señales y habilitar los perfiles, primero tengo que verificarlos en el Mac. Al seleccionar otro perfil validado se abrirá la confirmación de cambio de **RF-11**.
 
-## 4. Experimentos
+## 4. Flujo
+
+En Flujo quiero ver cómo recorren el servicio las peticiones de un ensayo: cuándo llegan desde la traza, cuánto esperan en cola, qué secuencia del motor ocupan y cuándo responden. Planteé una escena que siga el experimento en curso y que, cuando termine, permita reproducirlo.
+
+- **RF-13 · Seguir el flujo de peticiones.** Quiero elegir un experimento y, mientras se ejecuta, ver la cola, las secuencias ocupadas, la caché KV y las últimas respuestas junto con las señales medidas del motor y la última previsión del gemelo. Al terminar, la misma vista permitirá reproducir el ensayo, pausarlo, moverse por su línea de tiempo y cambiar la velocidad. Como el motor no informa qué secuencia atiende cada petición, la asignación la estimo a partir del orden de envío y del primer token, y así la indico. Los ensayos sin registro del ciclo de vida los reconstruyo desde sus eventos.
+
+## 5. Experimentos
 
 ### Lista y preparación
 
@@ -38,7 +44,7 @@ Una vez iniciado el experimento, quiero seguirlo desde una vista de detalle. Ah�
 - **RF-06 · Detener la carga.** Quiero poder detener los nuevos envíos mediante una confirmación y conservar los resultados parciales. Las peticiones ya enviadas terminarán o alcanzarán su timeout. Para considerar que el servicio quedó libre, habrá que comprobar el motor: si el cliente agota su espera, la ejecución seguirá pendiente de comprobación hasta confirmar su finalización o cancelación efectiva.
 - **RF-07 · Examinar resultados.** Para revisar el ensayo necesito las métricas por ventana, el cumplimiento del objetivo de servicio y la validez del replay. Planteé un listado filtrable para abrir cada petición y consultar ID, tiempos programado/efectivo, TTFT, duración, tokens esperados/observados, estado y error. Mientras los resultados sean parciales, aparecerán como provisionales.
 
-## 5. Gemelo
+## 6. Gemelo
 
 ### Estado y validación
 
@@ -59,7 +65,7 @@ Para aplicar un cambio planteé un panel compartido con Servicio. Ahí quiero co
 
 - **RF-11 · Aplicar un perfil.** El perfil elegido tendrá que estar autorizado y apto para ejecución. El backend comprobará permisos y condiciones, admitirá un único cambio pendiente y devolverá su ID. Para aplicarlo, el controlador Python nativo pausará nuevas llegadas, comprobará el drenaje y reiniciará el motor cuando haga falta. La reanudación dependerá de verificar la configuración y el calentamiento. Si vence el drenaje, se cancelará el cambio conservando las peticiones activas; si hay un fallo posterior, las nuevas admisiones seguirán detenidas hasta recuperar el servicio. Quiero conservar el actor, los valores anterior/nuevo, las fases y el resultado, y contrastar la predicción disponible en la primera ventana estable compatible, separando el coste de transición.
 
-## 6. Actividad
+## 7. Actividad
 
 En Actividad quiero poder revisar qué se hizo sobre el servicio y cuál fue el resultado. Para eso planteé un historial con fecha, actor, experimento asociado y configuración anterior/nueva.
 
@@ -74,4 +80,4 @@ En Actividad quiero poder revisar qué se hizo sobre el servicio y cuál fue el 
 - Distingo un perfil apto, que superó las pruebas de arranque, memoria y control, de uno calibrado, que además tiene medidas para el gemelo. Esto permite ejecutar los ensayos que alimentarán la calibración. Para recomendar cambios usaré perfiles calibrados y datos vigentes.
 - En todas las vistas quiero contemplar carga, vacío, error y desconexión, además de navegación por teclado y confirmaciones. Para distinguir medición, predicción y transición usaré etiquetas junto con el color.
 
-Asigné los identificadores **RF-01 a RF-12** para relacionar cada pantalla con sus casos de uso, secuencias y pruebas. El detalle de cálculo y control lo recogí en [alcance y viabilidad](alcance-y-viabilidad.md).
+Asigné los identificadores **RF-01 a RF-13** para relacionar cada pantalla con sus casos de uso, secuencias y pruebas. El detalle de cálculo y control lo recogí en [alcance y viabilidad](alcance-y-viabilidad.md).
