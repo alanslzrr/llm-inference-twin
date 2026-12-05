@@ -141,6 +141,15 @@ def test_runs_the_scenario_tool_then_answers_without_tools(monkeypatch, quiet_co
     assert events[-1]["sources"] == ["Últimos ensayos", "escenario nuevo"]
 
 
+def test_chunks_without_choices_are_skipped(monkeypatch, quiet_context):
+    def model(request):
+        return sse('data: {"timings": {}}\n\n', chunk({"content": "Serial."}))
+
+    use_model(monkeypatch, model)
+    events = collect(SimpleNamespace(store=Store()))
+    assert [e["type"] for e in events] == ["delta", "done"]
+
+
 def test_a_dropped_model_ends_with_an_error_event(monkeypatch, quiet_context):
     def model(request):
         raise httpx.ReadTimeout("slow")
@@ -158,7 +167,24 @@ def test_requests_to_act_get_a_fixed_reply_without_the_model(monkeypatch, quiet_
     events = collect(SimpleNamespace(store=Store()), "Cambia el perfil a concurrent")
     assert events[0] == {"type": "delta", "text": assistant.REFUSAL}
     assert events[-1] == {"type": "done", "sources": []}
-    assert not assistant.ACTION_REQUEST.search("¿Cuándo cambia el perfil el gemelo?")
+    assert not assistant.asks_to_act("¿Cuándo cambia el perfil el gemelo?")
+
+
+def test_only_orders_about_the_service_count_as_requests_to_act():
+    for question in (
+        "Cambia el perfil a concurrent",
+        "Por favor, para el ensayo",
+        "¿Puedes reiniciar el motor?",
+        "Lanza un experimento con la carga alta",
+    ):
+        assert assistant.asks_to_act(question), question
+    for question in (
+        "¿Para qué sirve el perfil concurrent?",
+        "Haz un resumen de hoy",
+        "¿Qué pasa si se duplica la carga?",
+        "¿Cuándo conviene pasar a concurrent?",
+    ):
+        assert not assistant.asks_to_act(question), question
 
 
 def test_scenario_tool_rejects_factors_outside_the_simulator():

@@ -1,9 +1,14 @@
 """Consultation assistant: a small CPU model answers from the twin's own records.
 
 It never touches the engine. It answers only while no experiment runs, so its CPU and memory
-use cannot leak into a measurement, and its only tool is the read-only scenario simulator.
+use cannot leak into a measurement, and its only tool is the scenario simulator, which works on
+loads already recorded.
+
+The answer is streamed as NDJSON events: "delta" (a piece of text), "status" (the twin is
+calculating), "done" (with the records the answer rests on) and "error".
 """
 
+import asyncio
 import json
 import os
 import re
@@ -84,12 +89,19 @@ TOOLS = [
     }
 ]
 
-# The 2B model repeats any rule it is given, so requests to act get a fixed reply instead.
-ACTION_REQUEST = re.compile(
-    r"^\s*(por favor\s+)?(cambia|pasa|pon|lanza|ejecuta|inicia|arranca|para|det[eé]n|cancela|"
-    r"borra|elimina|reinicia|aplica|autoriza|haz|crea|restaura)\b",
+# The 2B model repeats any rule it is given, so a request to act gets a fixed reply instead.
+# It must start with an order and name something the operator controls; "¿Para qué sirve el
+# perfil?" or "Haz un resumen" still reach the model.
+ORDER = re.compile(
+    r"^\s*¿?\s*(?:por favor,?\s+)?(?:"
+    r"(?:cambia|pasa|pon|aplica|lanza|ejecuta|inicia|arranca|det[eé]n|para|cancela|reinicia|"
+    r"borra|elimina|restaura|autoriza)"
+    r"|(?:puedes|podr[ií]as)\s+(?:cambiar|pasar|poner|aplicar|lanzar|ejecutar|iniciar|arrancar|"
+    r"detener|parar|cancelar|reiniciar|borrar|eliminar|restaurar|autorizar)"
+    r")\b(?!\s+(?:qu[eé]|cu[aá]ndo|c[oó]mo|d[oó]nde)\b)",
     re.I,
 )
+TARGET = re.compile(r"perfil|motor|ensayo|experimento|serial|concurrent|copia|datos|carga", re.I)
 REFUSAL = (
     "Solo consulto los datos del gemelo; no puedo cambiar el perfil ni lanzar o detener ensayos. "
     "Esas acciones las decide el operador desde Servicio o Experimentos."
@@ -149,6 +161,10 @@ class AssistantQuestion(Contract):
     history: list[AssistantTurn] = Field(default_factory=list, max_length=6)
 
 
+def asks_to_act(question):
+    return bool(ORDER.search(question) and TARGET.search(question))
+
+
 def url():
     return os.environ.get("TWIN_ASSISTANT_URL", "http://127.0.0.1:8090")
 
@@ -189,6 +205,7 @@ def experiment_line(item):
 
 
 def latest_details(coordinator, item):
+    """Windows and last forecast of the latest run, with the recommendation spelled out."""
     lines, labels = [], []
     windows = window_results(coordinator.store, item["id"])["items"]
     if windows:
@@ -287,6 +304,7 @@ def context(coordinator, page):
         more, more_labels = latest_details(coordinator, experiments[0])
         lines += more
         labels += more_labels
+    # Local calendar day; 200 runs is well above what a day of experiments can produce.
     today = datetime.now(UTC).astimezone().date()
     day = [
         e
@@ -314,6 +332,10 @@ def context(coordinator, page):
 
 
 def scenario_tool(arguments, actor):
+    """Runs the simulator on the latest measured load with its arrivals scaled.
+
+    The scenario is saved like any other, so the operator finds it later in Gemelo.
+    """
     try:
         factor = float(arguments.get("factor_carga", 1))
     except (TypeError, ValueError):
@@ -358,11 +380,13 @@ def scenario_tool(arguments, actor):
 
 
 def event(kind, **data):
+    """One NDJSON line of the answer stream."""
     return (json.dumps({"type": kind, **data}, ensure_ascii=False) + "\n").encode()
 
 
 async def ensure_ready(coordinator):
-    if coordinator.store.active():
+    """Refuses before streaming starts, so the client gets a plain JSON error and status."""
+    if await asyncio.to_thread(coordinator.store.active):
         raise Conflict(
             "assistant_busy",
             "El asistente está disponible cuando no hay un ensayo en curso.",
@@ -398,7 +422,10 @@ async def stream(http, messages, tools):
         async for line in response.aiter_lines():
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
-            delta = json.loads(line[6:])["choices"][0].get("delta") or {}
+            choices = json.loads(line[6:]).get("choices") or []
+            if not choices:
+                continue
+            delta = choices[0].get("delta") or {}
             if delta.get("content"):
                 yield "text", delta["content"]
             for call in delta.get("tool_calls") or []:
@@ -411,11 +438,16 @@ async def stream(http, messages, tools):
 
 
 async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[bytes]:
-    if ACTION_REQUEST.search(body.question):
+    """Streams the answer: a first round that may call the tool, and a second one without tools.
+
+    Store reads and the simulator are blocking, so they run in a thread and the API keeps
+    serving the interface's polling meanwhile.
+    """
+    if asks_to_act(body.question):
         yield event("delta", text=REFUSAL)
         yield event("done", sources=[])
         return
-    facts, labels = context(coordinator, body.page)
+    facts, labels = await asyncio.to_thread(context, coordinator, body.page)
     messages = [
         {"role": "system", "content": SYSTEM.format(facts=facts)},
         *[turn.model_dump() for turn in body.history],
@@ -424,9 +456,9 @@ async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[b
     try:
         async with client() as http:
             tools = TOOLS if LOAD_QUESTION.search(body.question) else None
-            for round in range(2):
+            for attempt in range(2):
                 calls = []
-                async for kind, value in stream(http, messages, tools if round == 0 else None):
+                async for kind, value in stream(http, messages, tools if attempt == 0 else None):
                     if kind == "text":
                         yield event("delta", text=value)
                     else:
@@ -454,13 +486,13 @@ async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[b
                     except json.JSONDecodeError:
                         arguments = {}
                     result = (
-                        scenario_tool(arguments, actor)
+                        await asyncio.to_thread(scenario_tool, arguments, actor)
                         if call["name"] == "calcular_escenario"
                         else "Esa herramienta no existe."
                     )
                     messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 labels = [*labels, "escenario nuevo"]
-    except httpx.HTTPError:
+    except (httpx.HTTPError, json.JSONDecodeError):
         yield event("error", message="El modelo del asistente dejó de responder.")
         return
     yield event("done", sources=labels)
