@@ -6,7 +6,7 @@ Las trazas de Azure aportan los tiempos y tamaños de las peticiones. Las medici
 
 ## Planteamiento de la aplicación
 
-Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**. El recorrido principal es observar el servicio, ejecutar una carga, comparar perfiles, confirmar un cambio y revisar el resultado.
+Organicé la interfaz en **Resumen, Servicio, Flujo, Experimentos, Gemelo y Actividad**. El recorrido principal es observar el servicio, ejecutar una carga, comparar perfiles, confirmar un cambio y revisar el resultado.
 
 | Componente | Responsabilidad |
 |---|---|
@@ -18,8 +18,8 @@ Organicé la interfaz en **Resumen, Servicio, Experimentos, Gemelo y Actividad**
 
 ## Documentación
 
-- [Requisitos y pantallas](docs/requisitos-y-pantallas.md): doce requisitos vinculados a las vistas.
-- [Diagramas](docs/diagramas.md): navegación, casos de uso y dos secuencias en Mermaid.
+- [Requisitos y pantallas](docs/requisitos-y-pantallas.md): trece requisitos vinculados a las vistas.
+- [Diagramas](docs/diagramas.md): navegación, casos de uso descritos, recorrido del operador, secuencias y estados en Mermaid.
 - [Decisiones](docs/key-decisions.md): elecciones técnicas y su fundamento.
 - [Alcance y viabilidad](docs/alcance-y-viabilidad.md): contratos de datos, medición, control y validación.
 - [Recursos](docs/Resources.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
