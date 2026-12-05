@@ -28,7 +28,7 @@ Cómo se construyó, fase a fase de CP-01 a CP-11. Cada documento explica qué s
 - [Cambio autorizado de perfil](desarrollo/cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
 - [Test final y aceptación](desarrollo/test-final-y-aceptacion.md): evaluación única del test reservado, previsión en frontera, comparación de políticas y resultados de CP-11.
 
-En [desarrollo/resultados](desarrollo/resultados/) están los resúmenes en JSON que acompañan a cada fase. Cada documento enlaza el suyo.
+En [desarrollo/resultados](desarrollo/resultados/) están los resúmenes en JSON de CP-03 a CP-08. Cada uno está enlazado desde el documento de su fase.
 
 ## [Entrega](entrega/)
 
