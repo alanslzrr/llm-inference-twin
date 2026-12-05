@@ -1,0 +1,30 @@
+# Asistente de consulta: un modelo pequeño en CPU, aparte del motor que se mide.
+# Docker en macOS no expone la GPU Metal, así que no compite con vLLM-Metal.
+name: llm-inference-twin-asistente
+
+services:
+  asistente:
+    image: ghcr.io/ggml-org/llama.cpp:server-b11913
+    command:
+      - -hf
+      - unsloth/Qwen3.5-2B-GGUF:Q4_K_M
+      - --ctx-size
+      - "8192"
+      - --parallel
+      - "1"
+      - --threads
+      - "2"
+      - --jinja
+      - --no-mmproj
+    environment:
+      LLAMA_CACHE: /modelos
+    volumes:
+      - modelos:/modelos
+    ports:
+      - "127.0.0.1:8090:8080"
+    cpus: 2
+    mem_limit: 3g
+    restart: unless-stopped
+
+volumes:
+  modelos:
