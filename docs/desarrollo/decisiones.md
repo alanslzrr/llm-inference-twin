@@ -4,7 +4,7 @@
 
 Aquí recojo las decisiones del proyecto y su fundamento. Los apartados técnicos pendientes de ensayo están identificados como propuestas.
 
-La revisión técnica y los contratos de medición están en [alcance y viabilidad](alcance-y-viabilidad.md). La definición funcional de la interfaz está en [requisitos y pantallas](requisitos-y-pantallas.md).
+La revisión técnica y los contratos de medición están en [alcance y viabilidad](../planteamiento/alcance-y-viabilidad.md). La definición funcional de la interfaz está en [requisitos y pantallas](../planteamiento/requisitos-y-pantallas.md).
 
 ## KD-01. Un gemelo conectado al servicio de inferencia
 
@@ -190,7 +190,7 @@ Seleccioné `mlx-community/Qwen3-8B-4bit`, revisión `545dc4251c05440727734bcd94
 
 La elección prioriza poder medir un servicio con margen de memoria y una variación real de concurrencia. Qwen3.5 obtuvo un criterio de calidad más, pero quedó muy cerca del límite de swap. GPT-OSS no superó la carga con los límites de memoria del banco compartido; su latencia y calidad no se pudieron evaluar. Qwen3 solo resolvió dos de las cuatro tareas exploratorias sin thinking: esa limitación se conserva y la elección no lo presenta como el mejor asistente general.
 
-El [manifiesto de selección](../config/inference-selection.json) fija pesos, tokenizer, runtime y configuración. Los [resultados del piloto](piloto-inferencia.md) distinguen intentos fallidos, medidas observadas y límites. Los perfiles están probados para el piloto; aún no están calibrados ni habilitan recomendaciones. La variación entre repeticiones y el incumplimiento de 800 ms en entradas largas exigen delimitar el dominio en CP-08. La interfaz y el controlador incorporarán esta selección en sus checkpoints.
+El [manifiesto de selección](../../config/inference-selection.json) fija pesos, tokenizer, runtime y configuración. Los [resultados del piloto](piloto-inferencia.md) distinguen intentos fallidos, medidas observadas y límites. Los perfiles están probados para el piloto; aún no están calibrados ni habilitan recomendaciones. La variación entre repeticiones y el incumplimiento de 800 ms en entradas largas exigen delimitar el dominio en CP-08. La interfaz y el controlador incorporarán esta selección en sus checkpoints.
 
 
 ## KD-16. Población compatible y particiones temporales de Conversation
@@ -281,7 +281,7 @@ Con carga conocida, el simulador volvió a superar los criterios en test: error 
 
 Quería poder reconstruir la aplicación desde cero y restaurar su estado sin copiar a mano archivos SQLite abiertos en modo WAL. Por eso añadí `scripts/backup_state.py` sobre `sqlite3.backup()`, con un manifiesto de hashes SHA-256 y recuentos por tabla, permisos `0600` y rechazo mientras haya servicios o trabajadores activos. Los secretos de `.env`, los pesos del modelo y las trazas de Azure quedan fuera de la copia por defecto y se recuperan desde sus manifiestos fijados.
 
-Probé la reconstrucción limpia desde `git archive HEAD` en un directorio aislado (`uv sync --locked`, `pnpm install --frozen-lockfile`, `setup.py`, `auth migrate`, `check.py` y `stack.py --smoke`) y la restauración íntegra de una copia real de 1128 archivos, comprobando con el stack levantado que la calibración congelada, los experimentos, los cambios de perfil y el acceso de operadores siguen íntegros. La prueba en un segundo Mac no la he podido hacer por falta de recursos, porque ni el proyecto ni la universidad disponen de otro equipo Apple Silicon con capacidades equivalentes. Los procedimientos, el recorrido de demostración y la trazabilidad de `RF-01`–`RF-12` están en [reproducción y entrega](reproduccion-y-entrega.md).
+Probé la reconstrucción limpia desde `git archive HEAD` en un directorio aislado (`uv sync --locked`, `pnpm install --frozen-lockfile`, `setup.py`, `auth migrate`, `check.py` y `stack.py --smoke`) y la restauración íntegra de una copia real de 1128 archivos, comprobando con el stack levantado que la calibración congelada, los experimentos, los cambios de perfil y el acceso de operadores siguen íntegros. La prueba en un segundo Mac no la he podido hacer por falta de recursos, porque ni el proyecto ni la universidad disponen de otro equipo Apple Silicon con capacidades equivalentes. Los procedimientos, el recorrido de demostración y la trazabilidad de `RF-01`–`RF-12` están en [reproducción y entrega](../entrega/reproduccion-y-entrega.md).
 
 ## KD-25. Despliegue de consulta en contenedores
 
@@ -289,4 +289,4 @@ Probé la reconstrucción limpia desde `git archive HEAD` en un directorio aisla
 
 Quería que la aplicación se pudiera desplegar en otra máquina sin depender de un segundo Mac. Docker Desktop no da acceso a la GPU Metal desde sus contenedores, y el trabajador de experimentos necesita el entorno de inferencia y las herramientas de memoria de macOS, así que el motor y el trabajador siguen siendo nativos. El resto se puede contenedorizar sin perder nada de lo que sirve para revisar resultados.
 
-Por eso añadí `compose.yaml` con la web, Prometheus y la API en modo consulta (`TWIN_READ_ONLY=1`). En ese modo la API sirve los resultados, la calibración y los escenarios, pero rechaza con `409 read_only_deployment` cualquier orden que necesite el motor y no reserva ni reconcilia el proceso de inferencia. El estado se carga en un volumen desde una copia de `backup_state.py`. Lo comprobé en este Mac con el estado real restaurado: la calibración congelada sigue siendo válida dentro del contenedor, la web consulta y calcula escenarios con el operador restaurado y las órdenes al motor se rechazan con su motivo. El procedimiento está en [reproducción y entrega](reproduccion-y-entrega.md#despliegue-de-consulta-con-docker).
+Por eso añadí `compose.yaml` con la web, Prometheus y la API en modo consulta (`TWIN_READ_ONLY=1`). En ese modo la API sirve los resultados, la calibración y los escenarios, pero rechaza con `409 read_only_deployment` cualquier orden que necesite el motor y no reserva ni reconcilia el proceso de inferencia. El estado se carga en un volumen desde una copia de `backup_state.py`. Lo comprobé en este Mac con el estado real restaurado: la calibración congelada sigue siendo válida dentro del contenedor, la web consulta y calcula escenarios con el operador restaurado y las órdenes al motor se rechazan con su motivo. El procedimiento está en [reproducción y entrega](../entrega/reproduccion-y-entrega.md#despliegue-de-consulta-con-docker).

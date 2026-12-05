@@ -4,7 +4,7 @@ Este bloque evalúa una sola vez el gemelo congelado en CP-08 sobre la partició
 
 ## Protocolo y ejecución
 
-El protocolo fijado en [test-protocol.json](../config/test-protocol.json) y [test-loads.json](../config/test-loads.json) define 16 ensayos pareados (dos días, cuatro regímenes y ambos perfiles con orden invertido entre días) y dos ejecuciones en vivo (`test-day2-high-low` y `test-day2-medium`) que arrancan en `serial` y aplican la decisión de la primera previsión mediante la confirmación compartida.
+El protocolo fijado en [test-protocol.json](../../config/test-protocol.json) y [test-loads.json](../../config/test-loads.json) define 16 ensayos pareados (dos días, cuatro regímenes y ambos perfiles con orden invertido entre días) y dos ejecuciones en vivo (`test-day2-high-low` y `test-day2-medium`) que arrancan en `serial` y aplican la decisión de la primera previsión mediante la confirmación compartida.
 
 Los 16 ensayos pareados y las 2 ejecuciones en vivo completaron con `valid_replay` verdadero, contadores de motor coincidentes y cero disparos de la guardia de memoria. En los 16 ensayos pareados el retraso P95 de emisión quedó entre 2,32 y 2,40 ms (máximo 8,80 ms) y el pico de peticiones cliente en vuelo entre 6 y 12.
 

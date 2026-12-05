@@ -4,7 +4,7 @@ Este bloque cierra el proyecto con lo necesario para levantar la aplicación des
 
 ## Instalación desde cero
 
-El entorno nativo requiere un Mac con Apple Silicon, macOS 15 o superior y las versiones fijadas en [runtime-versions.json](../config/runtime-versions.json): Python 3.12.5 arm64, `uv` 0.11.13, Node 24.21.0 y `pnpm` 10.30.3. Todas las pruebas con el motor local se han ejecutado en un MacBook Pro M4 Pro con 24 GB de memoria unificada.
+El entorno nativo requiere un Mac con Apple Silicon, macOS 15 o superior y las versiones fijadas en [runtime-versions.json](../../config/runtime-versions.json): Python 3.12.5 arm64, `uv` 0.11.13, Node 24.21.0 y `pnpm` 10.30.3. Todas las pruebas con el motor local se han ejecutado en un MacBook Pro M4 Pro con 24 GB de memoria unificada.
 
 Para preparar la aplicación, el acceso de operadores y las comprobaciones base desde la raíz del repositorio:
 
@@ -29,7 +29,7 @@ uv run --locked python scripts/download_trace.py
 uv run --locked python scripts/prepare_traces.py --output data/prepared/azure-conversation-cp04-v1
 ```
 
-`setup_inference.py` crea `.local/venvs/inference` desde `config/inference.lock` y comprueba que `vllm_metal` se activa sobre MLX. `download_models.py` verifica por SHA-256 el snapshot de [inference-selection.json](../config/inference-selection.json) (`mlx-community/Qwen3-8B-4bit`). `download_trace.py` y `prepare_traces.py` comprueban Conversation 2024 y generan las cargas deterministas con sus manifiestos de exclusiones; las campañas completas de calibración y test se preparan con `scripts/campaign.py prepare`.
+`setup_inference.py` crea `.local/venvs/inference` desde `config/inference.lock` y comprueba que `vllm_metal` se activa sobre MLX. `download_models.py` verifica por SHA-256 el snapshot de [inference-selection.json](../../config/inference-selection.json) (`mlx-community/Qwen3-8B-4bit`). `download_trace.py` y `prepare_traces.py` comprueban Conversation 2024 y generan las cargas deterministas con sus manifiestos de exclusiones; las campañas completas de calibración y test se preparan con `scripts/campaign.py prepare`.
 
 ## Arranque y parada
 
@@ -51,7 +51,7 @@ Sirve Qwen3.5-2B (GGUF `Q4_K_M`) con llama.cpp en `127.0.0.1:8090`, limitado a d
 
 ## Cómo se guarda y se restaura el estado
 
-Copiar a mano una base SQLite en modo WAL puede dejarla incompleta o mezclarla con ficheros `-wal` y `-shm` de otro momento. Por eso [backup_state.py](../scripts/backup_state.py) toma las copias de `storage/auth.sqlite` y `storage/experiments/experiments.sqlite` mediante `sqlite3.backup()` en formato autocontenido y las empaqueta en un `.tar.gz` (`0600`) junto con `storage/calibration/`, `storage/campaigns/`, `storage/evaluations/`, `storage/scenarios/` y `storage/experiments/runs/`. Dentro guarda un `manifest.json` con la fecha UTC, el tamaño y SHA-256 de cada archivo y el recuento de filas por tabla.
+Copiar a mano una base SQLite en modo WAL puede dejarla incompleta o mezclarla con ficheros `-wal` y `-shm` de otro momento. Por eso [backup_state.py](../../scripts/backup_state.py) toma las copias de `storage/auth.sqlite` y `storage/experiments/experiments.sqlite` mediante `sqlite3.backup()` en formato autocontenido y las empaqueta en un `.tar.gz` (`0600`) junto con `storage/calibration/`, `storage/campaigns/`, `storage/evaluations/`, `storage/scenarios/` y `storage/experiments/runs/`. Dentro guarda un `manifest.json` con la fecha UTC, el tamaño y SHA-256 de cada archivo y el recuento de filas por tabla.
 
 El archivo `.env` queda fuera por defecto para no mezclar secretos con datos de estado; si se necesita incluirlo, hay que indicarlo con `--include-env`. Tampoco entran los pesos del modelo, las trazas de Azure ni el TSDB de Prometheus (`storage/prometheus/`, con retención de 7 días o 1 GB), porque se reconstruyen desde sus manifiestos fijados. Tanto la copia como la restauración se niegan a ejecutarse si existe un bloqueo activo en `stack.lock`, `inference-job.lock` o `coordinator.lock`.
 
@@ -74,11 +74,11 @@ Antes de tocar el destino, `restore` comprueba todos los hashes del manifiesto, 
 | Cambio de `TWIN_INTERNAL_TOKEN` | Volver a ejecutar `python3 scripts/setup.py` para resincronizar `.local/runtime/metrics-token` y reiniciar el stack. |
 | Revocación o alta de un operador | `pnpm --dir web auth revoke` o `grant` actualiza `twin_operator` y elimina al instante las sesiones activas de ese usuario en SQLite. |
 
-La calibración congelada está ligada por SHA-256 en [calibration_status.py](../backend/twin/calibration_status.py) a `config/inference-selection.json` y a los cinco archivos del modelo (`calibration_features.py`, `calibration_model.py`, `calibration_dataset.py`, `scripts/calibrate_profiles.py` y `config/calibration-reference.json`). Si cambia cualquiera de esos archivos, el modelo, el contexto, la versión de Metal/MLX o el hardware del equipo, Gemelo deja de dar la referencia por válida y hay que repetir calibración, ajuste y evaluación sobre un test independiente nuevo.
+La calibración congelada está ligada por SHA-256 en [calibration_status.py](../../backend/twin/calibration_status.py) a `config/inference-selection.json` y a los cinco archivos del modelo (`calibration_features.py`, `calibration_model.py`, `calibration_dataset.py`, `scripts/calibrate_profiles.py` y `config/calibration-reference.json`). Si cambia cualquiera de esos archivos, el modelo, el contexto, la versión de Metal/MLX o el hardware del equipo, Gemelo deja de dar la referencia por válida y hay que repetir calibración, ajuste y evaluación sobre un test independiente nuevo.
 
 ## Despliegue de consulta con Docker
 
-En macOS, Docker Desktop ejecuta los contenedores dentro de una máquina virtual Linux sin acceso a la GPU Metal, así que `vLLM-Metal` no puede correr en un contenedor aunque el equipo sea idéntico a este MacBook Pro. El trabajador de experimentos tampoco: lanza el motor desde `.local/venvs/inference` y lee la memoria del host con `sysctl vm.swapusage` y `memory_pressure`, que solo existen en macOS. Por eso el motor y el trabajador siguen siendo nativos, y [compose.yaml](../compose.yaml) levanta el resto de la aplicación para consultar resultados en cualquier máquina con Docker:
+En macOS, Docker Desktop ejecuta los contenedores dentro de una máquina virtual Linux sin acceso a la GPU Metal, así que `vLLM-Metal` no puede correr en un contenedor aunque el equipo sea idéntico a este MacBook Pro. El trabajador de experimentos tampoco: lanza el motor desde `.local/venvs/inference` y lee la memoria del host con `sysctl vm.swapusage` y `memory_pressure`, que solo existen en macOS. Por eso el motor y el trabajador siguen siendo nativos, y [compose.yaml](../../compose.yaml) levanta el resto de la aplicación para consultar resultados en cualquier máquina con Docker:
 
 - `web`: la aplicación Next.js con Better Auth, publicada en `127.0.0.1:3000`.
 - `api`: el backend Python con `TWIN_READ_ONLY=1`, accesible solo desde la red interna de Compose. Sirve experimentos, ventanas, peticiones, actividad, calibración, previsiones y cambios de perfil registrados, y calcula escenarios sobre la referencia congelada. Rechaza con `409 read_only_deployment` la preparación de cargas, el inicio y la parada de ensayos y los cambios de perfil, y no reserva ni reconcilia el motor.

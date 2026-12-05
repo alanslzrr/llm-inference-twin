@@ -8,7 +8,7 @@ Utilizo [Azure LLM inference trace 2024](https://github.com/Azure/AzurePublicDat
 
 [CC BY 4.0](https://github.com/Azure/AzurePublicDataset/blob/829aa9b8d1eb47554f215c7702b3c53e95ff857b/LICENSE). Atribución: Jovan Stojkovic, Chaojie Zhang, Íñigo Goiri, Josep Torrellas y Esha Choukse, *[DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency](https://arxiv.org/abs/2408.00741)*, HPCA 2025.
 
-El [manifiesto de fuente](../config/azure-trace-source.json) fija URL, identificador del asset, tamaño y SHA-256 publicado por GitHub. La revisión Git identifica la descripción y la licencia; el CSV se identifica por su propio hash:
+El [manifiesto de fuente](../../config/azure-trace-source.json) fija URL, identificador del asset, tamaño y SHA-256 publicado por GitHub. La revisión Git identifica la descripción y la licencia; el CSV se identifica por su propio hash:
 
 ```text
 AzureLLMInferenceTrace_conv_1week.csv
@@ -32,11 +32,11 @@ El contexto probado de Qwen3 es 2048. Admito solo pares con entrada y salida pos
 
 La exclusión del **34,3767 %** modifica tanto las longitudes como la llegada ofrecida. El P95 del número de llegadas por segundo pasa de 71 a 48. Por ello, la población inicial de estudio será **el subconjunto Conversation compatible con contexto 2048**, con las exclusiones visibles. No se extrapolarán sus resultados al conjunto completo ni a las peticiones largas. Ampliar el contexto requiere volver a probar memoria y perfiles; no se considera validado por preparar estas trazas.
 
-Los histogramas de longitudes, medias, máximos, empates y conteos en buckets de 1 y 300 segundos están en el [resumen versionado](azure-trace-results.json), por población y partición. Los buckets incluyen los vacíos y se anclan al comienzo del intervalo; un último bucket parcial conserva su conteo, sin presentarlo como una ventana completa. Estos percentiles describen **llegadas**, no TTFT ni rendimiento del servidor.
+Los histogramas de longitudes, medias, máximos, empates y conteos en buckets de 1 y 300 segundos están en el [resumen versionado](resultados/azure-trace-results.json), por población y partición. Los buckets incluyen los vacíos y se anclan al comienzo del intervalo; un último bucket parcial conserva su conteo, sin presentarlo como una ventana completa. Estos percentiles describen **llegadas**, no TTFT ni rendimiento del servidor.
 
 ## Separación temporal y cargas iniciales
 
-El [plan](../config/azure-trace-plan.json) divide el periodo en bloques contiguos, sin solapamientos:
+El [plan](../../config/azure-trace-plan.json) divide el periodo en bloques contiguos, sin solapamientos:
 
 | Uso reservado | Intervalo UTC, fin exclusivo | Peticiones originales | Compatibles |
 |---|---|---:|---:|

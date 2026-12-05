@@ -65,7 +65,7 @@ Las fases automáticas conservan el actor que inició el ensayo; una petición d
 
 Pasan **117 pruebas Python, 10 de navegador y el recorrido nativo**, además de Ruff, formato, contratos, TypeScript y build. La cobertura incluye idempotencia concurrente, rollback, eventos inmutables, paginación, permisos, origen, recuperación, reintento tras recargar y rechazo definitivo. Se revisaron capturas de escritorio y móvil y no se detectaron violaciones en las comprobaciones de accesibilidad.
 
-Los [resultados estructurados](experiment-coordination-results.json) conservan cuatro intentos:
+Los [resultados estructurados](resultados/experiment-coordination-results.json) conservan cuatro intentos:
 
 | Ejecución | Resultado | Evidencia |
 |---|---|---|

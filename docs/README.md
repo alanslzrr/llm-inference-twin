@@ -1,24 +1,43 @@
 # Documentación del proyecto
 
-1. [Requisitos y pantallas](requisitos-y-pantallas.md): qué muestra cada sección, acciones y reglas; punto de partida para los diagramas.
-2. [Diagramas](diagramas.md): navegación, casos de uso descritos, recorrido del operador, secuencias y estados en Mermaid.
-3. [Decisiones](key-decisions.md): alcance, stack y motivos de elección.
-4. [Alcance y viabilidad](alcance-y-viabilidad.md): contratos técnicos, medición y ensayos pendientes.
-5. [Recursos](Resources.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
-6. [Entorno y contratos](entorno-y-contratos.md): base de implementación, versiones, preparación, API y persistencia por fase.
-7. [Diseño y acceso](diseno-y-acceso.md): sistema visual, navegación, Better Auth, SQLite y administración de operadores.
-8. [Piloto de inferencia](piloto-inferencia.md): selección de Qwen3, comparación de candidatos, admisión por memoria y límites de CP-03.
-9. [Preparación de Azure](trazas-azure.md): fuente fijada, inspección completa, población compatible, particiones y cargas reproducibles de CP-04.
-10. [Replay y medición](replay-y-medicion.md): programación abierta, streaming verificado, agregación y ensayos nativos de CP-05.
-11. [Coordinación de experimentos](coordinacion-experimentos.md): persistencia, idempotencia, autorización web, parada y recuperación de CP-06.
+La documentación está agrupada en cuatro carpetas, en el orden en que se fue escribiendo: primero qué se quería construir, luego cómo se construyó por fases, después cómo se instala y entrega, y por último cómo lo evaluaron otras personas.
 
-12. [Observación y resultados](observacion-y-resultados.md): estado actual, ventanas históricas, filtros, navegación contextual y evidencia de CP-07.
+## [Planteamiento](planteamiento/)
 
-13. [Campaña y calibración](campana-y-calibracion.md): protocolo de CP-08, referencia del planificador, evaluación causal/oráculo y resultados de la campaña.
+Qué hace la aplicación y por qué tiene esa forma, antes de entrar en la implementación.
 
-14. [Escenarios y recomendaciones](escenarios-y-recomendaciones.md): cálculo, regla de recomendación y resultados de CP-09.
+- [Requisitos y pantallas](planteamiento/requisitos-y-pantallas.md): qué muestra cada sección, acciones y reglas; punto de partida para los diagramas.
+- [Diagramas](planteamiento/diagramas.md): navegación, casos de uso descritos, recorrido del operador, secuencias, estados y arquitectura en Mermaid.
+- [Alcance y viabilidad](planteamiento/alcance-y-viabilidad.md): contratos técnicos, medición y ensayos pendientes.
+- [Recursos](planteamiento/recursos.md): fuentes oficiales de Azure y vLLM y su uso en el proyecto.
 
-15. [Cambio autorizado de perfil](cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
+## [Desarrollo](desarrollo/)
 
-16. [Test final y aceptación](test-final-y-aceptacion.md): evaluación única del test reservado, previsión en frontera, comparación de políticas y resultados de CP-11.
-17. [Reproducción y entrega](reproduccion-y-entrega.md): instalación desde cero, arranque y parada, copia y restauración del estado, recuperación, demostración y trazabilidad RF-01–RF-12 de CP-12.
+Cómo se construyó, fase a fase de CP-01 a CP-11. Cada documento explica qué se hizo en la fase, cómo se comprobó y con qué resultados.
+
+- [Decisiones](desarrollo/decisiones.md): alcance, stack y motivos de cada elección, con enlaces a la fase donde se aplicó.
+- [Entorno y contratos](desarrollo/entorno-y-contratos.md): base de implementación, versiones, preparación, API y persistencia de CP-01.
+- [Diseño y acceso](desarrollo/diseno-y-acceso.md): sistema visual, navegación, Better Auth, SQLite y administración de operadores de CP-02.
+- [Piloto de inferencia](desarrollo/piloto-inferencia.md): selección de Qwen3, comparación de candidatos, admisión por memoria y límites de CP-03.
+- [Preparación de Azure](desarrollo/trazas-azure.md): fuente fijada, inspección completa, población compatible, particiones y cargas reproducibles de CP-04.
+- [Replay y medición](desarrollo/replay-y-medicion.md): programación abierta, streaming verificado, agregación y ensayos nativos de CP-05.
+- [Coordinación de experimentos](desarrollo/coordinacion-experimentos.md): persistencia, idempotencia, autorización web, parada y recuperación de CP-06.
+- [Observación y resultados](desarrollo/observacion-y-resultados.md): estado actual, ventanas históricas, filtros, navegación contextual y evidencia de CP-07.
+- [Campaña y calibración](desarrollo/campana-y-calibracion.md): protocolo de CP-08, referencia del planificador, evaluación causal/oráculo y resultados de la campaña.
+- [Escenarios y recomendaciones](desarrollo/escenarios-y-recomendaciones.md): cálculo, regla de recomendación y resultados de CP-09.
+- [Cambio autorizado de perfil](desarrollo/cambio-de-perfil.md): revalidación, pausa y reinicio verificado, evaluación posterior y resultados de CP-10.
+- [Test final y aceptación](desarrollo/test-final-y-aceptacion.md): evaluación única del test reservado, previsión en frontera, comparación de políticas y resultados de CP-11.
+
+En [desarrollo/resultados](desarrollo/resultados/) están los resúmenes en JSON de CP-03 a CP-08. Cada uno está enlazado desde el documento de su fase.
+
+## [Entrega](entrega/)
+
+Cómo se instala, arranca, copia y demuestra el proyecto terminado.
+
+- [Reproducción y entrega](entrega/reproduccion-y-entrega.md): instalación desde cero, arranque y parada, copia y restauración del estado, recuperación, despliegue de consulta con Docker, asistente de consulta, demostración y trazabilidad RF-01–RF-12 de CP-12.
+
+## [Evaluación](evaluacion/)
+
+Material usado para que otras personas valoraran la interfaz.
+
+- [Cuestionario](evaluacion/cuestionario.md): preguntas sobre capturas reales de la aplicación. Las capturas están en [evaluacion/capturas](evaluacion/capturas/).

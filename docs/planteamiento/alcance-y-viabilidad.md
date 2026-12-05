@@ -2,7 +2,7 @@
 
 **Revisión técnica inicial: 22 de septiembre de 2026. Repaso funcional: 26 de octubre de 2026.**
 
-En este informe desarrollo el alcance del gemelo, la viabilidad de las herramientas y el plan de ensayos. Las decisiones están recogidas en [el registro de decisiones](key-decisions.md). El proyecto se encuentra en fase de diseño y validación documental; los resultados experimentales se obtendrán durante la implementación.
+En este informe desarrollo el alcance del gemelo, la viabilidad de las herramientas y el plan de ensayos. Las decisiones están recogidas en [el registro de decisiones](../desarrollo/decisiones.md). El proyecto se encuentra en fase de diseño y validación documental; los resultados experimentales se obtendrán durante la implementación.
 
 ## 1. Propósito y estado del proyecto
 
