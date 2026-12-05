@@ -88,6 +88,9 @@ def test_streams_text_grounded_on_the_twin_records(monkeypatch, quiet_context):
     assert events[-1] == {"type": "done", "sources": ["Últimos ensayos"]}
     system = seen[0]["messages"][0]["content"]
     assert "hechos de prueba" in system and "No inventes cifras" in system
+    assert all(text in system for text in assistant.PAGES.values())
+    question = seen[0]["messages"][-1]["content"]
+    assert question == "Estoy en la sección Servicio. ¿Qué perfil recomiendas?"
     assert "tools" not in seen[0]
 
 
@@ -201,3 +204,12 @@ def test_question_contract_limits_history_and_pages():
             page="resumen",
             history=[{"role": "user", "content": "x"}] * 7,
         )
+
+
+def test_loads_and_reasons_are_written_as_the_interface_shows_them():
+    assert assistant.load_label("test-day2-medium") == "Test día 2 · media"
+    assert assistant.load_label("calibration-high-low") == "Calibración · alta→baja"
+    assert assistant.load_label("calibration-smoke") == "Prueba breve · 500 s"
+    assert assistant.load_label("otra-carga") == "otra-carga"
+    reason = "Worker absent; engine port verified free. No automatic replay."
+    assert "Worker" not in assistant.es(reason)

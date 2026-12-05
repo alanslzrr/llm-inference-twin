@@ -29,26 +29,41 @@ from twin.scenarios import ScenarioRequest, calculate, recent, sources
 
 Page = Literal["resumen", "servicio", "flujo", "experimentos", "gemelo", "actividad"]
 
+# What each section of the interface shows, with the panel names the operator sees. Without it
+# the model invents sections when asked where to find something.
 PAGES = {
-    "resumen": "Resumen: estado del motor y resultados por ventana del último ensayo.",
-    "servicio": "Servicio: configuración, perfiles, previsión de la próxima ventana y cambio "
-    "de perfil.",
-    "flujo": "Flujo: paso de las peticiones por la cola, el motor y las respuestas.",
-    "experimentos": "Experimentos: preparar, lanzar y revisar ensayos con cargas de la traza.",
-    "gemelo": "Gemelo: simulador de escenarios y calibración del modelo.",
-    "actividad": "Actividad: registro de cada acción con su actor y su resultado.",
+    "resumen": "Resumen: estado del motor y del gemelo, y en Resultados las ventanas medidas del "
+    "último ensayo.",
+    "servicio": "Servicio: previsión de la próxima ventana y recomendación vigente en Cambio de "
+    "perfil, además de Configuración del motor y Perfiles.",
+    "flujo": "Flujo: escena de las peticiones por la cola, el motor y las respuestas, en vivo o "
+    "reproduciendo un ensayo terminado.",
+    "experimentos": "Experimentos: Nuevo experimento para preparar y lanzar un ensayo, Ejecución "
+    "para seguirlo e Historial con todos los ensayos y filtros. Al abrir un ensayo se ven sus "
+    "ventanas y el TTFT de cada petición.",
+    "gemelo": "Gemelo: Simulador de escenarios para calcular a mano qué pasaría con otra carga, "
+    "historial de escenarios, y Calibración y validación.",
+    "actividad": "Actividad: registro de cada acción con su fecha, actor y resultado, incluidos "
+    "los cambios de perfil.",
 }
 
 SYSTEM = """Eres el asistente de consulta de LLM Inference Twin, un gemelo digital de un servicio \
 local de inferencia. Respondes a un operador técnico en español, en tres frases como máximo y \
 solo sobre lo que pregunta.
-Usa solo los DATOS de abajo y los resultados de la herramienta. Si un dato no aparece, dilo. \
-No inventes cifras ni tendencias. Da las cifras con su unidad. Si el gemelo responde \
-«no evaluable», di que no puede estimarlo y por qué.
+Usa solo las SECCIONES y los DATOS de abajo y los resultados de la herramienta. Si un dato no \
+aparece, dilo. No inventes cifras ni tendencias. Da las cifras con su unidad. Si el gemelo \
+responde «no evaluable», di que no puede estimarlo y por qué.
+Si preguntan dónde ver algo, nombra la sección que lo muestra. No nombres secciones, pestañas \
+ni menús que no estén en SECCIONES.
 Si preguntan qué pasaría con más o menos carga, usa la herramienta calcular_escenario.
+
+SECCIONES
+{guide}
 
 DATOS
 {facts}"""
+
+GUIDE = "\n".join(f"- {text}" for text in PAGES.values())
 
 PROJECT = [
     "Motor: Qwen3-8B-4bit sobre vLLM-Metal en un MacBook Pro M4 Pro con 24 GiB. "
@@ -112,7 +127,10 @@ LOAD_QUESTION = re.compile(
     r"carga|llegad|tr[aá]fico|petici|duplic|tripl|mitad|doble|escenario|aument|reduc", re.I
 )
 
-LOADS = {"tuning": "ajuste", "calibration": "calibración", "test": "test"}
+# Load names as the interface writes them: "test-day2-medium" is "Test día 2 · media".
+STAGES = {"admission": "Admisión", "calibration": "Calibración", "tuning": "Ajuste", "test": "Test"}
+LEVELS = {"low": "baja", "medium": "media", "high": "alta", "high-low": "alta→baja"}
+LOAD_NAME = re.compile(r"([a-z]+)-(?:day(\d+)-)?(low|medium|high|high-low)")
 
 # The small model reads plain Spanish far better than the internal codes.
 TEXT = {
@@ -141,6 +159,19 @@ TEXT = {
     "arrival_rate": "ritmo de llegadas",
     "input_tokens_per_second": "tokens de entrada por segundo",
     "output_tokens_per_second": "tokens de salida por segundo",
+    # Reasons the worker records when a run ends; same wording as the Actividad section.
+    "Replay and engine counters verified": "replay y contadores del motor verificados",
+    "Replay invalid or engine verification failed; inspect retained evidence": (
+        "replay inválido o verificación del motor fallida"
+    ),
+    "Admissions stopped; emitted requests resolved and engine released": (
+        "envíos detenidos, peticiones resueltas y motor liberado"
+    ),
+    "Engine release not verified": "no se pudo verificar la liberación del motor",
+    "Worker absent; engine port verified free. No automatic replay.": (
+        "el proceso del ensayo desapareció; el puerto del motor quedó libre y no se repitió"
+    ),
+    "SystemExit: 1": "el proceso terminó con error (código 1)",
 }
 
 
@@ -179,9 +210,14 @@ def seconds(ms):
 
 def load_label(name):
     if not name:
-        return "carga sin nombre"
-    head, _, rest = name.partition("-")
-    return f"{LOADS.get(head, head)} {rest}".strip()
+        return "carga registrada"
+    if name == "calibration-smoke":
+        return "Prueba breve · 500 s"
+    match = LOAD_NAME.fullmatch(name)
+    if not match:
+        return name
+    stage, day, level = match.groups()
+    return f"{STAGES.get(stage, stage)}{f' día {day}' if day else ''} · {LEVELS[level]}"
 
 
 def stamp(value):
@@ -200,7 +236,7 @@ def experiment_line(item):
     if p95 is not None:
         line += f" · P95 global {seconds(p95)}"
     if item["state"] in ("failed", "interrupted", "cancelled") and item.get("reason"):
-        line += f" · motivo: {item['reason']}"
+        line += f" · motivo: {es(item['reason'])}"
     return line
 
 
@@ -291,10 +327,14 @@ def scenario_line(scenario):
     )
 
 
-def context(coordinator, page):
-    """Plain facts for the prompt and the labels of what the answer can rest on."""
+def context(coordinator):
+    """Plain facts for the prompt and the labels of what the answer can rest on.
+
+    They do not depend on the section, so the system prompt only changes when the records do
+    and llama.cpp can reuse it: about 15 s of prompt processing on CPU becomes 0.3 s.
+    """
     store = coordinator.store
-    lines = [*PROJECT, f"El operador está en la sección {PAGES[page]}", "Ensayo en curso: ninguno."]
+    lines = [*PROJECT, "Ensayo en curso: ninguno."]
     labels = []
     experiments = query_page(store, "experiments", limit=5)["items"]
     if experiments:
@@ -318,6 +358,11 @@ def context(coordinator, page):
             + ", ".join(f"{n} {es(state)}{'s' if n != 1 else ''}" for state, n in states.items())
             + "."
         )
+        # Counting them is not enough: asked "what failed today", the model answered "nothing".
+        unfinished = [e for e in day if e["state"] in ("failed", "interrupted", "cancelled")]
+        if unfinished:
+            lines.append("Ensayos de hoy que no terminaron bien:")
+            lines += [experiment_line(e) for e in unfinished[:8]]
     changes = store.changes(3, None)
     if changes:
         labels.append("cambios de perfil")
@@ -447,11 +492,13 @@ async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[b
         yield event("delta", text=REFUSAL)
         yield event("done", sources=[])
         return
-    facts, labels = await asyncio.to_thread(context, coordinator, body.page)
+    facts, labels = await asyncio.to_thread(context, coordinator)
+    section = PAGES[body.page].split(":")[0]
     messages = [
-        {"role": "system", "content": SYSTEM.format(facts=facts)},
+        {"role": "system", "content": SYSTEM.format(guide=GUIDE, facts=facts)},
         *[turn.model_dump() for turn in body.history],
-        {"role": "user", "content": body.question},
+        # The section travels with the question to keep the system prompt identical.
+        {"role": "user", "content": f"Estoy en la sección {section}. {body.question}"},
     ]
     try:
         async with client() as http:
