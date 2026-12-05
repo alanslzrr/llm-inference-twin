@@ -112,7 +112,10 @@ LOAD_QUESTION = re.compile(
     r"carga|llegad|tr[aá]fico|petici|duplic|tripl|mitad|doble|escenario|aument|reduc", re.I
 )
 
-LOADS = {"tuning": "ajuste", "calibration": "calibración", "test": "test"}
+# Load names as the interface writes them: "test-day2-medium" is "Test día 2 · media".
+STAGES = {"admission": "Admisión", "calibration": "Calibración", "tuning": "Ajuste", "test": "Test"}
+LEVELS = {"low": "baja", "medium": "media", "high": "alta", "high-low": "alta→baja"}
+LOAD_NAME = re.compile(r"([a-z]+)-(?:day(\d+)-)?(low|medium|high|high-low)")
 
 # The small model reads plain Spanish far better than the internal codes.
 TEXT = {
@@ -141,6 +144,19 @@ TEXT = {
     "arrival_rate": "ritmo de llegadas",
     "input_tokens_per_second": "tokens de entrada por segundo",
     "output_tokens_per_second": "tokens de salida por segundo",
+    # Reasons the worker records when a run ends; same wording as the Actividad section.
+    "Replay and engine counters verified": "replay y contadores del motor verificados",
+    "Replay invalid or engine verification failed; inspect retained evidence": (
+        "replay inválido o verificación del motor fallida"
+    ),
+    "Admissions stopped; emitted requests resolved and engine released": (
+        "envíos detenidos, peticiones resueltas y motor liberado"
+    ),
+    "Engine release not verified": "no se pudo verificar la liberación del motor",
+    "Worker absent; engine port verified free. No automatic replay.": (
+        "el proceso del ensayo desapareció; el puerto del motor quedó libre y no se repitió"
+    ),
+    "SystemExit: 1": "el proceso terminó con error (código 1)",
 }
 
 
@@ -179,9 +195,14 @@ def seconds(ms):
 
 def load_label(name):
     if not name:
-        return "carga sin nombre"
-    head, _, rest = name.partition("-")
-    return f"{LOADS.get(head, head)} {rest}".strip()
+        return "carga registrada"
+    if name == "calibration-smoke":
+        return "Prueba breve · 500 s"
+    match = LOAD_NAME.fullmatch(name)
+    if not match:
+        return name
+    stage, day, level = match.groups()
+    return f"{STAGES.get(stage, stage)}{f' día {day}' if day else ''} · {LEVELS[level]}"
 
 
 def stamp(value):
@@ -200,7 +221,7 @@ def experiment_line(item):
     if p95 is not None:
         line += f" · P95 global {seconds(p95)}"
     if item["state"] in ("failed", "interrupted", "cancelled") and item.get("reason"):
-        line += f" · motivo: {item['reason']}"
+        line += f" · motivo: {es(item['reason'])}"
     return line
 
 
