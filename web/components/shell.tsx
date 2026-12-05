@@ -14,6 +14,7 @@ import { useContextLink } from "../lib/observation";
 import { Alert } from "./ui/alert";
 import { ThemeSwitch } from "./ui/theme-switch";
 import { Logout } from "./logout";
+import { Assistant } from "./assistant";
 
 const navigation = [
   { href: "/resumen", label: "Resumen", icon: LayoutGrid },
@@ -135,6 +136,7 @@ export function Shell({
         </Alert>
         {children}
       </main>
+      <Assistant />
     </div>
   );
 }
