@@ -5,6 +5,7 @@ name: llm-inference-twin-asistente
 services:
   asistente:
     image: ghcr.io/ggml-org/llama.cpp:server-b11913
+    # La primera vez descarga el modelo de Hugging Face y lo guarda en el volumen.
     command:
       - -hf
       - unsloth/Qwen3.5-2B-GGUF:Q4_K_M
@@ -20,8 +21,10 @@ services:
       LLAMA_CACHE: /modelos
     volumes:
       - modelos:/modelos
+    # Solo en loopback: la API lo consulta en TWIN_ASSISTANT_URL.
     ports:
       - "127.0.0.1:8090:8080"
+    # Dos núcleos y 3 GB dejan el resto del Mac para el motor y el trabajador.
     cpus: 2
     mem_limit: 3g
     restart: unless-stopped

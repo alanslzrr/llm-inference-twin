@@ -54,6 +54,11 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+/**
+ * Floating island to ask the twin about its own records. It is mounted once in the shell, so
+ * the conversation survives navigation, and the current section picks the suggestions. While an
+ * experiment runs the input is disabled; the API refuses as well, this only says so earlier.
+ */
 export function Assistant() {
   const pathname = usePathname();
   const page = pageOf(pathname);
@@ -63,6 +68,7 @@ export function Assistant() {
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Polls only while the island is open.
   const live = useRead<Observation>(open ? "/api/observation" : null, 5000);
   const running = Boolean(live.data?.active_experiment_id);
 
@@ -75,11 +81,13 @@ export function Assistant() {
     trigger.current?.focus();
   }
 
+  /** Applies a stream event to the assistant turn being written, always the last one. */
   function update(change: (turn: Turn) => Turn) {
     setTurns((all) => [...all.slice(0, -1), change(all[all.length - 1])]);
   }
 
   async function ask(question: string) {
+    // The API accepts six turns at most; failed answers would only confuse the model.
     const history = turns
       .filter((t) => !t.failed && t.content)
       .slice(-6)
@@ -107,6 +115,7 @@ export function Assistant() {
         }));
         return;
       }
+      // NDJSON: one event per line; a chunk may end in the middle of a line.
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let pending = "";
       for (;;) {
