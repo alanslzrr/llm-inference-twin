@@ -444,15 +444,21 @@ flowchart TB
         Worker -->|Previsión en frontera| Gemelo
         Worker --> Logs[("Registros por ejecución<br/>eventos y ciclo de vida")]
         API -->|Lee| Logs
+        API --> Asistente["Asistente de consulta<br/>contexto de los registros"]
+        Asistente -->|Escenario de carga| Gemelo
     end
     subgraph Activo["Activo y observación"]
         direction LR
         Motor["vLLM-Metal · MLX<br/>Qwen3-8B-4bit"]
         Prom["Prometheus"] -->|Recoge métricas| Motor
     end
+    subgraph Consulta["Contenedor del asistente · solo CPU"]
+        Pequeno["Qwen3.5-2B · llama.cpp"]
+    end
+    Asistente -->|Solo sin ensayo en curso| Pequeno
     Worker -->|Arranca, carga y reinicia| Motor
     API -->|Observa| Motor
     Prom -->|Recoge métricas| API
 ```
 
-El navegador solo habla con la web. Su capa servidor comprueba la sesión y el permiso de operador y reenvía a la API únicamente las rutas permitidas, con el secreto interno y la identidad del actor. La API atiende consultas y órdenes; el coordinador guarda cada experimento en SQLite y lanza el trabajador, que es el único proceso que arranca, carga y reinicia el motor y que pide la previsión al simulador en cada frontera de ventana. Prometheus recoge las métricas del motor y de la API.
+El navegador solo habla con la web. Su capa servidor comprueba la sesión y el permiso de operador y reenvía a la API únicamente las rutas permitidas, con el secreto interno y la identidad del actor. La API atiende consultas y órdenes; el coordinador guarda cada experimento en SQLite y lanza el trabajador, que es el único proceso que arranca, carga y reinicia el motor y que pide la previsión al simulador en cada frontera de ventana. Prometheus recoge las métricas del motor y de la API. El asistente de consulta forma parte de la API: cuando no hay ningún ensayo en curso, reúne los registros del gemelo y pregunta a un modelo pequeño que corre en su propio contenedor solo con CPU, así que no compite con el motor que se mide. Su única herramienta es el simulador de escenarios.
