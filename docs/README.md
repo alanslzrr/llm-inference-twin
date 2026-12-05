@@ -34,6 +34,7 @@ En [desarrollo/resultados](desarrollo/resultados/) están los resúmenes en JSON
 
 Cómo se instala, arranca, copia y demuestra el proyecto terminado.
 
+- [Galería de la interfaz](entrega/galeria.md): una captura por sección de la aplicación web con lo que muestra cada una.
 - [Reproducción y entrega](entrega/reproduccion-y-entrega.md): instalación desde cero, arranque y parada, copia y restauración del estado, recuperación, despliegue de consulta con Docker, asistente de consulta, demostración y trazabilidad RF-01–RF-12 de CP-12.
 
 ## [Evaluación](evaluacion/)
