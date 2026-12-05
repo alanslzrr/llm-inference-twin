@@ -339,6 +339,11 @@ def context(coordinator, page):
             + ", ".join(f"{n} {es(state)}{'s' if n != 1 else ''}" for state, n in states.items())
             + "."
         )
+        # Counting them is not enough: asked "what failed today", the model answered "nothing".
+        unfinished = [e for e in day if e["state"] in ("failed", "interrupted", "cancelled")]
+        if unfinished:
+            lines.append("Ensayos de hoy que no terminaron bien:")
+            lines += [experiment_line(e) for e in unfinished[:8]]
     changes = store.changes(3, None)
     if changes:
         labels.append("cambios de perfil")
