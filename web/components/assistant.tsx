@@ -2,9 +2,10 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { MessageCircleQuestion, X } from "lucide-react";
+import { MessageCircleQuestion, Plus, X } from "lucide-react";
 import { useRead, type Observation } from "../lib/observation";
 import { Bubble, ChatInput, ChatScroller } from "./ui/chat";
+import { SegmentedControl } from "./ui/segmented-control";
 import styles from "./assistant.module.css";
 
 type Page =
@@ -22,6 +23,39 @@ type Turn = {
   status?: string;
   failed?: boolean;
 };
+
+type Conversation = { id: string; updated: number; turns: Turn[] };
+
+/** Conversations kept per browser and operator; the oldest beyond this limit are dropped. */
+const KEEP = 20;
+
+function load(key: string): Conversation[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function save(key: string, conversations: Conversation[]) {
+  try {
+    localStorage.setItem(key, JSON.stringify(conversations.slice(0, KEEP)));
+  } catch {
+    // Without storage the conversation still works; it just is not kept.
+  }
+}
+
+function newConversation(): Conversation {
+  return { id: crypto.randomUUID(), updated: Date.now(), turns: [] };
+}
+
+const when = new Intl.DateTimeFormat("es-ES", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const suggestions: Record<Page, string[]> = {
   resumen: [
@@ -58,12 +92,18 @@ function Rich({ text }: { text: string }) {
  * Floating island to ask the twin about its own records. It is mounted once in the shell, so
  * the conversation survives navigation, and the current section picks the suggestions. While an
  * experiment runs the input is disabled; the API refuses as well, this only says so earlier.
+ * Conversations are kept in the browser per operator, so a reload brings back the last one and
+ * Historial lists the earlier ones.
  */
-export function Assistant() {
+export function Assistant({ owner }: { owner: string }) {
   const pathname = usePathname();
   const page = pageOf(pathname);
+  const key = `twin-assistant:${owner}`;
   const [open, setOpen] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const [view, setView] = useState<"chat" | "history">("chat");
+  const [saved, setSaved] = useState<Conversation[]>([]);
+  const [current, setCurrent] = useState<Conversation>(newConversation);
+  const turns = current.turns;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -72,18 +112,55 @@ export function Assistant() {
   const live = useRead<Observation>(open ? "/api/observation" : null, 5000);
   const running = Boolean(live.data?.active_experiment_id);
 
+  // Storage is read after mounting so the server render and the first client render match.
   useEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
+    const stored = load(key);
+    setSaved(stored);
+    if (stored[0]) setCurrent(stored[0]);
+  }, [key]);
+
+  // Saved once each answer ends; failed answers stay out, as they do from the model's history.
+  useEffect(() => {
+    if (busy) return;
+    const kept = current.turns.filter((t) => !t.failed && t.content);
+    if (!kept.length) return;
+    setSaved((all) => {
+      const next = [
+        { ...current, turns: kept.map(({ status: _, ...turn }) => turn) },
+        ...all.filter((c) => c.id !== current.id),
+      ];
+      save(key, next);
+      return next;
+    });
+  }, [busy, current, key]);
+
+  useEffect(() => {
+    if (open && view === "chat") input.current?.focus();
+  }, [open, view]);
 
   function close() {
     setOpen(false);
     trigger.current?.focus();
   }
 
+  function setTurns(change: (all: Turn[]) => Turn[]) {
+    setCurrent((c) => ({ ...c, updated: Date.now(), turns: change(c.turns) }));
+  }
+
   /** Applies a stream event to the assistant turn being written, always the last one. */
   function update(change: (turn: Turn) => Turn) {
     setTurns((all) => [...all.slice(0, -1), change(all[all.length - 1])]);
+  }
+
+  function startNew() {
+    setCurrent(newConversation());
+    setDraft("");
+    setView("chat");
+  }
+
+  function reopen(conversation: Conversation) {
+    setCurrent(conversation);
+    setView("chat");
   }
 
   async function ask(question: string) {
@@ -166,55 +243,106 @@ export function Assistant() {
               <X size={16} strokeWidth={1.75} aria-hidden />
             </button>
           </header>
-          <ChatScroller label="Conversación con el asistente" busy={busy}>
-            {turns.length === 0 && !running && (
-              <div className={styles.suggestions}>
-                {suggestions[page].map((text) => (
-                  <button
-                    key={text}
-                    type="button"
-                    className={styles.suggestion}
-                    disabled={busy}
-                    onClick={() => void ask(text)}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            )}
-            {turns.map((turn, index) => (
-              <Bubble
-                key={index}
-                from={turn.role}
-                tone={turn.failed || (turn.status && !turn.content) ? "muted" : "default"}
-                footer={
-                  turn.sources?.length ? `Datos: ${turn.sources.join(" · ")}` : undefined
-                }
-              >
-                {turn.status && !turn.content ? (
-                  <span className={styles.status}>{turn.status}…</span>
-                ) : (
-                  <Rich text={turn.content} />
-                )}
-              </Bubble>
-            ))}
-          </ChatScroller>
-          {running && (
+          <div className={styles.toolbar}>
+            <SegmentedControl
+              label="Vista del asistente"
+              options={[
+                { value: "chat", label: "Conversación" },
+                { value: "history", label: "Historial" },
+              ]}
+              value={view}
+              onValueChange={(value) => setView(value as "chat" | "history")}
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className={styles.close}
+              aria-label="Nueva conversación"
+              title="Nueva conversación"
+              onClick={startNew}
+              disabled={busy}
+            >
+              <Plus size={16} strokeWidth={1.75} aria-hidden />
+            </button>
+          </div>
+          {view === "history" ? (
+            <ul className={styles.history} aria-label="Conversaciones guardadas">
+              {saved.length === 0 && (
+                <li className={styles.empty}>Aún no hay conversaciones guardadas.</li>
+              )}
+              {saved.map((conversation) => {
+                const asked = conversation.turns.filter((t) => t.role === "user");
+                return (
+                  <li key={conversation.id}>
+                    <button
+                      type="button"
+                      className={styles.entry}
+                      aria-current={conversation.id === current.id || undefined}
+                      onClick={() => reopen(conversation)}
+                    >
+                      <span className={styles.entryTitle}>{asked[0]?.content}</span>
+                      <span className={styles.entryMeta}>
+                        {when.format(conversation.updated)} · {asked.length}{" "}
+                        {asked.length === 1 ? "pregunta" : "preguntas"}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <ChatScroller label="Conversación con el asistente" busy={busy}>
+              {turns.length === 0 && !running && (
+                <div className={styles.suggestions}>
+                  {suggestions[page].map((text) => (
+                    <button
+                      key={text}
+                      type="button"
+                      className={styles.suggestion}
+                      disabled={busy}
+                      onClick={() => void ask(text)}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {turns.map((turn, index) => (
+                <Bubble
+                  key={index}
+                  from={turn.role}
+                  tone={turn.failed || (turn.status && !turn.content) ? "muted" : "default"}
+                  footer={
+                    turn.sources?.length ? `Datos: ${turn.sources.join(" · ")}` : undefined
+                  }
+                >
+                  {turn.status && !turn.content ? (
+                    <span className={styles.status}>{turn.status}…</span>
+                  ) : (
+                    <Rich text={turn.content} />
+                  )}
+                </Bubble>
+              ))}
+            </ChatScroller>
+          )}
+          {view === "chat" && running && (
             <p className={styles.notice} role="status">
               Disponible cuando no haya un ensayo en curso.
             </p>
           )}
-          <ChatInput
-            ref={input}
-            label="Pregunta"
-            placeholder={running ? "Ensayo en curso" : "Escribe una pregunta"}
-            value={draft}
-            onChange={setDraft}
-            onSubmit={() => void ask(draft.trim())}
-            disabled={running}
-            busy={busy}
-            maxLength={500}
-          />
+          {view === "chat" && (
+            <ChatInput
+              ref={input}
+              label="Pregunta"
+              placeholder={running ? "Ensayo en curso" : "Escribe una pregunta"}
+              value={draft}
+              onChange={setDraft}
+              onSubmit={() => void ask(draft.trim())}
+              disabled={running}
+              busy={busy}
+              maxLength={500}
+            />
+          )}
           <p className={styles.disclaimer}>Modelo local en CPU · puede equivocarse</p>
         </section>
       )}
