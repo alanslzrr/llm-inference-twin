@@ -17,6 +17,10 @@ services:
       - "2"
       - --jinja
       - --no-mmproj
+      # llama.cpp guarda por defecto hasta 8 GiB de prompts en RAM; con el límite de 3 GB
+      # el contenedor acababa muerto por memoria tras unas cuantas preguntas.
+      - --cache-ram
+      - "256"
     environment:
       LLAMA_CACHE: /modelos
     volumes:
