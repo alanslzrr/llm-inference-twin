@@ -41,6 +41,14 @@ python3 scripts/stack.py
 
 Next.js queda en `http://127.0.0.1:3000`, la API Python en `http://127.0.0.1:8001` y Prometheus en `http://127.0.0.1:9090`, con registros en `logs/stack-*.log`. El supervisor usa `.local/runtime/stack.lock` para impedir arranques duplicados y rechaza puertos ocupados sin detener procesos ajenos. `Ctrl-C` o `SIGTERM` detienen sus tres grupos de procesos y comprueban que los puertos queden libres; si uno de los servicios cae, el supervisor para el resto.
 
+El asistente de consulta va aparte, en un contenedor que solo usa CPU:
+
+```sh
+docker compose -f docker/asistente.compose.yaml up -d
+```
+
+Sirve Qwen3.5-2B (GGUF `Q4_K_M`) con llama.cpp en `127.0.0.1:8090`, limitado a dos núcleos y 3 GB de memoria, así que no compite con el motor por la GPU. La primera vez descarga el modelo en el volumen `modelos`. La API lo busca en esa dirección, que se puede cambiar con `TWIN_ASSISTANT_URL`; si no responde, el panel lo indica y el resto de la aplicación sigue igual. Mientras hay un ensayo en curso la API rechaza las preguntas, para que el asistente no ocupe CPU durante una medición. `docker compose -f docker/asistente.compose.yaml down` lo detiene y conserva el modelo descargado.
+
 ## Cómo se guarda y se restaura el estado
 
 Copiar a mano una base SQLite en modo WAL puede dejarla incompleta o mezclarla con ficheros `-wal` y `-shm` de otro momento. Por eso [backup_state.py](../scripts/backup_state.py) toma las copias de `storage/auth.sqlite` y `storage/experiments/experiments.sqlite` mediante `sqlite3.backup()` en formato autocontenido y las empaqueta en un `.tar.gz` (`0600`) junto con `storage/calibration/`, `storage/campaigns/`, `storage/evaluations/`, `storage/scenarios/` y `storage/experiments/runs/`. Dentro guarda un `manifest.json` con la fecha UTC, el tamaño y SHA-256 de cada archivo y el recuento de filas por tabla.
@@ -114,6 +122,7 @@ Con `python3 scripts/stack.py` levantado y un operador autorizado:
 3. En Experimentos, preparar una carga revisada (`calibration-smoke` para una prueba corta, o `tuning-medium` / `test-day2-high-low` para el bucle completo), confirmar sus exclusiones, iniciar el ensayo y seguir su progreso, sus ventanas y el detalle por petición, o detenerlo mediante confirmación (`RF-04`–`RF-07`).
 4. En Gemelo, consultar la calibración congelada, calcular un escenario (`+40 %` durante 300 s sobre una carga registrada) y revisar la recomendación o la abstención fuera de dominio (`RF-08`–`RF-10`).
 5. Con un experimento reproduciendo carga, confirmar el cambio de perfil desde Gemelo o Servicio (a partir de un escenario o de una previsión en frontera de ventana), seguir drenaje, reinicio verificado y calentamiento, y reconstruir después la decisión y su evaluación en Actividad (`RF-11`, `RF-12`).
+6. Sin ningún ensayo en curso, abrir «Pregunta al gemelo» con el botón redondo de la esquina inferior derecha y preguntar qué perfil recomienda o qué pasaría si se duplica la carga; la segunda pregunta calcula y guarda un escenario con el gemelo.
 
 ## Trazabilidad de los requisitos
 

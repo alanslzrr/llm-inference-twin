@@ -3,7 +3,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request
+from fastapi.responses import StreamingResponse
 
+from twin.assistant import AssistantQuestion, answer, ensure_ready
 from twin.calibration_status import CalibrationStatus
 from twin.calibration_status import status as calibration_status
 from twin.contracts import ApiError, Operation
@@ -204,6 +206,19 @@ def router(authorize):
     @api.get("/profile-changes/{id}", response_model=ProfileChange)
     def change_detail(id: UUID, request: Request):
         return service(request).store.change(str(id))
+
+    @api.post(
+        "/assistant",
+        response_class=StreamingResponse,
+        responses={200: {"content": {"application/x-ndjson": {}}}},
+    )
+    async def assistant(body: AssistantQuestion, request: Request):
+        coordinator = service(request)
+        await ensure_ready(coordinator)
+        return StreamingResponse(
+            answer(coordinator, body, request.state.actor_id),
+            media_type="application/x-ndjson",
+        )
 
     @api.get("/observation", response_model=Observation)
     def observation(request: Request):
