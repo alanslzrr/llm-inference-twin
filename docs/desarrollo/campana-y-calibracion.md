@@ -4,7 +4,7 @@
 
 ## Diseño fijado antes de las mediciones
 
-La [planificación de cargas](../config/campaign-loads-v1.json) mantiene Conversation, contexto de 2048 tokens, selección Qwen3 y reglas de exclusión de CP-04. El [protocolo de campaña](../config/campaign-protocol-v1.json) utiliza ventanas de 600 segundos y conserva el mínimo de 100 envíos, los límites de emisión, la concurrencia cliente, el timeout y las guardias de memoria del replay.
+La [planificación de cargas](../../config/campaign-loads-v1.json) mantiene Conversation, contexto de 2048 tokens, selección Qwen3 y reglas de exclusión de CP-04. El [protocolo de campaña](../../config/campaign-protocol-v1.json) utiliza ventanas de 600 segundos y conserva el mínimo de 100 envíos, los límites de emisión, la concurrencia cliente, el timeout y las guardias de memoria del replay.
 
 | Etapa | Perfiles | Condiciones | Repeticiones | Ensayos | Replay previsto |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ La calibración exige admisión completada correctamente en ambos perfiles. El a
 
 ## Referencia del servicio y ausencia de información futura
 
-La referencia simula el planificador del motor paso a paso, con la [especificación versionada](../config/calibration-reference.json). En cada paso, las secuencias en ejecución generan un token y el presupuesto restante de 512 tokens se dedica a fragmentos de prefill en orden de llegada. `max_num_seqs` limita las secuencias simultáneas: una en el perfil serial y cuatro en el concurrente. Cada paso cuesta un tiempo fijo más un tiempo por token de prefill. El P95 de TTFT de una ventana depende del orden y la composición de las peticiones que forman la cola; la simulación conserva ambos.
+La referencia simula el planificador del motor paso a paso, con la [especificación versionada](../../config/calibration-reference.json). En cada paso, las secuencias en ejecución generan un token y el presupuesto restante de 512 tokens se dedica a fragmentos de prefill en orden de llegada. `max_num_seqs` limita las secuencias simultáneas: una en el perfil serial y cuatro en el concurrente. Cada paso cuesta un tiempo fijo más un tiempo por token de prefill. El P95 de TTFT de una ventana depende del orden y la composición de las peticiones que forman la cola; la simulación conserva ambos.
 
 Los dos parámetros de cada perfil se eligen en una rejilla fijada, minimizando el mayor error logarítmico del P95 en las ventanas válidas de calibración. Los objetivos se recalculan desde los eventos originales y se contrastan hashes, perfil, manifiesto y velocidad. Los ensayos de admisión y de ajuste nunca intervienen. Los fallos, ventanas insuficientes y ensayos sin resumen permanecen registrados.
 
@@ -113,7 +113,7 @@ Añadir `--freeze` solo cuando el informe cumpla las condiciones: el comando com
 
 Los 26 ensayos se ejecutaron con la aplicación levantada, en corriente y con el reposo del equipo bloqueado: el reloj monotónico que programa el replay se detiene mientras el Mac duerme. El registro de energía del sistema no muestra reposos durante la calibración ni el ajuste.
 
-Las admisiones completaron 107/107 peticiones en ambos perfiles, con contadores del motor coincidentes y sin guardias; su resumen está en la [evidencia de admisión](campaign-preparation-results.json). La admisión concurrente coincidió con un reposo del equipo: confirma el funcionamiento del perfil, pero su latencia no se utiliza.
+Las admisiones completaron 107/107 peticiones en ambos perfiles, con contadores del motor coincidentes y sin guardias; su resumen está en la [evidencia de admisión](resultados/campaign-preparation-results.json). La admisión concurrente coincidió con un reposo del equipo: confirma el funcionamiento del perfil, pero su latencia no se utiliza.
 
 Los 24 ensayos de calibración y ajuste son válidos y sus 48 ventanas, evaluables. No hubo fallos, peticiones sin enviar ni disparos de guardia; el máximo de peticiones cliente activas fue 14. Las dos repeticiones de calibración difieren como mucho un 3,4 % en el P95 de cada ventana.
 

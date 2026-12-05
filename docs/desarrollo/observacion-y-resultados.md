@@ -48,7 +48,7 @@ El gráfico muestra **P95 observado**. La tabla conserva por separado P95 de ven
 
 ## Validación
 
-Evidencia numérica resumida en [observation-results.json](observation-results.json). Los archivos detallados y capturas permanecen en `.local/evidence/cp07/`; ejecuciones y SQLite en `storage/experiments/`, fuera de Git.
+Evidencia numérica resumida en [observation-results.json](resultados/observation-results.json). Los archivos detallados y capturas permanecen en `.local/evidence/cp07/`; ejecuciones y SQLite en `storage/experiments/`, fuera de Git.
 
 - **124 pruebas Python:** señales ausentes, cero real, identidad, series ambiguas, reserva/perfil, ventanas inalteradas, ejecución terminal sin resumen, filtros, cursores y controles de acceso, además de la regresión previa.
 - **12 pruebas Playwright estándar:** acceso, sesión, navegación por teclado, origen y actor, operaciones existentes, cifras de ventanas, paginación, registro original, filtros, conservación de contexto, desconexión y antigüedad. Usan SQLite aislado y datos de prueba, sin iniciar inferencia.

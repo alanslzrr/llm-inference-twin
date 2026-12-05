@@ -18,7 +18,7 @@ El reloj monotónico fija todas las fechas de envío desde un origen común. La 
 
 Cada petición se lanza al llegar su hora, sin esperar la respuesta anterior. No hay semáforo que suavice la carga. El pool HTTP permite más conexiones que el máximo de peticiones activas y no hay reintentos. Si se alcanza el límite de admisión, las peticiones restantes quedan `not_sent` y el ensayo es inválido; no se posponen para aparentar una reproducción correcta. Una pausa del planificador tampoco provoca una ráfaga de recuperación.
 
-El [protocolo fijado](../config/replay-protocol.json) utiliza:
+El [protocolo fijado](../../config/replay-protocol.json) utiliza:
 
 - Máximo de 32 peticiones cliente activas; las 82 peticiones iniciales no se confunden con 82 conexiones simultáneas.
 - Deadline absoluto de 180 segundos por petición, además de timeouts de conexión/pool.
@@ -83,7 +83,7 @@ La auditoría independiente recalcula offsets, retrasos, TTFT, longitudes, hashe
 
 ## Resultados observados
 
-Los [resultados estructurados](replay-results.json) conservan métricas, estados, configuración y hashes de los artefactos. Los tres ensayos utilizaron Qwen3 8B 4bit y el perfil serial de una secuencia, con el resto de la aplicación funcionando.
+Los [resultados estructurados](resultados/replay-results.json) conservan métricas, estados, configuración y hashes de los artefactos. Los tres ensayos utilizaron Qwen3 8B 4bit y el perfil serial de una secuencia, con el resto de la aplicación funcionando.
 
 | Ensayo | Escala efectiva / duración planificada | Completadas | P95 / máximo retraso de emisión | P95 TTFT observado | Resultado |
 |---|---|---:|---:|---:|---|
