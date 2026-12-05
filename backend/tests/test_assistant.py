@@ -88,6 +88,9 @@ def test_streams_text_grounded_on_the_twin_records(monkeypatch, quiet_context):
     assert events[-1] == {"type": "done", "sources": ["Últimos ensayos"]}
     system = seen[0]["messages"][0]["content"]
     assert "hechos de prueba" in system and "No inventes cifras" in system
+    assert all(text in system for text in assistant.PAGES.values())
+    question = seen[0]["messages"][-1]["content"]
+    assert question == "Estoy en la sección Servicio. ¿Qué perfil recomiendas?"
     assert "tools" not in seen[0]
 
 
