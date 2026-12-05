@@ -423,3 +423,36 @@ stateDiagram-v2
 ```
 
 Cada cambio avanza por fases que el operador sigue en el mismo panel donde lo autorizó. Doy la configuración por aplicada solo cuando el propio motor declara los argumentos esperados al arrancar. Una cancelación deja intacto el perfil anterior y el ensayo continúa. Un fallo mantiene las admisiones detenidas, porque reanudar con un motor en estado desconocido contaminaría la medición. Las cuatro salidas quedan en Actividad con su motivo.
+
+## 8. Arquitectura del sistema
+
+```mermaid
+flowchart TB
+    Operador(["Operador · navegador"]) --> UI
+    subgraph Web["Aplicación web · Next.js"]
+        direction LR
+        UI["Interfaz · React"] --> BFF["Capa servidor<br/>sesión, permiso y rutas permitidas"]
+        BFF --- Auth[("Better Auth · SQLite")]
+    end
+    BFF -->|Secreto interno e identidad del actor| API
+    subgraph Py["Gemelo · Python"]
+        direction LR
+        API["API FastAPI<br/>consultas y órdenes"] --> Coord["Coordinador persistente"]
+        Coord --- Store[("SQLite · experimentos,<br/>cambios y actividad")]
+        API --- Gemelo["Simulador del planificador<br/>escenarios y previsiones"]
+        Coord -->|Lanza| Worker["Trabajador independiente<br/>replay y cambio de perfil"]
+        Worker -->|Previsión en frontera| Gemelo
+        Worker --> Logs[("Registros por ejecución<br/>eventos y ciclo de vida")]
+        API -->|Lee| Logs
+    end
+    subgraph Activo["Activo y observación"]
+        direction LR
+        Motor["vLLM-Metal · MLX<br/>Qwen3-8B-4bit"]
+        Prom["Prometheus"] -->|Recoge métricas| Motor
+    end
+    Worker -->|Arranca, carga y reinicia| Motor
+    API -->|Observa| Motor
+    Prom -->|Recoge métricas| API
+```
+
+El navegador solo habla con la web. Su capa servidor comprueba la sesión y el permiso de operador y reenvía a la API únicamente las rutas permitidas, con el secreto interno y la identidad del actor. La API atiende consultas y órdenes; el coordinador guarda cada experimento en SQLite y lanza el trabajador, que es el único proceso que arranca, carga y reinicia el motor y que pide la previsión al simulador en cada frontera de ventana. Prometheus recoge las métricas del motor y de la API.
