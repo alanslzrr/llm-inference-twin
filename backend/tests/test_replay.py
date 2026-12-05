@@ -63,6 +63,48 @@ def test_open_loop_second_request_does_not_wait_for_first():
     assert result["max_client_in_flight"] == 2
 
 
+def own_client_replay(monkeypatch, handler):
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", lambda **_: httpx.MockTransport(handler))
+    return asyncio.run(
+        replay(
+            records(),
+            [[1, 2], [3, 4]],
+            50_000_000,
+            "http://test",
+            "m",
+            timeout_s=1,
+            max_limit_ms=500,
+        )
+    )
+
+
+def test_own_client_pays_its_first_request_before_the_schedule(monkeypatch):
+    seen = []
+
+    async def handler(request):
+        seen.append((request.url.path, time.monotonic_ns()))
+        if request.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": []})
+        return response()
+
+    result = own_client_replay(monkeypatch, handler)
+    assert [path for path, _ in seen] == ["/v1/models", "/v1/completions", "/v1/completions"]
+    # The schedule starts 200 ms after its anchor, which is taken once the warm-up returned.
+    assert seen[0][1] < result["events"][0]["scheduled_ns"] - 200_000_000
+    assert [e["state"] for e in result["events"]] == ["completed", "completed"]
+
+
+def test_failed_warm_up_does_not_touch_the_replay(monkeypatch):
+    async def handler(request):
+        if request.url.path == "/v1/models":
+            raise httpx.ConnectError("refused", request=request)
+        return response()
+
+    result = own_client_replay(monkeypatch, handler)
+    assert [e["state"] for e in result["events"]] == ["completed", "completed"]
+    assert result["summary"]["invalid_reasons"] == []
+
+
 def test_cap_rejects_remaining_instead_of_queueing():
     async def run():
         async def handler(request):

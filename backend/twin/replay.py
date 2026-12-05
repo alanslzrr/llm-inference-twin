@@ -163,6 +163,12 @@ async def replay(
             transport=httpx.AsyncHTTPTransport(retries=0, limits=limits),
             timeout=httpx.Timeout(timeout_s, connect=5, pool=0.001),
         )
+        # A new client's first request loads its async network stack and blocks the event
+        # loop for about 100 ms; pay that before anchoring the schedule, not between arrivals.
+        try:
+            await client.get(base_url + "/v1/models", timeout=5)
+        except httpx.HTTPError:
+            pass
     anchor_ns, anchor_utc = time.monotonic_ns(), datetime.now(UTC)
     start_ns = anchor_ns + 200_000_000
     events = []
