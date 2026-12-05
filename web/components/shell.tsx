@@ -136,7 +136,7 @@ export function Shell({
         </Alert>
         {children}
       </main>
-      <Assistant />
+      <Assistant owner={user.email} />
     </div>
   );
 }
