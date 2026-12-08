@@ -138,7 +138,7 @@ export function ConfirmChange({
       ? ([
           [
             "Parada prevista",
-            `${number(pauses.min_seconds, 0)}–${number(pauses.max_seconds, 0)} s · mediana ${number(pauses.median_seconds, 0)} s · ${pauses.count} ${plural(pauses.count, "cambio", "cambios")}`,
+            `${number(pauses.min_seconds, 0)}–${number(pauses.max_seconds, 0)} s (mediana ${number(pauses.median_seconds, 0)} s, ${pauses.count} ${plural(pauses.count, "cambio", "cambios")})`,
           ],
         ] as [string, string][])
       : []),

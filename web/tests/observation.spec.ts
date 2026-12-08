@@ -430,7 +430,7 @@ test("profile change confirmation shows modified parameters and activity links t
     .click();
   await expect(page.getByText("1 → 4", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("36–56 s · mediana 46 s · 13 cambios", { exact: true }),
+    page.getByText("36–56 s (mediana 46 s, 13 cambios)", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("90 s", { exact: true })).toBeVisible();
   await expect(
