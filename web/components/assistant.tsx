@@ -88,6 +88,15 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The run open on screen: Resumen, Flujo and Experimentos keep it in `?id=`. */
+function openRun(page: string): string | null {
+  if (!["resumen", "flujo", "experimentos"].includes(page)) return null;
+  const id = new URLSearchParams(window.location.search).get("id");
+  return id && UUID.test(id) ? id : null;
+}
+
 /**
  * Floating island to ask the twin about its own records. It is mounted once in the shell, so
  * the conversation survives navigation, and the current section picks the suggestions. While an
@@ -180,7 +189,7 @@ export function Assistant({ owner }: { owner: string }) {
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, page, history }),
+        body: JSON.stringify({ question, page, history, experiment_id: openRun(page) }),
       });
       if (!response.ok || !response.body) {
         const error = await response.json().catch(() => null);
