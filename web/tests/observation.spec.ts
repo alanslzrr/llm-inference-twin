@@ -86,7 +86,12 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByRole("region", { name: "Ventanas medidas" }),
     ).toContainText("20,46 s");
-    await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Ventanas medidas" })
+        .getByText("No evaluable")
+        .first(),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Ver ejecución" }).click();
     await expect(page).toHaveURL(new RegExp(`id=${id}&from_s=0&to_s=300`));
     await expect(

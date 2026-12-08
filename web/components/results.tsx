@@ -21,10 +21,12 @@ import {
   loadLabel,
   plural,
   profileShort,
+  reasonText,
   requestStates,
   states,
   type ExperimentDiagnostics,
 } from "../lib/labels";
+import { NotEvaluable } from "./not-evaluable";
 import { Details, Panel } from "./page";
 import { Alert } from "./ui/alert";
 import { Badge } from "./ui/badge";
@@ -37,15 +39,6 @@ import { Select } from "./ui/select";
 import { SkeletonBlock, SkeletonDetails, SkeletonTable } from "./ui/skeleton";
 
 const SLO_MS = 800;
-const reasons: Record<string, string> = {
-  invalid_replay: "replay inválido",
-  window_open_or_pending: "ventana abierta",
-  insufficient_sample: "menos de 100 envíos",
-  missing_first_output: "falta primera salida",
-  failed_or_censored_requests: "peticiones fallidas",
-  empty_cohort: "sin envíos",
-  cut_by_pause: "cortada por un cambio de perfil",
-};
 const range = (w: WindowResult) =>
   `${number(w.start_offset_s, 0)}–${number(w.end_offset_s, 0)}`;
 
@@ -367,17 +360,13 @@ export function Results({
                 key: "evaluable",
                 label: "Estado",
                 render: (_, w) => {
-                  const reasonList = (w.reasons ?? [])
-                    .filter(Boolean)
-                    .map((r) => reasons[r] ?? r)
-                    .join(", ");
-                  return (
-                    <span className="cell-stack">
-                      <span>
-                        {w.status === "final" ? "Final" : "Provisional"} ·{" "}
-                        {w.evaluable ? "Evaluable" : "No evaluable"}
-                      </span>
-                      {reasonList && <small>{reasonList}</small>}
+                  const status = w.status === "final" ? "Final" : "Provisional";
+                  return w.evaluable ? (
+                    <span className="cell-nowrap">{status} · Evaluable</span>
+                  ) : (
+                    <span className="cell-stack cell-reason">
+                      <span>{status}</span>
+                      <NotEvaluable reason={reasonText(w.reasons)} />
                     </span>
                   );
                 },

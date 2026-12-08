@@ -97,7 +97,12 @@ test("native persisted observations match SQLite and immutable replay artifacts"
     }
     const id = "03785c8a-16fa-451a-b4f2-d75435eae021";
     await page.goto(`/resumen?id=${id}&from_s=0&to_s=300`);
-    await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Ventanas medidas" })
+        .getByText("No evaluable")
+        .first(),
+    ).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Ventanas medidas" }),
     ).toContainText("20.463,468");
