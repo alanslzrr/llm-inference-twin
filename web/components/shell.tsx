@@ -15,6 +15,7 @@ import { Alert } from "./ui/alert";
 import { ThemeSwitch } from "./ui/theme-switch";
 import { Logout } from "./logout";
 import { Assistant } from "./assistant";
+import { RecommendationNotice } from "./recommendation-notice";
 
 const navigation = [
   { href: "/resumen", label: "Resumen", icon: LayoutGrid },
@@ -134,6 +135,7 @@ export function Shell({
         >
           No se puede comprobar la sesión.
         </Alert>
+        <RecommendationNotice />
         {children}
       </main>
       <Assistant owner={user.email} />
