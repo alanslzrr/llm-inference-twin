@@ -31,6 +31,7 @@ import { Skeleton } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
+type PauseSummary = components["schemas"]["PauseSummary"];
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
 type Evaluation = {
   state: string;
@@ -120,6 +121,7 @@ export function ConfirmChange({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pauses = useRead<PauseSummary>("/api/profile-changes/pauses", 0).data;
   const currentSeqs = profiles?.[current]?.max_num_seqs;
   const targetSeqs = profiles?.[target]?.max_num_seqs;
   const currentLabel = profileName(current);
@@ -132,7 +134,19 @@ export function ConfirmChange({
           string,
         ][])
       : []),
-    ["Reinicio", "Sí · drenaje máximo de 90 s"],
+    ...(pauses?.count && pauses.min_seconds !== null
+      ? ([
+          [
+            "Parada prevista",
+            `${number(pauses.min_seconds, 0)}–${number(pauses.max_seconds, 0)} s · mediana ${number(pauses.median_seconds, 0)} s · ${pauses.count} ${plural(pauses.count, "cambio", "cambios")}`,
+          ],
+        ] as [string, string][])
+      : []),
+    ...(pauses
+      ? ([
+          ["Límite de drenaje", `${number(pauses.drain_limit_seconds, 0)} s`],
+        ] as [string, string][])
+      : []),
     ...(scenarioId
       ? ([["Escenario", scenarioId.slice(0, 8)]] as [string, string][])
       : []),
@@ -172,8 +186,8 @@ export function ConfirmChange({
       </h3>
       <Details compact items={details} />
       <p>
-        Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
-        motor con {targetLabel} y reanuda la carga donde quedó.
+        Pausa las llegadas hasta vaciar la cola, reinicia el motor con{" "}
+        {targetLabel} y reanuda la carga donde quedó.
       </p>
       {forecastIndex !== null && (
         <p className="muted">

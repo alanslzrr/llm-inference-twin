@@ -365,6 +365,17 @@ test("profile change confirmation shows modified parameters and activity links t
   await page.route("**/api/profile-changes?*", (route) =>
     route.fulfill({ json: [change] }),
   );
+  await page.route("**/api/profile-changes/pauses", (route) =>
+    route.fulfill({
+      json: {
+        count: 13,
+        min_seconds: 35.87,
+        median_seconds: 45.76,
+        max_seconds: 55.96,
+        drain_limit_seconds: 90,
+      },
+    }),
+  );
   await page.route(`**/api/profile-changes/${changeId}`, (route) =>
     route.fulfill({ json: change }),
   );
@@ -418,7 +429,10 @@ test("profile change confirmation shows modified parameters and activity links t
     .getByRole("button", { name: "Cambiar a Concurrente (4 sec.)" })
     .click();
   await expect(page.getByText("1 → 4", { exact: true })).toBeVisible();
-  await expect(page.getByText("Sí · drenaje máximo de 90 s")).toBeVisible();
+  await expect(
+    page.getByText("36–56 s · mediana 46 s · 13 cambios", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("90 s", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Ver escenario" }),
   ).toHaveAttribute("href", `/gemelo?id=${expId}&scenario=${scenarioId}`);
