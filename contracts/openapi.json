@@ -78,6 +78,18 @@
       "AssistantQuestion": {
         "additionalProperties": false,
         "properties": {
+          "experiment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/AssistantTurn"

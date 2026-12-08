@@ -166,4 +166,33 @@ test("the flow replays a recorded run through queue, engine and answers on any s
   ).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.screenshot({ path: path.join(evidence, "flow-phone.png") });
+
+  // The assistant learns which run is open, only in the sections that show one.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const sent: Record<string, unknown>[] = [];
+  await page.route("**/api/assistant", (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({
+      contentType: "application/x-ndjson",
+      body: [
+        JSON.stringify({ type: "delta", text: "Arrancó en serial." }),
+        JSON.stringify({ type: "done", sources: ["ensayo abierto"] }),
+        "",
+      ].join("\n"),
+    });
+  });
+  for (const section of ["flujo", "actividad"]) {
+    await page.goto(`/${section}?id=${id}`);
+    const island = page.getByRole("button", { name: "Pregunta al gemelo" });
+    if (await island.isVisible()) await island.click();
+    await page
+      .getByLabel("Pregunta", { exact: true })
+      .fill("¿Qué perfil tenía?");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Arrancó en serial.").last()).toBeVisible();
+  }
+  expect(sent).toMatchObject([
+    { page: "flujo", experiment_id: id },
+    { page: "actividad", experiment_id: null },
+  ]);
 });

@@ -1,8 +1,8 @@
 """Consultation assistant: a small CPU model answers from the twin's own records.
 
 It never touches the engine. It answers only while no experiment runs, so its CPU and memory
-use cannot leak into a measurement, and its only tool is the scenario simulator, which works on
-loads already recorded.
+use cannot leak into a measurement. Its tools only read records or simulate loads already
+recorded: the scenario simulator and a search over the experiments.
 
 The answer is streamed as NDJSON events: "delta" (a piece of text), "status" (the twin is
 calculating), "done" (with the records the answer rests on) and "error".
@@ -14,13 +14,15 @@ import os
 import re
 from collections import Counter
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time, timedelta
 from typing import Literal
+from uuid import UUID
 
 import httpx
 from pydantic import Field
 
 from twin.contracts import Contract
+from twin.experiment_coordinator import ROOT
 from twin.experiment_store import Conflict
 from twin.forecasts import read as read_forecasts
 from twin.observation import window_results
@@ -55,7 +57,9 @@ aparece, dilo. No inventes cifras ni tendencias. Da las cifras con su unidad. Si
 responde «no evaluable», di que no puede estimarlo y por qué.
 Si preguntan dónde ver algo, nombra la sección que lo muestra. No nombres secciones, pestañas \
 ni menús que no estén en SECCIONES.
-Si preguntan qué pasaría con más o menos carga, usa la herramienta calcular_escenario.
+Si preguntan qué pasaría con más o menos carga, usa la herramienta calcular_escenario. Usa \
+buscar_ensayos solo si piden buscar o si el ensayo por el que preguntan no está en DATOS ni es \
+el ensayo abierto en pantalla.
 
 SECCIONES
 {guide}
@@ -83,13 +87,18 @@ PROJECT = [
     "escenarios y los ensayos en un archivo comprimido y verificable.",
 ]
 
+PROFILES = list(json.loads((ROOT / "config/inference-selection.json").read_text())["profiles"])
+FINISHED = ("completed", "failed", "interrupted", "cancelled")
+
+# Offered only when the question could use one of them. Always offered, they made the 2B model
+# send the next-window forecast to Gemelo and search for the run it already had open.
 TOOLS = [
     {
         "type": "function",
         "function": {
             "name": "calcular_escenario",
-            "description": "Simula con el gemelo la próxima ventana de 600 s con la última carga "
-            "medida, multiplicando su ritmo de llegadas, y compara serial y concurrent.",
+            "description": "Calcula qué pasaría si la última carga medida tuviera más o menos "
+            "llegadas, y compara serial y concurrent durante 600 s.",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -97,12 +106,38 @@ TOOLS = [
                         "type": "number",
                         "description": "Multiplicador del ritmo de llegadas, entre 0.5 y 2.",
                     },
-                    "perfil_actual": {"type": "string", "enum": ["serial", "concurrent"]},
+                    "perfil_actual": {"type": "string", "enum": PROFILES},
                 },
                 "required": ["factor_carga"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "buscar_ensayos",
+            "description": "Busca ensayos registrados, del más reciente al más antiguo. Un "
+            "ensayo cuenta para un perfil si arrancó con él o cambió a él.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "perfil": {"type": "string", "enum": PROFILES},
+                    "estado": {"type": "string", "enum": list(FINISHED)},
+                    "carga": {
+                        "type": "string",
+                        "description": "Nombre de la carga, por ejemplo «Ajuste · media».",
+                    },
+                    "con_cambio": {
+                        "type": "boolean",
+                        "description": "Solo ensayos con un cambio de perfil aplicado.",
+                    },
+                    "desde": {"type": "string", "description": "Fecha AAAA-MM-DD."},
+                    "hasta": {"type": "string", "description": "Fecha AAAA-MM-DD, incluida."},
+                    "limite": {"type": "integer", "minimum": 1, "maximum": 10},
+                },
+            },
+        },
+    },
 ]
 
 # The 2B model repeats any rule it is given, so a request to act gets a fixed reply instead.
@@ -123,9 +158,19 @@ REFUSAL = (
     "Esas acciones las decide el operador desde Servicio o Experimentos."
 )
 
-# The 2B model reaches for its tool too eagerly; only a question about load may use it.
+# The 2B model reaches for the simulator too eagerly; only a question about load may use it,
+# and only such a question brings the latest scenarios.
 LOAD_QUESTION = re.compile(
     r"carga|llegad|tr[aá]fico|petici|duplic|tripl|mitad|doble|escenario|aument|reduc", re.I
+)
+
+LEAKED_CALL = "<tool_call>"
+UNANSWERED = "No pude redactar la respuesta con esos datos; prueba a preguntarlo de otra forma."
+
+# The search runs only when the operator asks for it or for a run the facts may not hold;
+# otherwise the model searched even for the run it had open.
+SEARCH = re.compile(
+    r"busc|encuentr|últim|ultim|cu[aá]ndo|anterior|ayer|semana|lista|historial|cu[aá]ntos", re.I
 )
 
 # Load names as the interface writes them: "test-day2-medium" is "Test día 2 · media".
@@ -154,6 +199,7 @@ TEXT = {
     "insufficient_sample": "menos de 100 envíos",
     "insufficient_samples": "menos de 100 envíos",
     "cut_by_pause": "cortada por un cambio de perfil",
+    "empty_cohort": "sin envíos",
     "window_open_or_pending": "ventana abierta o con peticiones pendientes",
     "observed_window_not_evaluable": "la ventana observada tras el cambio no se pudo evaluar",
     "outside_training_bounds": "fuera del dominio calibrado",
@@ -191,6 +237,8 @@ class AssistantQuestion(Contract):
     question: str = Field(min_length=1, max_length=500)
     page: Page
     history: list[AssistantTurn] = Field(default_factory=list, max_length=6)
+    # The run the operator has open, so "this run" has a referent.
+    experiment_id: UUID | None = None
 
 
 def asks_to_act(question):
@@ -225,7 +273,19 @@ def stamp(value):
     return datetime.fromisoformat(value).astimezone().strftime("%d/%m %H:%M")
 
 
-def experiment_line(item):
+def clock(value):
+    return datetime.fromisoformat(value).astimezone().strftime("%H:%M")
+
+
+def applied_changes(store, limit=200):
+    """The applied profile change of each run, by run id."""
+    return {
+        c["experiment_id"]: c for c in reversed(store.changes(limit)) if c["state"] == "completed"
+    }
+
+
+def experiment_line(item, change=None):
+    """One run; `change` is the profile change applied during it, if any."""
     load = (item.get("manifest") or {}).get("load", {}).get("name")
     profile = item["input"].get("profile")
     speed = item["input"].get("speed_multiplier")
@@ -234,6 +294,8 @@ def experiment_line(item):
         f"- {stamp(item['created_at'])} · {load_label(load)} · inicio en {profile} ×{speed:g} "
         f"· {es(item['state'])}"
     )
+    if change:
+        line += f" · cambió a {change['profile']} a las {clock(change['created_at'])}"
     if p95 is not None:
         line += f" · P95 global {seconds(p95)}"
     if item["state"] in ("failed", "interrupted", "cancelled") and item.get("reason"):
@@ -241,13 +303,24 @@ def experiment_line(item):
     return line
 
 
-def latest_details(coordinator, item):
-    """Windows and last forecast of the latest run, with the recommendation spelled out."""
+def summary(item):
+    """A run as part of a sentence: when, load, state and global P95."""
+    load = (item.get("manifest") or {}).get("load", {}).get("name")
+    p95 = (item.get("result") or {}).get("observed_p95_ttft_ms")
+    return (
+        f"{stamp(item['created_at'])} ({load_label(load)}, {es(item['state'])}"
+        + (f", P95 global {seconds(p95)}" if p95 is not None else "")
+        + ")"
+    )
+
+
+def latest_details(coordinator, item, which="del último ensayo"):
+    """Windows and last forecast of a run, with the recommendation spelled out."""
     lines, labels = [], []
     windows = window_results(coordinator.store, item["id"])["items"]
     if windows:
         labels.append("ventanas")
-        lines.append("Ventanas del último ensayo:")
+        lines.append(f"Ventanas {which}:")
         for w in windows:
             state = "evaluable" if w.get("evaluable") else "no evaluable"
             reasons = ", ".join(es(r) for r in w.get("reasons") or [])
@@ -331,20 +404,47 @@ def scenario_line(scenario):
 def context(coordinator):
     """Plain facts for the prompt and the labels of what the answer can rest on.
 
-    They do not depend on the section, so the system prompt only changes when the records do
-    and llama.cpp can reuse it: about 15 s of prompt processing on CPU becomes 0.3 s.
+    They depend neither on the section nor on the question, so the system prompt only changes
+    when the records do and llama.cpp can reuse it: about 15 s of prompt processing on CPU
+    becomes 0.3 s.
     """
     store = coordinator.store
     lines = [*PROJECT, "Ensayo en curso: ninguno."]
     labels = []
+    changed = applied_changes(store)
     experiments = query_page(store, "experiments", limit=5)["items"]
     if experiments:
         labels.append("ensayos")
         lines.append("Últimos ensayos (más reciente primero):")
-        lines += [experiment_line(e) for e in experiments]
+        lines += [experiment_line(e, changed.get(e["id"])) for e in experiments]
         more, more_labels = latest_details(coordinator, experiments[0])
         lines += more
         labels += more_labels
+    # Asked for "the last concurrent run", the model only saw the five newest, all serial.
+    last = {
+        profile: next(
+            (
+                e
+                for e in query_page(store, "experiments", profile=profile, limit=20)["items"]
+                if e["state"] in FINISHED
+            ),
+            None,
+        )
+        for profile in PROFILES
+    }
+    # Whole sentences: given a list, the 2B model took the first line that named the profile.
+    lines += [
+        f"El último ensayo que arrancó en {profile} fue el del {summary(e)}."
+        for profile, e in last.items()
+        if e
+    ]
+    if changed:
+        change = max(changed.values(), key=lambda c: c["created_at"])
+        lines.append(
+            f"El último ensayo con cambio de perfil fue el del "
+            f"{summary(store.get(change['experiment_id']))}: pasó de {change['previous']} a "
+            f"{change['profile']} a las {clock(change['created_at'])}."
+        )
     # Local calendar day; 200 runs is well above what a day of experiments can produce.
     today = datetime.now(UTC).astimezone().date()
     day = [
@@ -352,7 +452,10 @@ def context(coordinator):
         for e in query_page(store, "experiments", limit=200)["items"]
         if datetime.fromisoformat(e["created_at"]).astimezone().date() == today
     ]
-    if day:
+    if not day:
+        # Without it, asked what failed today, the model searched and reported older failures.
+        lines.append("Hoy no se lanzó ningún ensayo.")
+    else:
         states = Counter(e["state"] for e in day)
         lines.append(
             f"Hoy se lanzaron {len(day)} ensayos en total: "
@@ -369,12 +472,79 @@ def context(coordinator):
         labels.append("cambios de perfil")
         lines.append("Últimos cambios de perfil:")
         lines += [change_line(c) for c in changes]
-    scenarios = recent(3)
-    if scenarios:
-        labels.append("escenarios")
-        lines.append("Últimos escenarios calculados:")
-        lines += [scenario_line(s) for s in scenarios]
     return "\n".join(lines), labels
+
+
+def question_context(coordinator, body):
+    """What changes from one question to the next travels with the question, after the cached
+    system prompt: the open run and, for questions about load, the latest scenarios."""
+    lines, labels = [], []
+    if body.experiment_id:
+        store = coordinator.store
+        try:
+            item = store.get(str(body.experiment_id))
+        except Conflict:
+            item = None
+        if item:
+            labels.append("ensayo abierto")
+            change = applied_changes(store).get(item["id"])
+            lines.append("Ensayo que tengo abierto en pantalla (no hace falta buscarlo):")
+            lines.append(experiment_line(item, change))
+            more, _ = latest_details(coordinator, item, "del ensayo abierto")
+            lines += more
+    if LOAD_QUESTION.search(body.question):
+        # One is enough to answer and keeps the uncached part of the prompt short.
+        scenarios = recent(1)
+        if scenarios:
+            labels.append("escenarios")
+            lines.append("Último escenario calculado:")
+            lines += [scenario_line(s) for s in scenarios]
+    return lines, labels
+
+
+def day_start(value):
+    return datetime.combine(datetime.strptime(value, "%Y-%m-%d").date(), time.min).astimezone()
+
+
+def search_tool(arguments, store):
+    """Finds runs by start or applied profile, state, load, change and local dates."""
+    profile = arguments.get("perfil")
+    state = arguments.get("estado")
+    state = next((code for code in FINISHED if state in (code, es(code))), None)
+    load = str(arguments.get("carga") or "").strip().lower()
+    try:
+        limit = min(10, max(1, int(arguments.get("limite") or 3)))
+        since = day_start(arguments["desde"]).isoformat() if arguments.get("desde") else None
+        until = (
+            (day_start(arguments["hasta"]) + timedelta(days=1)).isoformat()
+            if arguments.get("hasta")
+            else None
+        )
+        items = query_page(store, "experiments", state=state, since=since, until=until, limit=200)[
+            "items"
+        ]
+    except (ValueError, TypeError, Conflict):
+        return "Las fechas van como AAAA-MM-DD y el límite entre 1 y 10."
+    changed = applied_changes(store)
+    found = []
+    for item in items:
+        change = changed.get(item["id"])
+        name = (item.get("manifest") or {}).get("load", {}).get("name") or ""
+        if profile and profile not in (item["input"].get("profile"), (change or {}).get("profile")):
+            continue
+        if arguments.get("con_cambio") and not change:
+            continue
+        if load and load not in name.lower() and load not in load_label(name).lower():
+            continue
+        line = experiment_line(item, change)
+        if profile and item["input"].get("profile") != profile:
+            line += f" (no arrancó en {profile}: pasó a {profile} por el cambio)"
+        found.append(line)
+        if len(found) == limit:
+            break
+    if not found:
+        return "Ningún ensayo registrado coincide con esa búsqueda."
+    return "Ensayos encontrados, del más reciente al más antiguo:\n" + "\n".join(found)
 
 
 def scenario_tool(arguments, actor):
@@ -393,7 +563,7 @@ def scenario_tool(arguments, actor):
         return "No hay ninguna carga medida que sirva de base para el escenario."
     source = found[0]
     profile = arguments.get("perfil_actual")
-    profile = profile if profile in ("serial", "concurrent") else source["profile"]
+    profile = profile if profile in PROFILES else source["profile"]
     span = 600
     if factor > 1:
         # The faster clock consumes more of the registered load than the window it covers.
@@ -451,8 +621,12 @@ async def ensure_ready(coordinator):
         )
 
 
-async def stream(http, messages, tools):
-    """Yields ('text', delta) while it arrives and ('calls', [...]) once it ends."""
+async def stream(http, messages, tools, choice="auto"):
+    """Yields ('text', delta) while it arrives and ('calls', [...]) once it ends.
+
+    The answer after a tool keeps the same tools with `choice="none"`: llama.cpp writes them
+    right after the system prompt, and dropping them would make it process the prompt again.
+    """
     payload = {
         "messages": messages,
         "max_tokens": 400,
@@ -462,6 +636,7 @@ async def stream(http, messages, tools):
     }
     if tools:
         payload["tools"] = tools
+        payload["tool_choice"] = choice
     calls = {}
     async with http.stream("POST", "/v1/chat/completions", json=payload) as response:
         response.raise_for_status()
@@ -483,8 +658,44 @@ async def stream(http, messages, tools):
     yield "calls", [calls[i] for i in sorted(calls)]
 
 
+def asked(body, pattern):
+    """The question, or the previous one for a follow-up such as «búscalo», matches."""
+    previous = next((t.content for t in reversed(body.history) if t.role == "user"), "")
+    return bool(pattern.search(body.question) or pattern.search(previous))
+
+
+def tool_status(body, call):
+    """What the operator sees while a tool runs, or None when it will not run."""
+    if call["name"] == "buscar_ensayos" and asked(body, SEARCH):
+        return "Buscando ensayos"
+    if call["name"] == "calcular_escenario" and LOAD_QUESTION.search(body.question):
+        return "Calculando el escenario con el gemelo"
+    return None
+
+
+async def run_tool(coordinator, body, call, actor):
+    """Runs one requested tool; returns its result and the label of the records it adds."""
+    if tool_status(body, call) is None:
+        if call["name"] == "calcular_escenario":
+            return "Solo calculo escenarios cuando la pregunta trata de la carga.", None
+        if call["name"] == "buscar_ensayos":
+            return "No hace falta buscar: responde con DATOS y el ensayo abierto.", None
+        return "Esa herramienta no existe.", None
+    try:
+        arguments = json.loads(call["arguments"] or "{}")
+    except json.JSONDecodeError:
+        arguments = {}
+    if not isinstance(arguments, dict):
+        arguments = {}
+    if call["name"] == "buscar_ensayos":
+        return await asyncio.to_thread(search_tool, arguments, coordinator.store), (
+            "búsqueda de ensayos"
+        )
+    return await asyncio.to_thread(scenario_tool, arguments, actor), "escenario nuevo"
+
+
 async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[bytes]:
-    """Streams the answer: a first round that may call the tool, and a second one without tools.
+    """Streams the answer: a first round that may call the tools, and a second one without them.
 
     Store reads and the simulator are blocking, so they run in a thread and the API keeps
     serving the interface's polling meanwhile.
@@ -494,26 +705,48 @@ async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[b
         yield event("done", sources=[])
         return
     facts, labels = await asyncio.to_thread(context, coordinator)
+    extra, extra_labels = await asyncio.to_thread(question_context, coordinator, body)
+    labels = [*labels, *extra_labels]
     section = PAGES[body.page].split(":")[0]
+    # The section, the open run and the scenarios travel with the question to keep the system
+    # prompt identical.
+    question = "\n".join([*extra, f"Estoy en la sección {section}. {body.question}"])
     messages = [
         {"role": "system", "content": SYSTEM.format(guide=GUIDE, facts=facts)},
         *[turn.model_dump() for turn in body.history],
-        # The section travels with the question to keep the system prompt identical.
-        {"role": "user", "content": f"Estoy en la sección {section}. {body.question}"},
+        {"role": "user", "content": question},
     ]
+    usable = asked(body, SEARCH) or LOAD_QUESTION.search(body.question)
+    tools = TOOLS if usable else None
     try:
         async with client() as http:
-            tools = TOOLS if LOAD_QUESTION.search(body.question) else None
             for attempt in range(2):
                 calls = []
-                async for kind, value in stream(http, messages, tools if attempt == 0 else None):
-                    if kind == "text":
-                        yield event("delta", text=value)
-                    else:
+                # Forbidding calls up front made the model write them as text instead, so the
+                # first round may call and the server refuses what cannot run.
+                choice = "auto" if attempt == 0 else "none"
+                # Without calls allowed the model may still write one as plain text; it is held
+                # until it can be told apart and never reaches the operator.
+                held, leaked = ("" if choice == "none" else None), False
+                async for kind, value in stream(http, messages, tools, choice):
+                    if kind != "text":
                         calls = value
+                    elif held is None:
+                        yield event("delta", text=value)
+                    elif not leaked:
+                        held += value
+                        start = held.lstrip()
+                        if start.startswith(LEAKED_CALL[: len(start)]):
+                            leaked = start.startswith(LEAKED_CALL)
+                        else:
+                            yield event("delta", text=held)
+                            held = None
+                if leaked:
+                    yield event("delta", text=UNANSWERED)
+                elif held:
+                    yield event("delta", text=held)
                 if not calls:
                     break
-                yield event("status", text="Calculando el escenario con el gemelo")
                 messages.append(
                     {
                         "role": "assistant",
@@ -529,17 +762,12 @@ async def answer(coordinator, body: AssistantQuestion, actor) -> AsyncIterator[b
                     }
                 )
                 for call in calls:
-                    try:
-                        arguments = json.loads(call["arguments"] or "{}")
-                    except json.JSONDecodeError:
-                        arguments = {}
-                    result = (
-                        await asyncio.to_thread(scenario_tool, arguments, actor)
-                        if call["name"] == "calcular_escenario"
-                        else "Esa herramienta no existe."
-                    )
+                    if status := tool_status(body, call):
+                        yield event("status", text=status)
+                    result, label = await run_tool(coordinator, body, call, actor)
                     messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
-                labels = [*labels, "escenario nuevo"]
+                    if label and label not in labels:
+                        labels = [*labels, label]
     except (httpx.HTTPError, json.JSONDecodeError):
         yield event("error", message="El modelo del asistente dejó de responder.")
         return
