@@ -387,6 +387,16 @@ class Store:
             ]
         return [self.change(id) for id in ids]
 
+    def measured_pauses(self):
+        """Seconds without admissions of every applied change in a run whose replay stayed valid."""
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT json_extract(c.result, '$.evaluation.transition.paused_seconds') AS paused "
+                "FROM changes c JOIN experiments e ON e.id = c.experiment_id "
+                "WHERE c.state = 'completed' AND json_extract(e.result, '$.valid_replay') = 1"
+            ).fetchall()
+        return [float(r["paused"]) for r in rows if r["paused"] is not None]
+
     def pending_change(self, experiment_id):
         with self.connect() as db:
             row = db.execute(

@@ -26,7 +26,7 @@ from twin.lifecycle import read as read_lifecycle
 from twin.observation import observe, window_results
 from twin.observation_contracts import Observation, ObservedWindows
 from twin.observation_queries import query_page, request_detail
-from twin.profile_changes import ProfileChange, ProfileChangeRequest
+from twin.profile_changes import PauseSummary, ProfileChange, ProfileChangeRequest, pauses
 from twin.profile_changes import request as request_change
 from twin.scenarios import (
     Scenario,
@@ -202,6 +202,10 @@ def router(authorize):
         limit: Annotated[int, Query(ge=1, le=50)] = 20,
     ):
         return service(request).store.changes(limit, str(experiment_id) if experiment_id else None)
+
+    @api.get("/profile-changes/pauses", response_model=PauseSummary)
+    def change_pauses(request: Request):
+        return pauses(service(request).store)
 
     @api.get("/profile-changes/{id}", response_model=ProfileChange)
     def change_detail(id: UUID, request: Request):

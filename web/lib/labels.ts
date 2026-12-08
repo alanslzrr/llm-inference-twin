@@ -143,6 +143,39 @@ export function formatActivityDetail(
   }
   return trimmed;
 }
+/** Why a window, a forecast or a post-change check could not be evaluated. */
+export const notEvaluableReasons: Record<string, string> = {
+  invalid_replay: "Replay inválido",
+  window_open_or_pending: "Ventana abierta",
+  insufficient_sample: "Menos de 100 envíos",
+  insufficient_samples: "Menos de 100 envíos",
+  missing_first_output: "Falta la primera salida",
+  failed_or_censored_requests: "Peticiones fallidas",
+  empty_cohort: "Sin envíos",
+  empty_forecast_cohort: "Sin envíos en la ventana",
+  cut_by_pause: "Cortada por un cambio de perfil",
+  insufficient_past_arrivals: "Menos de 100 envíos en la ventana anterior",
+  insufficient_completed_outputs: "Menos de 30 salidas completadas",
+  no_completed_outputs: "Sin salidas completadas",
+  outside_training_bounds: "Fuera del dominio calibrado",
+  profile_without_calibration: "Perfil sin calibración",
+  missing_or_invalid_features: "Carga no válida",
+  calibration_unavailable: "Sin referencia congelada",
+  speed_not_calibrated: "Ritmo no calibrado",
+  change_not_applied: "Cambio no aplicado",
+  observed_window_not_evaluable: "Sin ventana válida tras el cambio",
+};
+/** Joins reason codes (a list or a comma-separated string) into one readable sentence. */
+export function reasonText(
+  codes: readonly (string | null | undefined)[] | string | null | undefined,
+): string {
+  const list = (typeof codes === "string" ? codes.split(",") : (codes ?? []))
+    .map((code) => code?.trim())
+    .filter((code): code is string => !!code);
+  return [...new Set(list.map((code) => notEvaluableReasons[code] ?? code))]
+    .map((text, i) => (i === 0 ? text : text[0].toLowerCase() + text.slice(1)))
+    .join("; ");
+}
 export const calibrationStatuses: Record<string, string> = {
   not_prepared: "Sin preparar",
   campaign_incomplete: "Campaña incompleta",
