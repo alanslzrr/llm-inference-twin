@@ -73,7 +73,13 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
   for (let n = 0; n < 25; n++)
     db.prepare(
       "INSERT INTO activity(actor,experiment_id,action,detail,created_at) VALUES(?,?,?,?,?)",
-    ).run("fixture-operator", id, "phase", `fixture-phase-${n}`, stamp);
+    ).run(
+      n === 24 ? fixture().users["operador@test.local"] : "fixture-operator",
+      id,
+      "phase",
+      `fixture-phase-${n}`,
+      stamp,
+    );
   try {
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "operador@test.local", password: f.password },
@@ -134,12 +140,30 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByText("fixture-phase-0", { exact: true }),
     ).toBeVisible();
-    await page.getByLabel("Operador", { exact: true }).fill("unknown");
+    await page.getByRole("button", { name: "Anterior" }).click();
+    await expect(
+      page.getByRole("row").filter({ hasText: "fixture-phase-24" }),
+    ).toContainText("Operador");
+    await expect(
+      page.getByRole("row").filter({ hasText: "fixture-phase-23" }),
+    ).toContainText("Operador eliminado");
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Operador", exact: true }).click();
+    await page.getByRole("button", { name: "Filtrar actividad" }).click();
+    await expect(
+      page.getByText("fixture-phase-23", { exact: true }),
+    ).toBeHidden();
+    await expect(
+      page.getByText("fixture-phase-24", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Campaña local" }).click();
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
     await expect(
       page.getByText("No hay acciones que coincidan."),
     ).toBeVisible();
-    await page.getByLabel("Operador", { exact: true }).fill("");
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Todos" }).click();
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
     await page.locator("tbody button.row-link").first().click();
     await expect(
