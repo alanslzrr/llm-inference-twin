@@ -73,7 +73,13 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
   for (let n = 0; n < 25; n++)
     db.prepare(
       "INSERT INTO activity(actor,experiment_id,action,detail,created_at) VALUES(?,?,?,?,?)",
-    ).run("fixture-operator", id, "phase", `fixture-phase-${n}`, stamp);
+    ).run(
+      n === 24 ? fixture().users["operador@test.local"] : "fixture-operator",
+      id,
+      "phase",
+      `fixture-phase-${n}`,
+      stamp,
+    );
   try {
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "operador@test.local", password: f.password },
@@ -86,7 +92,12 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByRole("region", { name: "Ventanas medidas" }),
     ).toContainText("20,46 s");
-    await expect(page.getByText("Provisional · No evaluable")).toBeVisible();
+    await expect(
+      page
+        .getByRole("region", { name: "Ventanas medidas" })
+        .getByText("No evaluable")
+        .first(),
+    ).toBeVisible();
     await page.getByRole("link", { name: "Ver ejecución" }).click();
     await expect(page).toHaveURL(new RegExp(`id=${id}&from_s=0&to_s=300`));
     await expect(
@@ -129,12 +140,30 @@ test("stored windows, bounded pages, raw requests, activity and context remain c
     await expect(
       page.getByText("fixture-phase-0", { exact: true }),
     ).toBeVisible();
-    await page.getByLabel("Operador", { exact: true }).fill("unknown");
+    await page.getByRole("button", { name: "Anterior" }).click();
+    await expect(
+      page.getByRole("row").filter({ hasText: "fixture-phase-24" }),
+    ).toContainText("Operador");
+    await expect(
+      page.getByRole("row").filter({ hasText: "fixture-phase-23" }),
+    ).toContainText("Operador eliminado");
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Operador", exact: true }).click();
+    await page.getByRole("button", { name: "Filtrar actividad" }).click();
+    await expect(
+      page.getByText("fixture-phase-23", { exact: true }),
+    ).toBeHidden();
+    await expect(
+      page.getByText("fixture-phase-24", { exact: true }),
+    ).toBeVisible();
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Campaña local" }).click();
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
     await expect(
       page.getByText("No hay acciones que coincidan."),
     ).toBeVisible();
-    await page.getByLabel("Operador", { exact: true }).fill("");
+    await page.getByRole("combobox", { name: "Operador" }).click();
+    await page.getByRole("option", { name: "Todos" }).click();
     await page.getByRole("button", { name: "Filtrar actividad" }).click();
     await page.locator("tbody button.row-link").first().click();
     await expect(
@@ -336,6 +365,17 @@ test("profile change confirmation shows modified parameters and activity links t
   await page.route("**/api/profile-changes?*", (route) =>
     route.fulfill({ json: [change] }),
   );
+  await page.route("**/api/profile-changes/pauses", (route) =>
+    route.fulfill({
+      json: {
+        count: 13,
+        min_seconds: 35.87,
+        median_seconds: 45.76,
+        max_seconds: 55.96,
+        drain_limit_seconds: 90,
+      },
+    }),
+  );
   await page.route(`**/api/profile-changes/${changeId}`, (route) =>
     route.fulfill({ json: change }),
   );
@@ -389,7 +429,10 @@ test("profile change confirmation shows modified parameters and activity links t
     .getByRole("button", { name: "Cambiar a Concurrente (4 sec.)" })
     .click();
   await expect(page.getByText("1 → 4", { exact: true })).toBeVisible();
-  await expect(page.getByText("Sí · drenaje máximo de 90 s")).toBeVisible();
+  await expect(
+    page.getByText("36–56 s (mediana 46 s, 13 cambios)", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("90 s", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Ver escenario" }),
   ).toHaveAttribute("href", `/gemelo?id=${expId}&scenario=${scenarioId}`);

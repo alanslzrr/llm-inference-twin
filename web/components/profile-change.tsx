@@ -6,6 +6,7 @@ import {
   label,
   plural,
   profileShort,
+  reasonText,
   states,
   stepStatus,
   terminal,
@@ -19,6 +20,7 @@ import {
   useRead,
 } from "../lib/observation";
 import { NextWindow } from "./forecast";
+import { NotEvaluable } from "./not-evaluable";
 import { Details } from "./page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -29,6 +31,7 @@ import { Skeleton } from "./ui/skeleton";
 import { Timeline } from "./ui/timeline";
 type Change = components["schemas"]["ProfileChange"];
 type Operation = components["schemas"]["Operation"];
+type PauseSummary = components["schemas"]["PauseSummary"];
 type Values = { p95_ttft_ms: number; completed_requests_per_second: number };
 type Evaluation = {
   state: string;
@@ -62,14 +65,6 @@ const reasons: Record<string, string> = {
     "La cola no se vació en 90 s. El motor sigue con el perfil anterior.",
   experiment_stopping: "El experimento se detuvo antes del reinicio.",
   experiment_finished_before_change: "El experimento terminó antes del cambio.",
-};
-const abstentions: Record<string, string> = {
-  calibration_unavailable: "sin referencia congelada",
-  speed_not_calibrated: "ritmo no calibrado",
-  change_not_applied: "cambio no aplicado",
-  observed_window_not_evaluable: "sin ventana válida tras el cambio",
-  outside_training_bounds: "fuera del dominio calibrado",
-  insufficient_samples: "menos de 100 envíos",
 };
 const profileName = (name: string) => profileShort[name] ?? name;
 
@@ -126,6 +121,7 @@ export function ConfirmChange({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pauses = useRead<PauseSummary>("/api/profile-changes/pauses", 0).data;
   const currentSeqs = profiles?.[current]?.max_num_seqs;
   const targetSeqs = profiles?.[target]?.max_num_seqs;
   const currentLabel = profileName(current);
@@ -138,7 +134,19 @@ export function ConfirmChange({
           string,
         ][])
       : []),
-    ["Reinicio", "Sí · drenaje máximo de 90 s"],
+    ...(pauses?.count && pauses.min_seconds !== null
+      ? ([
+          [
+            "Parada prevista",
+            `${number(pauses.min_seconds, 0)}–${number(pauses.max_seconds, 0)} s (mediana ${number(pauses.median_seconds, 0)} s, ${pauses.count} ${plural(pauses.count, "cambio", "cambios")})`,
+          ],
+        ] as [string, string][])
+      : []),
+    ...(pauses
+      ? ([
+          ["Límite de drenaje", `${number(pauses.drain_limit_seconds, 0)} s`],
+        ] as [string, string][])
+      : []),
     ...(scenarioId
       ? ([["Escenario", scenarioId.slice(0, 8)]] as [string, string][])
       : []),
@@ -178,8 +186,8 @@ export function ConfirmChange({
       </h3>
       <Details compact items={details} />
       <p>
-        Pausa las llegadas hasta vaciar la cola (90 s como máximo), reinicia el
-        motor con {targetLabel} y reanuda la carga donde quedó.
+        Pausa las llegadas hasta vaciar la cola, reinicia el motor con{" "}
+        {targetLabel} y reanuda la carga donde quedó.
       </p>
       {forecastIndex !== null && (
         <p className="muted">
@@ -314,8 +322,7 @@ function Assessment({
       <h4>Primera ventana tras el cambio</h4>
       {e.state !== "evaluated" && (
         <p>
-          No evaluable
-          {e.reason ? `: ${abstentions[e.reason] ?? e.reason}` : ""}.
+          <NotEvaluable reason={reasonText([e.reason])} />
         </p>
       )}
       {e.window && (
@@ -338,7 +345,7 @@ function Assessment({
               profile: `${profileName(profile)}${applied ? " · aplicado" : ""}`,
               predicted: predicted
                 ? seconds(predicted.p95_ttft_ms)
-                : (abstentions[e.abstentions?.[profile] ?? ""] ?? "—"),
+                : reasonText([e.abstentions?.[profile]]) || "—",
               observed: applied ? seconds(e.observed?.p95_ttft_ms) : "—",
               error:
                 applied && e.relative_errors?.p95_ttft_ms !== undefined

@@ -2,7 +2,8 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { date, number, percent, seconds, useRead } from "../lib/observation";
-import { loadLabel, plural, profileShort } from "../lib/labels";
+import { loadLabel, plural, profileShort, reasonText } from "../lib/labels";
+import { NotEvaluable } from "./not-evaluable";
 import { Details, Panel } from "./page";
 import { ChangeStatus, ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
@@ -71,13 +72,6 @@ type Source = {
   requests: number;
   role: string;
   started_at: string;
-};
-const abstentions: Record<string, string> = {
-  outside_training_bounds: "Fuera del dominio calibrado",
-  insufficient_samples: "Menos de 100 envíos",
-  profile_without_calibration: "Perfil sin calibración",
-  empty_forecast_cohort: "Sin envíos en la ventana",
-  missing_or_invalid_features: "Carga no válida",
 };
 const features: Record<string, string> = {
   arrival_rate: "llegadas/s",
@@ -328,9 +322,7 @@ function Result({
         emptyMessage="Sin perfiles evaluados."
         rows={scenario.profiles.flatMap((p) =>
           p.windows.map((w) => {
-            const reasonTitle =
-              (w.reason ? (abstentions[w.reason] ?? w.reason) : null) ??
-              "No evaluable";
+            const reasonTitle = reasonText([w.reason]);
             const outsideText = (w.outside ?? [])
               .filter(Boolean)
               .map((k) => features[k] ?? k)
@@ -358,13 +350,10 @@ function Result({
               throughput: w.predicted?.completed_requests_per_second ?? null,
               observed: observedParts.join(" · ") || "—",
               evaluable: w.evaluable,
-              stateTitle: w.evaluable ? "Evaluable" : reasonTitle,
-              stateDetail: !w.evaluable ? outsideText : "",
-              state: w.evaluable
-                ? "Evaluable"
-                : outsideText
+              reason:
+                reasonTitle && outsideText
                   ? `${reasonTitle}: ${outsideText}`
-                  : reasonTitle,
+                  : reasonTitle || outsideText,
             };
           }),
         )}
@@ -399,16 +388,15 @@ function Result({
             ),
           },
           {
-            key: "state",
+            key: "reason",
             label: "Estado",
             sortable: false,
             render: (_, row) =>
               row.evaluable ? (
                 <span className="cell-nowrap">Evaluable</span>
               ) : (
-                <span className="cell-stack cell-reason">
-                  <span>{row.stateTitle}</span>
-                  {row.stateDetail && <small>{row.stateDetail}</small>}
+                <span className="cell-reason">
+                  <NotEvaluable reason={row.reason} />
                 </span>
               ),
           },

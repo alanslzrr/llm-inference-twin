@@ -126,6 +126,8 @@ test("the flow replays a recorded run through queue, engine and answers on any s
   await expect(flow).toContainText("1 en espera");
   await expect(flow).toContainText("1/1 secuencias");
   await expect(flow).toContainText("1 completadas");
+  // Under 10 s of replay there is too little to give an arrival rate.
+  await expect(flow).toContainText("llegan —");
 
   // During the pause the engine is switching profile.
   await moment.fill("6000");
@@ -134,6 +136,8 @@ test("the flow replays a recorded run through queue, engine and answers on any s
   await moment.fill("12000");
   await expect(flow).toContainText("Concurrente");
   await expect(flow).toContainText("5/5 enviadas");
+  // Five sends in the 11 s the replay admitted: the 1 s pause does not count.
+  await expect(flow).toContainText("llegan 0,45 pet/s");
   await expect(flow).toContainText("4 completadas");
   await expect(flow).toContainText("1 sin respuesta");
   await expect(flow).toContainText("Sin respuesta a tiempo");

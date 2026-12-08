@@ -69,7 +69,8 @@ PROJECT = [
     "Motor: Qwen3-8B-4bit sobre vLLM-Metal en un MacBook Pro M4 Pro con 24 GiB. "
     "Contexto máximo de 2048 tokens por petición.",
     "Perfiles: serial atiende 1 secuencia a la vez y concurrent hasta 4. Cambiar de perfil "
-    "pausa las llegadas, vacía la cola (90 s como máximo), reinicia el motor y reanuda la carga. "
+    "pausa las llegadas, vacía la cola (límite de 90 s), reinicia el motor y reanuda la carga; "
+    "casi toda la parada es el reinicio del motor. "
     "Solo se hace dentro de un ensayo y solo si el operador lo autoriza.",
     "Objetivo de servicio: P95 del tiempo hasta el primer token (TTFT) de 800 ms o menos. "
     "En las cargas medidas ningún perfil lo cumple con este equipo.",

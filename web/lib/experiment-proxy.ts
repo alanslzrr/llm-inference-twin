@@ -1,9 +1,10 @@
 import "server-only";
 import { access } from "./access";
+import { actorNames } from "./operators";
 
 const uuid = "[0-9a-fA-F-]{36}";
 const read = new RegExp(
-  `^(experiments(?:/${uuid}(?:/windows|/forecasts|/lifecycle|/requests(?:/[0-9]+)?)?)?|operations/${uuid}|activity|observation|calibration|scenarios(?:/sources|/${uuid})?|profile-changes(?:/${uuid})?)$`,
+  `^(experiments(?:/${uuid}(?:/windows|/forecasts|/lifecycle|/requests(?:/[0-9]+)?)?)?|operations/${uuid}|activity|observation|calibration|scenarios(?:/sources|/${uuid})?|profile-changes(?:/${uuid}|/pauses)?)$`,
 );
 const write = new RegExp(
   `^(loads/preview|experiments(?:/${uuid}/stop)?|scenarios|profile-changes)$`,
@@ -47,7 +48,9 @@ export async function experimentProxy(request: Request, segments: string[]) {
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
-    return Response.json(await upstream.json(), {
+    const payload = await upstream.json();
+    if (path === "activity" && upstream.ok) withActorNames(payload);
+    return Response.json(payload, {
       status: upstream.status,
       headers,
     });
@@ -61,4 +64,16 @@ export async function experimentProxy(request: Request, segments: string[]) {
       { status: 503, headers },
     );
   }
+}
+
+/** The backend keeps the stable actor id; the operator's name only lives in the auth database. */
+function withActorNames(page: { items?: { actor?: string | null }[] }) {
+  const items = page.items ?? [];
+  const names = actorNames(
+    items.flatMap((item) => (item.actor ? [item.actor] : [])),
+  );
+  for (const item of items)
+    Object.assign(item, {
+      actor_name: item.actor ? names[item.actor] : null,
+    });
 }

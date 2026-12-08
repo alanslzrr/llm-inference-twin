@@ -96,6 +96,9 @@ function cells(queue: Point): Point[] {
 }
 
 const pct = (value: number, total: number) => `${(value / total) * 100}%`;
+/** Arrival rate next to the queue, so a shorter queue is not mistaken for less traffic. */
+export const arrivals = (rate: number | null) =>
+  `llegan ${rate === null ? "—" : `${number(rate, 2)} pet/s`}`;
 
 export type FlowSignals = {
   running: number | null;
@@ -284,7 +287,7 @@ export function FlowScene({
           <i aria-hidden /> {number(waiting, 0)} en espera
           {overflow > 0 ? ` · +${overflow}` : ""}
         </span>
-        <small>{signals.measured ? "motor" : "estimado"}</small>
+        <small>{arrivals(frame.arrivalRate)}</small>
       </div>
       <div
         className={styles.label}

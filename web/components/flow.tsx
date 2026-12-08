@@ -36,7 +36,7 @@ import {
   type Page,
 } from "../lib/observation";
 import { LiveSyncStatus } from "./engine";
-import { FlowScene, type FlowSignals } from "./flow-scene";
+import { FlowScene, arrivals, type FlowSignals } from "./flow-scene";
 import { PageHeader, Panel } from "./page";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
@@ -421,7 +421,10 @@ export function Flow() {
                 </div>
                 <div>
                   <dt>En cola</dt>
-                  <dd>{number(signals.waiting ?? frame.queued.length, 0)}</dd>
+                  <dd>
+                    {number(signals.waiting ?? frame.queued.length, 0)}
+                    <small>{arrivals(frame.arrivalRate)}</small>
+                  </dd>
                 </div>
                 <div>
                   <dt>TTFT · 30 s</dt>

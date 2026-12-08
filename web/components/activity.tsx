@@ -19,7 +19,9 @@ import { Input } from "./ui/input";
 import { Select } from "./ui/select";
 import { SkeletonTable } from "./ui/skeleton";
 import { useLiveReducedMotion } from "./ui/use-live-reduced-motion";
-type Activity = components["schemas"]["Activity"];
+type Activity = components["schemas"]["Activity"] & {
+  actor_name?: string | null;
+};
 type Change = components["schemas"]["ProfileChange"];
 const ALL = "all";
 
@@ -65,7 +67,7 @@ function ActionDetail({
     ["Fecha", date(item.created_at)],
     ["Acción", label(actions, item.action)],
     ["Detalle", formatActivityDetail(item.action, item.detail)],
-    ["Operador", item.actor ? <code key="actor">{item.actor}</code> : "—"],
+    ["Operador", item.actor_name ?? item.actor ?? "—"],
     [
       "Ejecución",
       item.experiment_id ? (
@@ -165,6 +167,10 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
   params.set("limit", "20");
   if (experimentId) params.set("experiment_id", experimentId);
   if (cursor) params.set("cursor", cursor);
+  const actors = useRead<{ value: string; label: string }[]>(
+    "/api/operators",
+    0,
+  );
   const { data, error, refresh } = useRead<Page<Activity>>(
     `/api/activity?${params}`,
   );
@@ -218,13 +224,11 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
               })),
             ]}
           />
-          <Input
+          <Select
             label="Operador"
             name="actor"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="search"
+            defaultValue={ALL}
+            options={[{ value: ALL, label: "Todos" }, ...(actors.data ?? [])]}
           />
           <Input
             label="Desde"
@@ -307,12 +311,7 @@ function ActivityList({ experimentId }: { experimentId: string | null }) {
                 key: "actor",
                 label: "Operador",
                 sortable: false,
-                render: (v) =>
-                  v ? (
-                    <code title={String(v)}>{String(v).slice(0, 8)}</code>
-                  ) : (
-                    "—"
-                  ),
+                render: (_, item) => item.actor_name ?? item.actor ?? "—",
               },
               {
                 key: "experiment_id",

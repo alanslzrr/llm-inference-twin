@@ -1,7 +1,8 @@
 "use client";
 import type { components } from "../lib/api.generated";
-import { profileShort } from "../lib/labels";
+import { profileShort, reasonText } from "../lib/labels";
 import { number, seconds, useRead } from "../lib/observation";
+import { NotEvaluable } from "./not-evaluable";
 import { Panel } from "./page";
 import { ConfirmChange } from "./profile-change";
 import { Badge } from "./ui/badge";
@@ -12,15 +13,6 @@ type Prediction = {
   evaluable: boolean;
   reason: string | null;
   values: { p95_ttft_ms: number; completed_requests_per_second: number } | null;
-};
-const reasons: Record<string, string> = {
-  insufficient_past_arrivals:
-    "menos de 100 envíos observados en la ventana anterior",
-  insufficient_completed_outputs: "menos de 30 salidas completadas",
-  no_completed_outputs: "sin salidas completadas",
-  outside_training_bounds: "carga fuera del dominio calibrado",
-  profile_without_calibration: "perfil sin calibración",
-  missing_or_invalid_features: "carga no válida",
 };
 const decisions: Record<string, string> = {
   keep: "Mantener",
@@ -101,12 +93,6 @@ export function NextWindow({
             rowKey="profile"
             emptyMessage="Sin perfiles previstos."
             rows={Object.entries(predictions).map(([profile, p]) => {
-              const reasonText = (p.reason ?? "")
-                .split(",")
-                .map((r) => r.trim())
-                .filter(Boolean)
-                .map((r) => reasons[r] ?? r)
-                .join("; ");
               return {
                 profile: profileShort[profile] ?? profile,
                 p95: p.values ? seconds(p.values.p95_ttft_ms) : "—",
@@ -119,11 +105,8 @@ export function NextWindow({
                 throughput: p.values
                   ? number(p.values.completed_requests_per_second, 2)
                   : "—",
-                state: p.values
-                  ? "Evaluable"
-                  : reasonText
-                    ? `Sin previsión: ${reasonText}`
-                    : "Sin previsión",
+                evaluable: !!p.values,
+                reason: reasonText(p.reason),
               };
             })}
             columns={[
@@ -146,7 +129,19 @@ export function NextWindow({
                 numeric: true,
                 sortable: false,
               },
-              { key: "state", label: "Estado", sortable: false },
+              {
+                key: "reason",
+                label: "Estado",
+                sortable: false,
+                render: (_, row) =>
+                  row.evaluable ? (
+                    <span className="cell-nowrap">Evaluable</span>
+                  ) : (
+                    <span className="cell-reason">
+                      <NotEvaluable label="Sin previsión" reason={row.reason} />
+                    </span>
+                  ),
+              },
             ]}
           />
           <p>
