@@ -518,6 +518,8 @@ export interface components {
             effective_profile: string | null;
             /** Model Verified */
             model_verified: boolean;
+            /** Profile Reason */
+            profile_reason?: string | null;
             /** Profile Source */
             profile_source: string | null;
         };

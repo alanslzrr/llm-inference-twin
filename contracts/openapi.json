@@ -319,6 +319,17 @@
             "title": "Model Verified",
             "type": "boolean"
           },
+          "profile_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Reason"
+          },
           "profile_source": {
             "anyOf": [
               {
