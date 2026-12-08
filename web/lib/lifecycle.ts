@@ -168,6 +168,10 @@ export function buildRun(entries: LifecycleEntry[]): FlowRun {
 
 export type Transit = { row: number; progress: number; failed: boolean };
 
+/** Arrivals are counted over the last minute of replay; a shorter span is too noisy to show. */
+const ARRIVAL_WINDOW_MS = 60_000;
+const ARRIVAL_MIN_SPAN_MS = 10_000;
+
 /** Everything the scene shows at instant `t`. */
 export function frameAt(run: FlowRun, t: number) {
   const segment =
@@ -185,6 +189,7 @@ export function frameAt(run: FlowRun, t: number) {
   let upcoming = 0;
   let soon = 0;
   let sentCount = 0;
+  let recentSent = 0;
   let completed = 0;
   let failed = 0;
   let outputTokens = 0;
@@ -208,6 +213,7 @@ export function frameAt(run: FlowRun, t: number) {
       continue;
     }
     sentCount += 1;
+    if (t - r.sent < ARRIVAL_WINDOW_MS) recentSent += 1;
     if (t - r.sent < 600)
       arriving.push({
         row: r.row,
@@ -258,6 +264,20 @@ export function frameAt(run: FlowRun, t: number) {
       ? ttfts[Math.min(ttfts.length - 1, Math.ceil(q * ttfts.length) - 1)]!
       : null;
   recent.sort((a, b) => (b.finished ?? 0) - (a.finished ?? 0));
+  const paused = run.pauses.some(
+    (p) => p.from <= t && (p.to === null || t < p.to),
+  );
+  // Time spent paused admits nothing, so it does not dilute the rate after a change.
+  const windowStart = Math.max(0, t - ARRIVAL_WINDOW_MS);
+  const open =
+    t -
+    windowStart -
+    run.pauses.reduce(
+      (sum, p) =>
+        sum +
+        Math.max(0, Math.min(t, p.to ?? t) - Math.max(windowStart, p.from)),
+      0,
+    );
   return {
     t,
     profile: segment?.profile ?? null,
@@ -273,7 +293,12 @@ export function frameAt(run: FlowRun, t: number) {
     completed,
     failed,
     running: lanes.filter(Boolean).length,
-    paused: run.pauses.some((p) => p.from <= t && (p.to === null || t < p.to)),
+    paused,
+    /** Requests sent per second over the last minute, or null when nothing can be said. */
+    arrivalRate:
+      paused || recentSent === 0 || open < ARRIVAL_MIN_SPAN_MS
+        ? null
+        : recentSent / (open / 1000),
     ttftP50: quantile(0.5),
     ttftP95: quantile(0.95),
     outputTokensPerSecond: t > 0 ? outputTokens / Math.min(30, t / 1000) : 0,
