@@ -88,7 +88,15 @@ test("the next-window forecast is shown apart from measurements and cited by the
   await expect(summary.getByRole("button")).toHaveCount(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-  await page.goto("/servicio");
+  // The advice also reaches the operator outside Servicio, and leads there.
+  const notice = page.getByRole("status", { name: "Recomendación" });
+  await expect(notice).toContainText(
+    "El gemelo recomienda cambiar a Concurrente (4 sec.)",
+  );
+  await notice.getByRole("link", { name: "Revisar el cambio" }).click();
+  await expect(page).toHaveURL(new RegExp(`/servicio\\?id=${id}`));
+  await expect(notice).toHaveCount(0);
+
   const control = page.getByRole("region", {
     name: "Previsión de la próxima ventana",
   });
@@ -110,4 +118,17 @@ test("the next-window forecast is shown apart from measurements and cited by the
     forecast_index: 1,
   });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  // Dismissing hides it for this forecast only, also after a reload.
+  await page.goto("/actividad");
+  await expect(notice).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await notice.getByRole("button", { name: "Descartar" }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Actividad" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  forecast.index = 2;
+  await page.goto("/experimentos");
+  await expect(notice).toContainText("ventana 3");
 });
