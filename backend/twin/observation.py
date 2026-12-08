@@ -21,6 +21,37 @@ METRICS = {
     "generation_tokens": ("vllm:generation_tokens_total", "tokens"),
     "preemptions": ("vllm:num_preemptions_total", "requests"),
 }
+VERIFIED = json.loads((ROOT / "config/profile-change.json").read_text())[
+    "verified_engine_arguments"
+]
+
+
+def profile_mismatch(selection, engine):
+    """Why the engine serving now is not its declared profile, or None when every argument matches.
+
+    The engine's own startup report decides; runs recorded before it was kept only have the
+    launch command, which is checked flag by flag.
+    """
+    profile = engine["profile"]
+    expected = {
+        name: selection["profiles"][profile].get(name, selection["configuration"].get(name))
+        for name in VERIFIED
+    }
+    reported = engine.get("engine_arguments")
+    if reported is None:
+        command = engine["command"]
+        reported = {
+            name: int(command[command.index(flag) + 1])
+            for name in VERIFIED
+            if (flag := "--" + name.replace("_", "-")) in command
+        }
+        if "max_num_seqs" not in reported:
+            return "Launch command does not declare max_num_seqs"
+    for name in VERIFIED:
+        wanted = expected[name]
+        if reported.get(name, wanted) != wanted:
+            return f"Engine reports {name}={reported[name]}; profile {profile} expects {wanted}"
+    return None
 
 
 def observe(coordinator, client=None):
@@ -55,6 +86,7 @@ def observe(coordinator, client=None):
             "model_verified": False,
             "effective_profile": None,
             "profile_source": None,
+            "profile_reason": None,
         },
         "active_experiment_id": active_job["id"] if active_job else None,
         "pending_change_id": pending["id"] if pending else None,
@@ -96,14 +128,15 @@ def observe(coordinator, client=None):
                 engines = record.get("engines") or [
                     {"profile": active_job["input"]["profile"], "command": record["command"]}
                 ]
-                profile, command = engines[-1]["profile"], engines[-1]["command"]
-                if record["selection_sha256"] == sha256(
-                    ROOT / "config/inference-selection.json"
-                ) and command[command.index("--max-num-seqs") + 1] == str(
-                    selection["profiles"][profile]["max_num_seqs"]
-                ):
+                if record["selection_sha256"] != sha256(ROOT / "config/inference-selection.json"):
+                    reason = "Run selection differs from config/inference-selection.json"
+                else:
+                    reason = profile_mismatch(selection, engines[-1])
+                if reason:
+                    result["engine"]["profile_reason"] = reason
+                else:
                     result["engine"].update(
-                        effective_profile=profile,
+                        effective_profile=engines[-1]["profile"],
                         profile_source="owned worker launch manifest + live model identity",
                     )
             except (OSError, ValueError, KeyError, IndexError):

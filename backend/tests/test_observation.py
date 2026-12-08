@@ -108,6 +108,84 @@ def test_effective_profile_needs_owned_active_manifest(tmp_path):
         assert observe(coordinator, client(verified=False))["engine"]["effective_profile"] is None
 
 
+def test_effective_profile_needs_every_argument_the_engine_reports(tmp_path):
+    coordinator, id = setup(tmp_path)
+    coordinator.store.phase(id, "replaying")
+    folder = tmp_path / "runs" / id
+    folder.mkdir(parents=True)
+    selection = sha256(ROOT / "config/inference-selection.json")
+    declared = {"max_num_seqs": 4, "max_num_batched_tokens": 512, "max_model_len": 2048}
+
+    def engine(record):
+        (folder / "run.json").write_text(json.dumps({"selection_sha256": selection, **record}))
+        with acquire(coordinator.lease):
+            return observe(coordinator, client())["engine"]
+
+    # After a change only the engine serving now counts, and its own report decides.
+    served = engine(
+        {
+            "command": ["serve", "--max-num-seqs", "1"],
+            "engines": [
+                {
+                    "profile": "serial",
+                    "command": [],
+                    "engine_arguments": {**declared, "max_num_seqs": 1},
+                },
+                {"profile": "concurrent", "command": [], "engine_arguments": declared},
+            ],
+        }
+    )
+    assert served["effective_profile"] == "concurrent"
+    assert served["profile_reason"] is None
+    for name, value in (("max_num_batched_tokens", 1024), ("max_model_len", 4096)):
+        rejected = engine(
+            {
+                "command": [],
+                "engines": [
+                    {
+                        "profile": "concurrent",
+                        "command": [],
+                        "engine_arguments": {**declared, name: value},
+                    }
+                ],
+            }
+        )
+        assert rejected["effective_profile"] is None
+        assert rejected["profile_reason"] == (
+            f"Engine reports {name}={value}; profile concurrent expects {declared[name]}"
+        )
+    missing = engine(
+        {
+            "command": [],
+            "engines": [
+                {
+                    "profile": "concurrent",
+                    "command": [],
+                    "engine_arguments": {**declared, "max_model_len": None},
+                }
+            ],
+        }
+    )
+    assert missing["effective_profile"] is None
+
+    # Older runs only kept the launch command; every flag it declares is checked.
+    command = ["serve", "--max-model-len", "2048", "--max-num-batched-tokens", "512"]
+    assert engine({"command": [*command, "--max-num-seqs", "1"]})["effective_profile"] == "serial"
+    wrong = engine({"command": [*command[:-1], "1024", "--max-num-seqs", "1"]})
+    assert wrong["effective_profile"] is None
+    assert wrong["profile_reason"] == (
+        "Engine reports max_num_batched_tokens=1024; profile serial expects 512"
+    )
+
+    (folder / "run.json").write_text(
+        json.dumps({"selection_sha256": "other", "command": ["serve", "--max-num-seqs", "1"]})
+    )
+    with acquire(coordinator.lease):
+        foreign = observe(coordinator, client())["engine"]
+    assert foreign["effective_profile"] is None
+    assert foreign["profile_reason"] == "Run selection differs from config/inference-selection.json"
+
+
 def test_windows_preserve_quality_and_requests_bind_filters(tmp_path):
     coordinator, id = setup(tmp_path)
     store = coordinator.store

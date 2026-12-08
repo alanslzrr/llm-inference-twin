@@ -8,6 +8,7 @@ class EngineObservation(Contract):
     model_verified: bool
     effective_profile: str | None
     profile_source: str | None
+    profile_reason: str | None = None
 
 
 class Observation(Contract):
