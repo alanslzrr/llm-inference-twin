@@ -417,6 +417,8 @@ export interface components {
         };
         /** AssistantQuestion */
         AssistantQuestion: {
+            /** Experiment Id */
+            experiment_id?: string | null;
             /** History */
             history?: components["schemas"]["AssistantTurn"][];
             /**
