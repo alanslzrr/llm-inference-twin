@@ -1,6 +1,7 @@
 """Authorized profile changes during a replay and their evaluation after the change."""
 
 import json
+import statistics
 from typing import Literal
 from uuid import UUID
 
@@ -46,6 +47,27 @@ class ProfileChange(Contract):
     result: dict | None
     created_at: AwareDatetime
     updated_at: AwareDatetime
+
+
+class PauseSummary(Contract):
+    """Pause expected for a change, from the changes measured so far."""
+
+    count: int
+    min_seconds: float | None
+    median_seconds: float | None
+    max_seconds: float | None
+    drain_limit_seconds: float
+
+
+def pauses(store):
+    values = sorted(store.measured_pauses())
+    return PauseSummary(
+        count=len(values),
+        min_seconds=values[0] if values else None,
+        median_seconds=statistics.median(values) if values else None,
+        max_seconds=values[-1] if values else None,
+        drain_limit_seconds=POLICY["drain_timeout_seconds"],
+    )
 
 
 def revalidate(coordinator, payload):

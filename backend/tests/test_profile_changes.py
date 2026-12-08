@@ -134,6 +134,20 @@ def test_phases_are_recorded_and_terminal_outcome_is_kept(twin):
     assert store.operation(id)["state"] == "completed"
 
 
+def test_expected_pause_counts_only_applied_changes_of_valid_runs(twin):
+    store = twin.coordinator.store
+    assert changes.pauses(store).count == 0
+    id = ask(twin)["id"]
+    transition = {"evaluation": {"transition": {"paused_seconds": 45.5}}}
+    store.advance_change(id, "completed", result=transition)
+    assert changes.pauses(store).count == 0  # the run has not proved its replay valid yet
+    store.finish(twin.run, "completed", "verified", result={"valid_replay": True})
+    summary = changes.pauses(store)
+    assert (summary.count, summary.min_seconds, summary.median_seconds) == (1, 45.5, 45.5)
+    assert summary.max_seconds == 45.5
+    assert summary.drain_limit_seconds == changes.POLICY["drain_timeout_seconds"]
+
+
 def test_coordinator_restart_interrupts_a_change_without_worker(twin):
     id = ask(twin)["id"]
     twin.coordinator.store.advance_change(id, "restarting")
