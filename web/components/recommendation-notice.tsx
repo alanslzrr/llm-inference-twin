@@ -57,20 +57,22 @@ export function RecommendationNotice() {
           Previsión de la ventana {latest.index + 1}. Vale hasta la siguiente.
         </span>
       </p>
-      <Link href={`/servicio?id=${experimentId}`}>Revisar el cambio</Link>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={() => {
-          const next = [...dismissedKeys(), key!].slice(-20);
-          try {
-            sessionStorage.setItem(STORAGE, JSON.stringify(next));
-          } catch {}
-          setDismissed(next);
-        }}
-      >
-        Descartar
-      </Button>
+      <div className="advice-actions">
+        <Link href={`/servicio?id=${experimentId}`}>Revisar el cambio</Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            const next = [...dismissedKeys(), key!].slice(-20);
+            try {
+              sessionStorage.setItem(STORAGE, JSON.stringify(next));
+            } catch {}
+            setDismissed(next);
+          }}
+        >
+          Descartar
+        </Button>
+      </div>
     </Surface>
   );
 }
