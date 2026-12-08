@@ -796,6 +796,15 @@ html[data-theme-motion]::view-transition-old(root) {
 .cell-reason > span {
   white-space: normal;
 }
+.not-evaluable {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
 .cell-stack small {
   color: var(--text-muted);
   font-size: var(--text-xs);
