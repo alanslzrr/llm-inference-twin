@@ -14,7 +14,7 @@ Digital twin of a local LLM inference service. It replays the public Azure LLM i
 
 ## Results
 
-The twin was calibrated on 12 May 2024 traffic, checked on 16 May and then frozen. The test ran once on 17 and 18 May: 16 paired runs (eight loads, both profiles) and 2 live runs, measured on a MacBook Pro M4 Pro with 24 GB. The acceptance criterion, fixed beforehand, requires coverage of at least 80 %, a maximum P95 TTFT error of 15 % and a maximum throughput error of 10 %.
+The twin was calibrated on 12 May 2024 traffic, checked on 16 May and then frozen. The test replayed traffic from 17 and 18 May once: 16 paired runs (eight loads, both profiles) and 2 live runs, measured on a MacBook Pro M4 Pro with 24 GB. The acceptance criterion, fixed beforehand, requires coverage of at least 80 %, a maximum P95 TTFT error of 15 % and a maximum throughput error of 10 %.
 
 ![Maximum error of the predicted P95 TTFT by mode and profile, against the 15 % limit](docs/assets/test-p95-error.svg)
 
@@ -70,7 +70,7 @@ flowchart LR
 
 1. **Replay.** The worker sends requests at the times and lengths of the trace without waiting for earlier responses, and records every event. Runs with late or missing requests, or with engine counters that do not match, are marked invalid.
 2. **Simulate.** The twin reproduces the scheduler step by step: each running sequence produces one token and the rest of the 512-token budget goes to prefill in arrival order. Two parameters are fitted per profile: the time per step and the time per prefill token.
-3. **Abstain.** Outside the calibrated range of arrivals, tokens or pending requests, the twin gives no estimate and states which variable is out of range.
+3. **Abstain.** Outside the calibrated range of arrivals, tokens or pending requests, the twin gives no estimate and reports the reason; the scenario simulator also names the variables that are out of range.
 4. **Decide and verify.** The operator confirms a recommendation. The worker pauses arrivals, drains the queue, restarts the engine, checks the arguments it declares and resumes. The next complete window is compared with the prediction.
 
 The profiles differ only in `max_num_seqs`: 1 for `serial` and 4 for `concurrent`.
