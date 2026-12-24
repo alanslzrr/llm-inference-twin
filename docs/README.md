@@ -15,6 +15,7 @@ Qué hace la aplicación y por qué tiene esa forma, antes de entrar en la imple
 
 Cómo se construyó, fase a fase de CP-01 a CP-11. Cada documento explica qué se hizo en la fase, cómo se comprobó y con qué resultados.
 
+- [Historial de fases](desarrollo/historial-de-fases.md): resumen de CP-01 a CP-12, con lo que añadió cada fase y su documento.
 - [Decisiones](desarrollo/decisiones.md): alcance, stack y motivos de cada elección, con enlaces a la fase donde se aplicó.
 - [Entorno y contratos](desarrollo/entorno-y-contratos.md): base de implementación, versiones, preparación, API y persistencia de CP-01.
 - [Diseño y acceso](desarrollo/diseno-y-acceso.md): sistema visual, navegación, Better Auth, SQLite y administración de operadores de CP-02.
