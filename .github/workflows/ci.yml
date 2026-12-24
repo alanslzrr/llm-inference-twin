@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  check:
+    name: Lint, tests, contracts, types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Enable the pnpm version pinned in web/package.json
+        run: corepack enable && corepack prepare pnpm@10.30.3 --activate
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked
+          pnpm --dir web install --frozen-lockfile
+      - name: Run the repository checks
+        run: uv run --locked python scripts/check.py
+
+  # playwright.config.ts only matches *.spec.ts. The *.native.ts files drive the
+  # vLLM-Metal engine through playwright.native.config.ts and need Apple Silicon.
+  e2e:
+    name: Simulated end-to-end suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Enable the pnpm version pinned in web/package.json
+        run: corepack enable && corepack prepare pnpm@10.30.3 --activate
+      - name: Install locked dependencies
+        run: |
+          uv sync --locked
+          pnpm --dir web install --frozen-lockfile
+      - name: Install the Chromium build pinned by Playwright
+        run: pnpm --dir web exec playwright install --with-deps chromium
+      - name: Build the web application
+        run: pnpm --dir web build
+      - name: Run the simulated suite
+        run: pnpm --dir web test:e2e
+      - name: Keep the failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: |
+            .local/evidence/cp02/test-results
+            .local/evidence/cp02/playwright-results.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7

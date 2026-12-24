@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 424" width="840" height="424" role="img" aria-labelledby="title summary" font-family="Inter, system-ui, Helvetica, Arial, sans-serif">
+<title id="title">Maximum relative error of the predicted P95 TTFT, reserved test</title>
+<desc id="summary">Known load, serial: 8.3 %; Known load, concurrent: 10.2 %; Causal forecast, serial: 88.7 %; Causal forecast, concurrent: 105.4 %; Persistence, serial: 105.8 %; Persistence, concurrent: 87.4 %. Acceptance limit: 15 %.</desc>
+<rect width="840" height="424" fill="#ffffff"/>
+<text x="24" y="34" font-size="17" font-weight="600" fill="#191919" text-anchor="start">Maximum error of the predicted P95 TTFT</text>
+<text x="24" y="56" font-size="13" font-weight="400" fill="#666666" text-anchor="start">Relative error, worst predicted 600 s window of the test. Lower is better.</text>
+<rect x="24" y="73" width="12" height="12" rx="3" fill="#257de0"/>
+<text x="42" y="84" font-size="13" font-weight="400" fill="#191919" text-anchor="start">serial</text>
+<rect x="104" y="73" width="12" height="12" rx="3" fill="#f47230"/>
+<text x="122" y="84" font-size="13" font-weight="400" fill="#191919" text-anchor="start">concurrent</text>
+<path d="M200 122V362" stroke="#e6e6e6"/>
+<text x="200" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">0 %</text>
+<path d="M295 122V362" stroke="#e6e6e6"/>
+<text x="295" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">20 %</text>
+<path d="M390 122V362" stroke="#e6e6e6"/>
+<text x="390" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">40 %</text>
+<path d="M485 122V362" stroke="#e6e6e6"/>
+<text x="485" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">60 %</text>
+<path d="M580 122V362" stroke="#e6e6e6"/>
+<text x="580" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">80 %</text>
+<path d="M675 122V362" stroke="#e6e6e6"/>
+<text x="675" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">100 %</text>
+<path d="M770 122V362" stroke="#e6e6e6"/>
+<text x="770" y="382" font-size="12" font-weight="400" fill="#666666" text-anchor="middle">120 %</text>
+<text x="186" y="159" font-size="14" font-weight="600" fill="#191919" text-anchor="end">Known load</text>
+<text x="186" y="177" font-size="12" font-weight="400" fill="#666666" text-anchor="end">14/16 · 15/16 windows</text>
+<path d="M200 141H235.4a4 4 0 0 1 4 4V157a4 4 0 0 1 -4 4H200z" fill="#257de0"/>
+<text x="279.25" y="156" font-size="13" font-weight="600" fill="#191919" text-anchor="start">8.3 %</text>
+<path d="M200 163H244.4a4 4 0 0 1 4 4V179a4 4 0 0 1 -4 4H200z" fill="#f47230"/>
+<text x="279.25" y="178" font-size="13" font-weight="600" fill="#191919" text-anchor="start">10.2 %</text>
+<text x="186" y="239" font-size="14" font-weight="600" fill="#191919" text-anchor="end">Causal forecast</text>
+<text x="186" y="257" font-size="12" font-weight="400" fill="#666666" text-anchor="end">6/8 · 7/8 windows</text>
+<path d="M200 221H617.3a4 4 0 0 1 4 4V237a4 4 0 0 1 -4 4H200z" fill="#257de0"/>
+<text x="629.325" y="236" font-size="13" font-weight="600" fill="#191919" text-anchor="start">88.7 %</text>
+<path d="M200 243H696.6a4 4 0 0 1 4 4V259a4 4 0 0 1 -4 4H200z" fill="#f47230"/>
+<text x="708.65" y="258" font-size="13" font-weight="600" fill="#191919" text-anchor="start">105.4 %</text>
+<text x="186" y="319" font-size="14" font-weight="600" fill="#191919" text-anchor="end">Persistence</text>
+<text x="186" y="337" font-size="12" font-weight="400" fill="#666666" text-anchor="end">3/8 · 3/8 windows</text>
+<path d="M200 301H698.5a4 4 0 0 1 4 4V317a4 4 0 0 1 -4 4H200z" fill="#257de0"/>
+<text x="710.55" y="316" font-size="13" font-weight="600" fill="#191919" text-anchor="start">105.8 %</text>
+<path d="M200 323H611.1a4 4 0 0 1 4 4V339a4 4 0 0 1 -4 4H200z" fill="#f47230"/>
+<text x="623.15" y="338" font-size="13" font-weight="600" fill="#191919" text-anchor="start">87.4 %</text>
+<path d="M271.25 114V362" stroke="#666666" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="271.25" y="108" font-size="12" font-weight="400" fill="#191919" text-anchor="middle">Acceptance limit: 15 %</text>
+<text x="24" y="410" font-size="12" font-weight="400" fill="#666666" text-anchor="start">Windows: predicted/planned, serial · concurrent.</text>
+</svg>

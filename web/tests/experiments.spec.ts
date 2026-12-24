@@ -24,6 +24,43 @@ async function login(
     ).ok(),
   ).toBeTruthy();
 }
+// The prepared loads stay outside Git, so the review answers from the versioned
+// CP-04 summary; experiments.native.ts reviews the real files.
+async function serveReviews(page: import("@playwright/test").Page) {
+  const summary = JSON.parse(
+    readFileSync(
+      path.resolve("../docs/desarrollo/resultados/azure-trace-results.json"),
+      "utf8",
+    ),
+  );
+  const brief = summary.loads["calibration-smoke"];
+  const manifests: Record<string, unknown> = {
+    "calibration-smoke": brief,
+    // Interval and population published for this load in CP-08.
+    "tuning-medium": {
+      ...brief,
+      load: {
+        name: "tuning-medium",
+        partition: "tuning",
+        start: "2024-05-16T00:12:32Z",
+        end: "2024-05-16T00:12:44Z",
+      },
+      duration_ns: 1_200e9,
+      population: {
+        original: { requests: 461 },
+        eligible: { requests: 307 },
+        excluded: { requests: 154 },
+        excluded_fraction: 154 / 461,
+      },
+    },
+  };
+  await page.route("**/api/loads/preview", async (route) => {
+    const { load_name } = route.request().postDataJSON();
+    await route.fulfill({
+      json: { id: crypto.randomUUID(), manifest: manifests[load_name] },
+    });
+  });
+}
 test("experiment mutations require a permitted session and same origin", async ({
   page,
 }) => {
@@ -73,6 +110,7 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   page,
 }) => {
   await login(page);
+  await serveReviews(page);
   await page.goto("/experimentos");
   await expect(
     page.getByRole("heading", { name: "Experimentos", exact: true }),
@@ -95,7 +133,9 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   await page.getByRole("option", { name: "Ajuste · media" }).click();
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Revisar carga" }).click();
-  await expect(page.getByText(/^Ajuste · /)).toBeVisible();
+  // The selected option also starts with the partition; match the interval only.
+  await expect(page.getByText(/^Ajuste · .* UTC \(1200 s\)$/)).toBeVisible();
+  await expect(page.getByText("307 de 461 compatibles")).toBeVisible();
   await expect(page.getByRole("button", { name: "×1 · 1200 s" })).toBeVisible();
   await page.getByRole("checkbox").check();
   // Audit once the start button has faded to its enabled state.
@@ -125,6 +165,7 @@ test("an uncertain start retains its key on reload; a definitive rejection relea
   page,
 }) => {
   await login(page);
+  await serveReviews(page);
   const requests: { key: string; body: unknown }[] = [];
   await page.route("**/api/experiments", async (route) => {
     if (route.request().method() !== "POST") return route.continue();
