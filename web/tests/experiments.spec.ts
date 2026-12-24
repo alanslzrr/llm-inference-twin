@@ -135,6 +135,7 @@ test("review exclusions, keyboard and mobile layout without launching a model", 
   await page.getByRole("button", { name: "Revisar carga" }).click();
   // The selected option also starts with the partition; match the interval only.
   await expect(page.getByText(/^Ajuste · .* UTC \(1200 s\)$/)).toBeVisible();
+  await expect(page.getByText("307 de 461 compatibles")).toBeVisible();
   await expect(page.getByRole("button", { name: "×1 · 1200 s" })).toBeVisible();
   await page.getByRole("checkbox").check();
   // Audit once the start button has faded to its enabled state.
