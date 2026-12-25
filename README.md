@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/alanslzrr/llm-inference-twin/actions/workflows/ci.yml/badge.svg)](https://github.com/alanslzrr/llm-inference-twin/actions/workflows/ci.yml)
 
-Digital twin of a local LLM inference service. It replays the public Azure LLM inference traces against Qwen3-8B (4-bit) on vLLM-Metal, predicts the P95 time to first token (TTFT) under two engine configurations, and lets an authorised operator apply the change and compare the outcome with the prediction.
+**Know what a configuration change will do to a language model service before you apply it.**
+
+LLM Inference Twin comes from the need to adjust a service that cannot be changed without interrupting it. Its main value is to replace trial and error with a prediction: it estimates how the response time would change, and only then does an operator decide whether the interruption is worth it.
+
+The project is a digital twin of a local LLM inference service. It replays the public Azure LLM inference traces against Qwen3-8B (4-bit) on vLLM-Metal, predicts the P95 time to first token (TTFT) under two engine configurations, and lets an authorised operator apply the change and compare the outcome with the prediction.
 
 **Problem.** The number of sequences the engine serves at once is a start-up parameter. Changing it means draining the queue and restarting, about 51 s without admitting requests. The twin estimates the effect before the service is touched.
 
