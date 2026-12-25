@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Inference Twin | Live simulator</title>
+<meta name="description" content="A digital twin of a language model service that runs in the browser: change the load and compare two configurations of the engine before applying them.">
+<meta property="og:title" content="LLM Inference Twin | Live simulator">
+<meta property="og:description" content="Change the load of a language model service and see what each configuration would do to the response time.">
+<meta property="og:image" content="https://alanslzrr.github.io/llm-inference-twin/preview.png">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Project">
+  <a href="https://github.com/alanslzrr/llm-inference-twin">Repository</a>
+  <a href="https://alansalazar.com/projects/llm-inference-twin/1">Presentation</a>
+  <a href="https://alansalazar.com">alansalazar.com</a>
+</nav>
+
+<header>
+  <h1>Try the change before stopping the service</h1>
+  <p class="lede">A language model service decides at start-up how many requests it answers at once. Changing it means about 51 seconds without admitting anyone. This twin simulates the queue with both configurations, so the answer comes first and the interruption only if it is worth it.</p>
+</header>
+
+<main>
+<section class="panel" aria-labelledby="replay">
+  <h2 id="replay">Ten minutes of the service</h2>
+  <p class="note">Arrivals and lengths come from a public trace of Azure. Each block that waits is a request, and its height is the length of its text.</p>
+  <div class="side">
+    <form onsubmit="return false">
+      <label class="control"><span>Recorded load</span><select id="load"></select></label>
+      <label class="control"><span>Arrival rate <output for="factor"></output></span><input type="range" id="factor" min="0.5" max="2" step="0.05" value="1"></label>
+      <label class="control"><span>Speed of the machine <output for="speed"></output></span><input type="range" id="speed" min="1" max="12" step="0.5" value="1"></label>
+      <label class="control"><span>Playback</span><select id="rate"><option value="5">5 times faster</option><option value="20" selected>20 times faster</option><option value="60">60 times faster</option></select></label>
+      <div class="row"><button class="primary" id="play" type="button">Play</button><button id="reset" type="button">Reset</button></div>
+      <p class="verdict" id="verdict" role="status"></p>
+    </form>
+    <div>
+      <div id="engines"></div>
+      <label class="control clock"><span>Time <output for="time"></output></span><input type="range" id="time" min="0" max="600" step="0.1" value="196"></label>
+    </div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="results">
+  <h2 id="results">What each configuration would give</h2>
+  <p class="note">P95 is the wait that 95 of every 100 requests do not exceed, until the first word of the answer. The dashed line is the target of the service.</p>
+  <dl class="tiles" id="tiles"></dl>
+  <div class="split plain">
+    <div><h3>Requests waiting</h3><div id="queue-chart"></div></div>
+    <div><h3>Mean wait until the first word</h3><div id="wait-chart"></div></div>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="measured">
+  <h2 id="measured">Compared with the real engine</h2>
+  <p class="note">The same requests were sent to Qwen3-8B on a MacBook Pro M4 Pro. This page simulates them again now, for the two windows of ten minutes of each load.</p>
+  <dl class="tiles" id="error-tiles"></dl>
+  <div class="scroll" style="max-height:none"><table id="table"></table></div>
+  <p class="note after">These loads were used to fit the two costs of each profile. In the reserved test, with other days of the trace, the maximum error was 8.3% with one request at a time and 10.2% with four. The live forecast, which does not know the coming traffic, was not accurate enough: its errors reached 88.7% and 105.4%.</p>
+</section>
+
+<section class="panel" aria-labelledby="how">
+  <h2 id="how">How it works</h2>
+  <p class="note">In each step, the engine writes one token for every open answer and spends the rest of a budget of 512 tokens on reading new requests in order of arrival. The duration of a step has two costs, fitted for each profile:</p>
+  <p class="eq" id="costs"></p>
+  <p class="note after">Requests above 2,048 tokens are excluded, and the arrivals are stretched in time to fit one laptop. The results do not describe other machines or models.</p>
+</section>
+</main>
+<footer>Alan Salazar. Load: Azure LLM inference trace 2024, <a href="https://github.com/Azure/AzurePublicDataset">AzurePublicDataset</a>, CC BY 4.0 (Stojkovic et al., <a href="https://arxiv.org/abs/2408.00741">DynamoLLM</a>), with the changes described above.</footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
