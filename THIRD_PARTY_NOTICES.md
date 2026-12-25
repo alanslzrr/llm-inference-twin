@@ -8,7 +8,7 @@ The MIT licence in [LICENSE](LICENSE) covers the code and documentation of this 
 - **Licence:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://github.com/Azure/AzurePublicDataset/blob/829aa9b8d1eb47554f215c7702b3c53e95ff857b/LICENSE).
 - **Attribution:** Jovan Stojkovic, Chaojie Zhang, Íñigo Goiri, Josep Torrellas and Esha Choukse, [*DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency*](https://arxiv.org/abs/2408.00741), HPCA 2025.
 - **Changes made:** requests with more than 2,048 total tokens are excluded, short intervals are selected and their arrival times are stretched. Prompts are synthetic token sequences generated from the recorded lengths; the trace contains no text.
-- **In this repository:** aggregate counts and histograms in [azure-trace-results.json](docs/desarrollo/resultados/azure-trace-results.json), interval definitions in [config](config) and measurements obtained by replaying the trace. The original CSV is not redistributed; `scripts/download_trace.py` downloads it and verifies the SHA-256 recorded in [azure-trace-source.json](config/azure-trace-source.json).
+- **In this repository:** aggregate counts and histograms in [azure-trace-results.json](docs/desarrollo/resultados/azure-trace-results.json), interval definitions in [config](config), the arrival times and lengths of 1,204 requests in [demo/loads.json](demo/loads.json) and measurements obtained by replaying the trace. The original CSV is not redistributed; `scripts/download_trace.py` downloads it and verifies the SHA-256 recorded in [azure-trace-source.json](config/azure-trace-source.json).
 
 ## Bundled fonts
 

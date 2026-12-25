@@ -4,7 +4,7 @@
 
 **Know what a configuration change will do to a language model service before you apply it.**
 
-[Project presentation](https://alansalazar.com/projects/llm-inference-twin/1)
+[Live simulator](https://alanslzrr.github.io/llm-inference-twin/) · [Project presentation](https://alansalazar.com/projects/llm-inference-twin/1)
 
 LLM Inference Twin comes from the need to adjust a service that cannot be changed without interrupting it. Its main value is to replace trial and error with a prediction: it estimates how the response time would change, and only then does an operator decide whether the interruption is worth it.
 
@@ -17,6 +17,14 @@ The project is a digital twin of a local LLM inference service. It replays the p
 ![Flow view replaying a recorded run: five requests wait in the queue while the serial profile serves one](docs/entrega/galeria/04-flujo.png)
 
 *Flow view replaying a recorded run with the `serial` profile: one request in the engine, five waiting, P95 TTFT of 22 s over the last 30 s. The interface is in Spanish.*
+
+## Live simulator
+
+[![Ten minutes of a recorded load with both profiles: seven requests wait with one sequence and two with four](demo/preview.png)](https://alanslzrr.github.io/llm-inference-twin/)
+
+The [live simulator](https://alanslzrr.github.io/llm-inference-twin/) runs the calibrated twin in the browser. It replays ten minutes of the queue with both profiles, changes the arrival rate and applies the same abstention and recommendation rules as the application. On the 16 windows of the calibration campaign, its P95 TTFT differs from the measured one by 3.1 % in the median and 8.9 % at most.
+
+The page is in [`demo/`](demo/). [`export_demo_loads.py`](scripts/export_demo_loads.py) writes its loads from the trace, and [a test](backend/tests/test_demo_page.py) checks that the JavaScript simulator gives the same results as the Python one.
 
 ## Results
 
