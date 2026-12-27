@@ -18,6 +18,10 @@ spanish({
   "Playback speed": "Velocidad",
   "Each block is a waiting request. Its height is the length of the input. P95 wait is the time to the first token that 95% of requests do not exceed.":
     "Cada bloque es una petición en espera y su altura es la longitud de la entrada. La espera P95 es el tiempo hasta el primer token que el 95 % de las peticiones no supera.",
+  "In the server, a block fills with a muted tone while its input is read and with a bright one while its answer is written. Drag to turn the drawing.":
+    "Dentro del servidor, el bloque se llena de un tono apagado mientras se lee su entrada y de uno vivo mientras se escribe su respuesta. Arrastra para girar el dibujo.",
+  "Drawing of the two settings: the requests in line on a conveyor and the server with its bays. The figures are also in the text beside each one. The arrow keys turn it.":
+    "Dibujo de las dos configuraciones: las peticiones en fila sobre una cinta y el servidor con sus huecos. Las cifras también aparecen en el texto junto a cada una. Las flechas del teclado lo giran.",
   "Queue and response time": "Cola y tiempo de respuesta",
   "Requests waiting": "Peticiones en espera",
   "Mean wait for the first token": "Espera media del primer token",
