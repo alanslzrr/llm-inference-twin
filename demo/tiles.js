@@ -12,14 +12,34 @@ export function tiles(host, rows) {
   }));
 }
 
+/** Row of radio buttons from [value, text] pairs. `set(null)` leaves none selected. */
+export function segmented(id, options, change) {
+  const inputs = options.map(([value, text]) => {
+    const label = document.createElement("label"), input = document.createElement("input");
+    Object.assign(input, { type: "radio", name: id, value });
+    input.addEventListener("change", () => change(value));
+    label.append(input, text);
+    document.getElementById(id).append(label);
+    return input;
+  });
+  return Object.assign(() => inputs.find((input) => input.checked)?.value, {
+    set(value) { for (const input of inputs) input.checked = input.value === String(value); },
+  });
+}
+
+export function playing(button, active) {
+  button.textContent = active ? "Pause" : "Play";
+  button.toggleAttribute("data-playing", active);
+}
+
 /** Play button that advances a slider and stops at its end. */
 export function player(button, slider, last, step, draw) {
   let timer = null;
-  const stop = () => { clearInterval(timer); timer = null; button.textContent = "Play"; };
+  const stop = () => { clearInterval(timer); timer = null; playing(button, false); };
   button.addEventListener("click", () => {
     if (timer) return stop();
     if (slider() >= last()) slider.set(0);
-    button.textContent = "Pause";
+    playing(button, true);
     timer = setInterval(() => {
       slider.set(Math.min(last(), slider() + step()));
       draw();
