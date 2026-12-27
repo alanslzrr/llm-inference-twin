@@ -1,4 +1,6 @@
 // Small SVG line chart with bands, reference lines, a crosshair and a table view.
+import { number, onLanguage, t } from "./language.js";
+
 const NS = "http://www.w3.org/2000/svg";
 
 function node(name, attributes = {}, parent, text) {
@@ -46,8 +48,8 @@ export function chart(host, spec) {
   const stack = spec.stack || [];
   const refs = spec.refs || [];
   const minus = (text) => String(text).replace("-", "−");
-  const format = (v) => minus((spec.format || ((n) => n.toFixed(1)))(v));
-  const xFormat = spec.xFormat || ((v) => v.toFixed(1));
+  const format = (v) => minus((spec.format || ((n) => number(n, 1)))(v));
+  const xFormat = spec.xFormat || ((v) => number(v, 1));
 
   let domain = spec.yDomain;
   if (!domain) {
@@ -88,10 +90,10 @@ export function chart(host, spec) {
 
   for (const v of ticks(domain[0], domain[1], 4)) {
     node("line", { x1: margin.left, x2: width - margin.right, y1: py(v), y2: py(v), stroke: "var(--grid)" }, svg);
-    node("text", { x: margin.left - 8, y: py(v) + 4, "text-anchor": "end" }, svg, minus(Number(v.toPrecision(6)).toLocaleString("en")));
+    node("text", { x: margin.left - 8, y: py(v) + 4, "text-anchor": "end" }, svg, minus(number(Number(v.toPrecision(6)))));
   }
   for (const v of ticks(xDomain[0], xDomain[1], width < 480 ? 4 : 7)) {
-    node("text", { x: px(v), y: height - margin.bottom + 18, "text-anchor": "middle" }, svg, (spec.xTick || ((t) => t.toLocaleString("en")))(Number(v.toPrecision(6))));
+    node("text", { x: px(v), y: height - margin.bottom + 18, "text-anchor": "middle" }, svg, (spec.xTick || number)(Number(v.toPrecision(6))));
   }
   node("text", { x: width - margin.right, y: height - 4, "text-anchor": "end" }, svg, spec.xLabel);
   node("text", { x: 0, y: 10 }, svg, spec.yLabel);
@@ -139,7 +141,7 @@ export function chart(host, spec) {
   }
   for (const e of spec.events || []) {
     node("line", { x1: px(e.x), x2: px(e.x), y1: margin.top + (e.row || 0) * 16, y2: height - margin.bottom, stroke: e.color || "var(--ink)", "stroke-width": 1.5 }, plot);
-    const left = e.side ? e.side === "left" : px(e.x) > width * 0.68;
+    const left = e.side ? e.side === "left" : px(e.x) > Math.min(width * 0.68, width - margin.right - 6.4 * e.label.length);
     node("text", { x: px(e.x) + (left ? -6 : 6), y: margin.top + 10 + (e.row || 0) * 16, "text-anchor": left ? "end" : "start", class: "ref-label" }, svg, e.label);
   }
 
@@ -198,7 +200,7 @@ export function chart(host, spec) {
   if (spec.table !== false) {
     const details = html("details");
     details.open = Boolean(focus);
-    details.append(html("summary", "", "Data table"));
+    details.append(html("summary", "", t("Data table")));
     const fill = () => {
       if (details.querySelector("table")) return;
       const scroll = html("div", "scroll"), table = html("table"), head = html("tr");
@@ -239,6 +241,7 @@ export function slider(id, draw, format = (v) => v) {
     input.style.setProperty("--p", (input.value - input.min) / (input.max - input.min || 1));
   };
   input.addEventListener("input", () => { update(); draw(); });
+  onLanguage(update);
   update();
   return Object.assign(() => input.valueAsNumber, { set(value) { input.value = value; update(); } });
 }

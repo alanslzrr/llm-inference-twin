@@ -1,3 +1,5 @@
+import { onLanguage, t, translate } from "./language.js";
+
 /** Row of figures: [label, value, unit?, alarm?]. A boolean alarm adds a status mark. */
 export function tiles(host, rows) {
   host.replaceChildren(...rows.map(([label, value, unit, alarm]) => {
@@ -12,24 +14,32 @@ export function tiles(host, rows) {
   }));
 }
 
-/** Row of radio buttons from [value, text] pairs. `set(null)` leaves none selected. */
+/** Row of radio buttons from [value, text or icon, name?]. `set(null)` leaves none selected. */
 export function segmented(id, options, change) {
-  const inputs = options.map(([value, text]) => {
+  const host = document.getElementById(id);
+  const inputs = options.map(([value, text, name]) => {
     const label = document.createElement("label"), input = document.createElement("input");
-    Object.assign(input, { type: "radio", name: id, value });
+    Object.assign(input, { type: "radio", name: id, value, autocomplete: "off" });
     input.addEventListener("change", () => change(value));
+    if (name) { input.setAttribute("aria-label", name); label.title = name; }
     label.append(input, text);
-    document.getElementById(id).append(label);
+    host.append(label);
     return input;
   });
+  translate(host);
   return Object.assign(() => inputs.find((input) => input.checked)?.value, {
     set(value) { for (const input of inputs) input.checked = input.value === String(value); },
   });
 }
 
+const buttons = new Set();
+const name = (button) => { button.textContent = t(button.hasAttribute("data-playing") ? "Pause" : "Play"); };
+onLanguage(() => buttons.forEach(name));
+
 export function playing(button, active) {
-  button.textContent = active ? "Pause" : "Play";
   button.toggleAttribute("data-playing", active);
+  buttons.add(button);
+  name(button);
 }
 
 /** Play button that advances a slider and stops at its end. */
