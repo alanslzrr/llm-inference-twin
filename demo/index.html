@@ -12,6 +12,7 @@
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="page.css">
+<link rel="modulepreload" href="vendor/three.js">
 <script type="module" src="es.js" blocking="render"></script>
 </head>
 <body>
@@ -37,7 +38,7 @@
 <section class="stage" aria-label="Queue simulator">
   <div class="view">
     <div class="verdict pinned" id="verdict" role="status"></div>
-    <div id="engines"></div>
+    <div id="engines" class="solid"><div id="lanes"></div></div>
     <div class="timeline">
       <button class="primary" id="play" type="button">Play</button>
       <label class="control"><span>Time <span data-value="time" aria-hidden="true"></span></span><input type="range" id="time" min="0" max="600" step="0.1" value="196"></label>
@@ -50,7 +51,7 @@
     <label class="control"><span>Hardware speed <span data-value="speed" aria-hidden="true"></span></span><input type="range" id="speed" min="1" max="12" step="0.5" value="1"></label>
     <button id="reset" type="button">Reset</button>
   </form>
-  <p class="key">Each block is a waiting request. Its height is the length of the input. P95 wait is the time to the first token that 95% of requests do not exceed.</p>
+  <p class="key">Each block is a waiting request. Its height is the length of the input. P95 wait is the time to the first token that 95% of requests do not exceed. <span id="turn" hidden>In the server, a block fills with a muted tone while its input is read and with a bright one while its answer is written. Drag to turn the drawing.</span></p>
 </section>
 
 <section class="block" aria-labelledby="results">

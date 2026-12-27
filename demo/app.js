@@ -50,7 +50,7 @@ const views = PROFILES.map((profile) => {
   lane.append(waiting, slots);
   box.append(head, lane);
   $("engines").append(box);
-  return { status, wait, waiting, count, rows };
+  return { status, wait, waiting, count, rows, color: profile.color };
 });
 translate($("engines"));
 
@@ -59,17 +59,30 @@ function compute() {
   const requests = scale(data.loads[load()].requests, factor(), WIDTH);
   const runs = PROFILES.map((profile) => {
     const run = simulate(requests, profile, data.token_budget, speed());
+    assign(run, profile.sequences);
     return { run, p95: windowP95(run, 0, WIDTH) };
   });
-  state = { requests, runs };
+  state = { requests, runs, longest: Math.max(...runs.map(({ run }) => longest(run))) };
   drawResults();
 }
+
+/** Bay of each request: the first one that is free when it is admitted. */
+function assign(run, bays) {
+  const free = Array(bays).fill(0);
+  for (const r of run.toSorted((a, b) => a.admitted - b.admitted || a.arrival - b.arrival)) {
+    r.bay = free.findIndex((end) => end <= r.admitted);
+    free[r.bay] = r.finish;
+  }
+}
+
+/** Largest number of requests waiting at the same time. */
+const longest = (run) => run.reduce((most, { arrival }) => Math.max(most, run.filter((r) => r.arrival <= arrival && r.admitted > arrival).length), 1);
 
 /** What a request is doing at a moment: tokens read and tokens written. */
 function progress(record, [, input, output], now) {
   if (now >= record.first) {
     const share = record.finish > record.first ? (now - record.first) / (record.finish - record.first) : 1;
-    return { share, text: t("Writing, {done} of {total} tokens", { done: Math.max(1, Math.round(share * output)), total: output }) };
+    return { share, writing: true, text: t("Writing, {done} of {total} tokens", { done: Math.max(1, Math.round(share * output)), total: output }) };
   }
   let read = 0, before = record.admitted;
   for (const [end, take] of record.read) {
@@ -79,36 +92,48 @@ function progress(record, [, input, output], now) {
   return { share: read / input, text: t("Reading, {done} of {total} tokens", { done: number(Math.round(read)), total: number(input) }) };
 }
 
+// The drawing in three dimensions loads after the first result. Without WebGL there is a flat one.
+let queues3d;
+const say = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
 function draw() {
   const now = time();
-  views.forEach((view, index) => {
-    const { run } = state.runs[index];
-    const queue = [], active = [];
+  const lanes = views.map((view, index) => {
+    const { run } = state.runs[index], queue = [], bays = view.rows.map(() => undefined);
     let answered = 0;
     run.forEach((r, k) => {
       if (r.finish <= now) answered++;
       else if (r.arrival > now) return;
-      else if (r.admitted > now || r.first === 0) queue.push(k);
-      else active.push(k);
+      else if (r.admitted > now) queue.push(k);
+      else bays[r.bay] = k;
     });
-    active.sort((a, b) => run[a].admitted - run[b].admitted);
-    view.status.textContent = t("{answered} of {total} answered", { answered, total: run.length });
-    view.count.textContent = t("{count} waiting", { count: queue.length });
-    const blocks = queue.map((k) => {
+    say(view.status, t("{answered} of {total} answered", { answered, total: run.length }));
+    say(view.count, t("{count} waiting", { count: queue.length }));
+    const doing = bays.map((k) => (k === undefined ? { share: 0, text: t("Free") } : progress(run[k], state.requests[k], now)));
+    view.rows.forEach(({ slot, text }, i) => {
+      slot.classList.toggle("free", bays[i] === undefined);
+      say(text, doing[i].text);
+    });
+    return { queue, bays, doing };
+  });
+  if (queues3d) queues3d.draw({ requests: state.requests, longest: state.longest, now, lanes });
+  else if (queues3d === null) drawFlat(lanes);
+}
+
+function drawFlat(lanes) {
+  lanes.forEach(({ queue, doing }, index) => {
+    const { waiting, count, rows } = views[index];
+    waiting.replaceChildren(count, ...queue.map((k) => {
       const block = element("i");
       block.style.height = `${8 + 80 * state.requests[k][1] / 2048}px`;
       return block;
-    });
-    view.waiting.replaceChildren(view.count, ...blocks);
-    view.rows.forEach(({ slot, fill, text }, i) => {
-      const k = active[i];
-      slot.classList.toggle("free", k === undefined);
-      const doing = k === undefined ? { share: 0, text: t("Free") } : progress(run[k], state.requests[k], now);
-      fill.style.width = `${100 * doing.share}%`;
-      text.textContent = doing.text;
-    });
+    }));
+    rows.forEach(({ fill }, i) => { fill.style.width = `${100 * doing[i].share}%`; });
   });
 }
+
+// Speed that meets the target. It depends only on the traffic. It is the slowest figure to compute, so it waits until the slider rests.
+let required, later;
 
 function drawResults() {
   const { requests, runs } = state;
@@ -116,7 +141,6 @@ function drawResults() {
   const best = concurrent <= serial ? 1 : 0, gain = 1 - Math.min(serial, concurrent) / serial;
   const beyond = outside(features(requests, 0, WIDTH), bounds);
   const few = requests.length < data.minimum_window_samples;
-  const needed = speedFor(TARGET, requests, PROFILES, data.token_budget, WIDTH);
 
   views.forEach(({ wait }, i) => { wait.textContent = seconds(runs[i].p95); });
   const title = element("b"), text = element("span");
@@ -142,11 +166,22 @@ function drawResults() {
   $("verdict").replaceChildren(title, text);
 
   const met = [serial, concurrent].filter((p95) => p95 <= TARGET).length;
-  $("target").textContent = [
+  const traffic = `${load()} ${factor()}`;
+  const need = element("span");
+  $("target").replaceChildren([
     t("The service aims for a P95 wait of {target} s.", { target: number(TARGET) }),
-    t(["Neither setting meets it with this load.", "One setting meets it with this load.", "Both settings meet it with this load."][met]),
-    !met && needed ? t("The hardware would have to be {speed} times as fast as the measured one.", { speed: number(needed, 1) }) : "",
-  ].join(" ").trim();
+    t(["Neither setting meets it with this load.", "One setting meets it with this load.", "Both settings meet it with this load."][met]), "",
+  ].join(" "), need);
+  const tell = () => { need.textContent = required.speed ? t("The hardware would have to be {speed} times as fast as the measured one.", { speed: number(required.speed, 1) }) : ""; };
+  const find = () => { required = { traffic, speed: speedFor(TARGET, requests, PROFILES, data.token_budget, WIDTH) }; tell(); need.style.visibility = ""; };
+  clearTimeout(later);
+  if (!met) {
+    if (!required) find();
+    else {
+      tell();
+      if (required.traffic !== traffic) { need.style.visibility = "hidden"; later = setTimeout(find, 150); }
+    }
+  }
 
   const x = Array.from({ length: WIDTH / 2 + 1 }, (_, i) => i * 2);
   const minutes = x.map((v) => v / 60);
@@ -254,12 +289,13 @@ $("play").addEventListener("click", () => {
   playing($("play"), true);
   let last = performance.now(), at = time();
   const tick = (stamp) => {
+    // Asked before the drawing asks for its own, so that each frame shows the state of its moment.
+    frame = requestAnimationFrame(tick);
     at = Math.min(WIDTH, at + (Math.max(0, stamp - last) / 1000) * Number(rate()));
     last = stamp;
     time.set(at);
     draw();
-    if (at >= WIDTH) return stop();
-    frame = requestAnimationFrame(tick);
+    if (at >= WIDTH) stop();
   };
   frame = requestAnimationFrame(tick);
 });
@@ -281,5 +317,7 @@ $("reset").addEventListener("click", () => {
 compute();
 draw();
 drawMeasured();
+import("./queues3d.js").then(({ Queues3D }) => { queues3d = new Queues3D($("lanes"), views); $("turn").hidden = false; })
+  .catch(() => { queues3d = null; $("lanes").remove(); $("turn").remove(); $("engines").classList.remove("solid"); }).then(draw);
 onResize(() => { drawResults(); drawMeasured(); });
 onLanguage(() => { drawResults(); draw(); drawMeasured(); });

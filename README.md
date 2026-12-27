@@ -20,11 +20,11 @@ The project is a digital twin of a local LLM inference service. It replays the p
 
 ## Live simulator
 
-[![Ten minutes of a recorded load with both profiles: seven requests wait with one sequence and two with four](demo/preview.png)](https://alanslzrr.github.io/llm-inference-twin/)
+<a href="https://alanslzrr.github.io/llm-inference-twin/"><picture><source media="(prefers-color-scheme: dark)" srcset="demo/preview-dark.gif"><img src="demo/preview-light.gif" width="640" alt="One minute of a recorded load with both profiles. Up to nine requests wait with one sequence, and fewer with four."></picture></a>
 
 The [live simulator](https://alanslzrr.github.io/llm-inference-twin/) runs the calibrated twin in the browser. It replays ten minutes of the queue with both profiles, changes the arrival rate and applies the same abstention and recommendation rules as the application. On the 16 windows of the calibration campaign, its P95 TTFT differs from the measured one by 3.1 % in the median and 8.9 % at most.
 
-The page is in [`demo/`](demo/). [`export_demo_loads.py`](scripts/export_demo_loads.py) writes its loads from the trace, and [a test](backend/tests/test_demo_page.py) checks that the JavaScript simulator gives the same results as the Python one.
+The page is in [`demo/`](demo/). [`export_demo_loads.py`](scripts/export_demo_loads.py) writes its loads from the trace, and [a test](backend/tests/test_demo_page.py) checks that the JavaScript simulator gives the same results as the Python one. The queues are drawn with [three.js](https://threejs.org).
 
 ## Results
 
