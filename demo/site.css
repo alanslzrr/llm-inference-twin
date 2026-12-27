@@ -15,6 +15,7 @@
   --s3: #00a383;
   --critical: #d33a3b;
   --good: #14853a;
+  --solid: #ececec;
   --thumb-shadow: 0 0 0 1px #858585, 0 1px 2px rgb(0 0 0 / .2);
 }
 :root[data-theme=dark] {
@@ -34,6 +35,7 @@
   --s3: #14ab8b;
   --critical: #f06263;
   --good: #45c06c;
+  --solid: #757575;
   --thumb-shadow: 0 1px 3px rgb(0 0 0 / .5);
 }
 * { box-sizing: border-box; }
@@ -279,6 +281,18 @@ canvas { display: block; width: 100%; }
   .segmented label:has(:checked) { color: HighlightText; }
   .segmented label:has(:checked)::before { background: Highlight; }
 }
+
+/* Drawings in three dimensions */
+.model { position: relative; margin-top: 8px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.model:active { cursor: grabbing; }
+.model canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.model svg { position: absolute; inset: 0; width: 100%; height: 100%; font-size: 13px; }
+.model text { fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.model .value { fill: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.model path { fill: none; stroke: var(--ink-2); stroke-width: 1; }
+.model circle { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.model .on text { fill: var(--ink); }
+.model .on path { stroke: var(--ink); }
 
 /* Response of the controls */
 @media (prefers-reduced-motion: no-preference) {

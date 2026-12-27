@@ -1,5 +1,21 @@
 import { onLanguage, t, translate } from "./language.js";
 
+export const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Calls step(k), with k eased from 0 to 1. Returns a function that stops it. */
+export function ease(step, duration = 260) {
+  if (calm.matches) { step(1); return () => {}; }
+  const start = performance.now();
+  let frame;
+  const move = (now) => {
+    const k = Math.min(1, Math.max(0, now - start) / duration);
+    if (k < 1) frame = requestAnimationFrame(move);
+    step(1 - (1 - k) ** 3);
+  };
+  frame = requestAnimationFrame(move);
+  return () => cancelAnimationFrame(frame);
+}
+
 /** Row of figures: [label, value, unit?, alarm?]. A boolean alarm adds a status mark. */
 export function tiles(host, rows) {
   host.replaceChildren(...rows.map(([label, value, unit, alarm]) => {
@@ -27,7 +43,7 @@ export function segmented(id, options, change) {
     const k = slide?.effect.getComputedTiming().progress ?? 1, part = (name) => slide.from[name] + (slide.to[name] - slide.from[name]) * k;
     const from = last && (k < 1 ? { x: part("x"), width: part("width") } : box(last));
     slide = undefined;
-    if (!from || !chosen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!from || !chosen || calm.matches) return;
     const to = box(chosen), frame = ({ x, width }) => ({ left: `${x - to.x}px`, right: "auto", width: `${width}px` });
     slide = Object.assign(chosen.animate([frame(from), frame(to)], { pseudoElement: "::before", duration: 240, easing: "cubic-bezier(.22, .8, .2, 1)" }), { from, to });
   };
