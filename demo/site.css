@@ -110,11 +110,12 @@ button { padding: 6px 14px; font-weight: 500; cursor: pointer; }
 select:hover, button:hover { border-color: var(--muted); }
 button.primary { background-color: var(--ink); color: var(--page); border-color: var(--ink); }
 button.primary:hover { background-color: color-mix(in oklab, var(--ink) 86%, var(--page)); }
-.segmented { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklab, var(--track) 55%, transparent); }
+.segmented { position: relative; isolation: isolate; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: color-mix(in oklab, var(--track) 55%, transparent); }
 .segmented label { position: relative; display: grid; place-items: center; flex: 1 1 auto; padding: 5px 8px; border-radius: 7px; text-align: center; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; }
 .segmented label:hover { color: var(--ink); }
 .segmented input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.segmented label:has(:checked) { color: var(--ink); background: var(--raised); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
+.segmented label:has(:checked) { color: var(--ink); }
+.segmented label:has(:checked)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 7px; background: var(--raised); box-shadow: 0 1px 2px rgb(0 0 0 / .14); }
 .segmented label:has(:focus-visible) { outline: 2px solid var(--s1); outline-offset: 1px; }
 fieldset { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
 legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
@@ -275,5 +276,13 @@ canvas { display: block; width: 100%; }
   input[type=range]::-webkit-slider-thumb { background: Highlight; }
   input[type=range]::-moz-range-track { background: CanvasText; }
   input[type=range]::-moz-range-thumb { background: Highlight; }
-  .segmented label:has(:checked) { background: Highlight; color: HighlightText; }
+  .segmented label:has(:checked) { color: HighlightText; }
+  .segmented label:has(:checked)::before { background: Highlight; }
+}
+
+/* Response of the controls */
+@media (prefers-reduced-motion: no-preference) {
+  .segmented label { transition: color .16s; }
+  button { transition: scale .12s, background-color .16s, border-color .16s; }
+  button:active { scale: .97; }
 }
