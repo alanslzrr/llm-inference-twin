@@ -1,6 +1,6 @@
-import { chart, onResize, slider } from "./chart.js";
+import { chart, onResize, slider, ticks } from "./chart.js";
 import { domain, features, outside, scale, simulate, speedFor, windowP95 } from "./simulator.js";
-import { tiles } from "./tiles.js";
+import { playing, segmented, tiles } from "./tiles.js";
 
 const data = await (await fetch("loads.json")).json();
 const $ = (id) => document.getElementById(id);
@@ -10,14 +10,11 @@ const PROFILES = Object.entries(data.profiles).map(([name, profile]) => ({
   label: profile.sequences === 1 ? "One at a time" : "Four at a time",
   color: profile.sequences === 1 ? "var(--s1)" : "var(--s2)",
 }));
-const LOADS = { low: "Low", medium: "Medium", high: "High", "high-low": "High, then low" };
+const LOADS = { low: "Low", medium: "Medium", high: "High", "high-low": "High 2" };
 const bounds = domain(Object.values(data.loads), WIDTH, data.domain_margin_fraction);
 const seconds = (v) => `${v.toFixed(1)} s`;
 const clock = (v) => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
 const element = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text ?? "" });
-
-$("load").append(...Object.keys(data.loads).map((name) => new Option(LOADS[name], name)));
-$("load").value = "high";
 
 let queued = false;
 const schedule = (work) => () => {
@@ -26,16 +23,22 @@ const schedule = (work) => () => {
   queued = work;
 };
 const changed = schedule("all"), moved = schedule("time");
-const factor = slider("factor", changed, (v) => (v === 1 ? "as recorded" : `${v.toFixed(2)} times`));
-const speed = slider("speed", changed, (v) => (v === 1 ? "as measured" : `${v} times`));
+const load = segmented("load", Object.keys(data.loads).map((name) => [name, LOADS[name]]), changed);
+const rate = segmented("rate", [[5, "5×"], [20, "20×"], [60, "60×"]], () => {});
+load.set("high");
+rate.set(20);
+const factor = slider("factor", changed, (v) => (v === 1 ? "as recorded" : `${v.toFixed(2)}×`));
+const speed = slider("speed", changed, (v) => (v === 1 ? "as measured" : `${v}×`));
 const time = slider("time", moved, clock);
 
 const views = PROFILES.map((profile) => {
   const box = element("section", "engine"), head = element("header"), lane = element("div", "lane");
-  const status = element("span"), waiting = element("div", "waiting"), count = element("span"), slots = element("div", "slots");
+  const status = element("span"), wait = element("b"), waiting = element("div", "waiting"), count = element("span"), slots = element("div", "slots");
   box.style.setProperty("--key", profile.color);
   box.setAttribute("aria-label", profile.label);
-  head.append(element("b", "", profile.label), status);
+  const figure = element("span", "", "P95 wait ");
+  figure.append(wait);
+  head.append(element("h2", "", profile.label), status, figure);
   waiting.append(count);
   const rows = Array.from({ length: profile.sequences }, () => {
     const slot = element("div", "slot free"), fill = element("i"), text = element("span");
@@ -46,12 +49,12 @@ const views = PROFILES.map((profile) => {
   lane.append(waiting, slots);
   box.append(head, lane);
   $("engines").append(box);
-  return { profile, status, waiting, count, rows };
+  return { status, wait, waiting, count, rows };
 });
 
-let state;
+let state, measured;
 function compute() {
-  const requests = scale(data.loads[$("load").value].requests, factor(), WIDTH);
+  const requests = scale(data.loads[load()].requests, factor(), WIDTH);
   const runs = PROFILES.map((profile) => {
     const run = simulate(requests, profile, data.token_budget, speed());
     return { run, p95: windowP95(run, 0, WIDTH) };
@@ -113,33 +116,31 @@ function drawResults() {
   const few = requests.length < data.minimum_window_samples;
   const needed = speedFor(TARGET, requests, PROFILES, data.token_budget, WIDTH);
 
-  const title = element("b"), text = document.createTextNode("");
+  views.forEach(({ wait }, i) => { wait.textContent = seconds(runs[i].p95); });
+  const title = element("b"), text = element("span");
   if (speed() !== 1) {
-    title.textContent = "Hypothetical machine";
-    text.data = "Both costs of the simulator are divided by the speed. No measurement supports this result.";
+    title.textContent = "Hypothetical hardware";
+    text.textContent = "Both fitted costs are divided by the speed. No measurement supports this result.";
   } else if (few || beyond.length) {
-    title.textContent = "The twin would not answer";
-    text.data = few
-      ? `The window has ${requests.length} requests and the twin asks for ${data.minimum_window_samples}. The figures are only the simulation.`
-      : `This load is outside the measured range in ${beyond.map((k) => ({ requests: "requests", input: "tokens read", output: "tokens written" }[k])).join(", ").replace(/, ([^,]*)$/, " and $1")} per second. The figures are only the simulation.`;
+    title.textContent = "No recommendation";
+    text.textContent = few
+      ? `This load has ${requests.length} requests and the twin needs at least ${data.minimum_window_samples}. The figures are only a simulation.`
+      : `This load is outside the measured range in ${beyond.map((k) => ({ requests: "requests", input: "tokens read", output: "tokens written" }[k])).join(", ").replace(/, ([^,]*)$/, " and $1")} per second. The figures are only a simulation.`;
   } else if (serial <= TARGET) {
     title.textContent = "Keep one at a time";
-    text.data = "It already meets the target.";
+    text.textContent = `It already meets the ${TARGET} s target.`;
   } else if (best === 1 && gain > data.tolerance) {
-    title.textContent = "Change to four at a time";
-    text.data = `If the service runs one at a time, the change lowers the P95 by ${(100 * gain).toFixed(0)}%, more than the ${100 * data.tolerance}% of error that the twin admits.`;
+    title.textContent = "Switch to four at a time";
+    text.textContent = `P95 wait drops by ${(100 * gain).toFixed(0)}% compared with one at a time, more than the ${100 * data.tolerance}% error margin of the twin.`;
   } else {
     title.textContent = "Keep one at a time";
-    text.data = `The difference does not exceed the ${100 * data.tolerance}% of error that the twin admits.`;
+    text.textContent = `The difference is within the ${100 * data.tolerance}% error margin of the twin.`;
   }
   $("verdict").replaceChildren(title, text);
 
-  tiles($("tiles"), [
-    ["P95, one at a time", seconds(serial)],
-    ["P95, four at a time", seconds(concurrent)],
-    ["Target of the service", "0.8 s", Math.min(serial, concurrent) <= TARGET ? "met" : "not met"],
-    ["Speed needed for the target", needed === null ? "–" : needed.toFixed(1), "times the measured one"],
-  ]);
+  const met = [serial, concurrent].filter((p95) => p95 <= TARGET).length;
+  $("target").textContent = `The service aims for a P95 wait of ${TARGET} s. ${["Neither setting meets", "One setting meets", "Both settings meet"][met]} it with this load.${
+    !met && needed ? ` The hardware would have to be ${needed.toFixed(1)} times as fast as the measured one.` : ""}`;
 
   const x = Array.from({ length: WIDTH / 2 + 1 }, (_, i) => i * 2);
   const minutes = x.map((v) => v / 60);
@@ -155,11 +156,52 @@ function drawResults() {
     return inside.length ? inside.reduce((a, b) => a + b, 0) / inside.length : null;
   });
   chart($("wait-chart"), {
-    title: "Mean seconds to the first token by moment of arrival", x: slices, xLabel: "Minute of arrival", yLabel: "Seconds, mean of each half minute", height: 250,
+    title: "Mean seconds to the first token by moment of arrival", x: slices, xLabel: "Minute of arrival", yLabel: "Seconds, by half minute", height: 250,
     xDomain: [0, 10], xFormat: (v) => `${clock((v - 0.25) * 60)} to ${clock((v + 0.25) * 60)}`,
-    refs: [{ y: TARGET, label: "" }],
+    refs: [{ y: TARGET, label: "Target" }],
     series: PROFILES.map((p, i) => ({ name: p.label, color: p.color, y: mean(runs[i].run) })),
   });
+}
+
+/** Measured against simulated P95 wait, with the error margin around the diagonal. */
+function drawScatter(points) {
+  const NS = "http://www.w3.org/2000/svg", width = Math.max(280, $("scatter").clientWidth), height = 330, left = 40, bottom = 40, top = 20;
+  const high = 1.08 * Math.max(...points.flatMap(({ real, twin }) => [real, twin]));
+  const x = (v) => left + (v / high) * (width - left - 14), y = (v) => height - bottom - (v / high) * (height - bottom - top);
+  const svg = document.createElementNS(NS, "svg");
+  const add = (name, attributes, text, parent = svg) => {
+    const node = document.createElementNS(NS, name);
+    for (const key in attributes) node.setAttribute(key, attributes[key]);
+    if (text) node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("class", "scatter");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Simulated against measured P95 wait. Every point is inside the error margin. The values are in the data table.");
+  for (const v of ticks(0, high, 5)) {
+    add("line", { x1: left, x2: width - 14, y1: y(v), y2: y(v), stroke: "var(--grid)" });
+    add("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, String(v));
+    add("text", { x: x(v), y: height - bottom + 18, "text-anchor": "middle" }, String(v));
+  }
+  const limit = data.tolerance, edge = high / (1 + limit);
+  add("path", { d: `M${x(0)},${y(0)}L${x(edge)},${y(high)}H${x(high)}V${y(high * (1 - limit))}Z`, fill: "var(--ink)", opacity: 0.06 });
+  add("line", { x1: x(0), y1: y(0), x2: x(high), y2: y(high), stroke: "var(--muted)", "stroke-width": 1.5 });
+  add("text", { x: x(0.58 * high), y: y(0.4 * high) }, `Error margin, ${100 * limit}%`);
+  for (const { real, twin, color, text } of points) {
+    add("title", {}, text, add("circle", { cx: x(real), cy: y(twin), r: 5, fill: color, stroke: "var(--page)", "stroke-width": 1.5 }));
+  }
+  add("text", { x: 0, y: 10 }, "Simulated, seconds");
+  add("text", { x: width - 14, y: height - 4, "text-anchor": "end" }, "Measured, seconds");
+  const legend = element("ul", "legend");
+  for (const { label, color } of PROFILES) {
+    const item = element("li"), key = element("i", "dot");
+    key.style.background = color;
+    item.append(key, label);
+    legend.append(item);
+  }
+  $("scatter").replaceChildren(legend, svg);
 }
 
 function drawMeasured() {
@@ -168,56 +210,65 @@ function drawMeasured() {
     row.append(...cells.map((text) => element(tag, "", text)));
     return row;
   };
-  const errors = [], rows = [];
+  const errors = [], rows = [], points = [];
   for (const [name, load] of Object.entries(data.loads)) {
     const runs = PROFILES.map((p) => simulate(load.requests, p, data.token_budget));
     for (const index of [0, 1]) {
-      const cells = [`${LOADS[name]}, minutes ${index * 10} to ${index * 10 + 10}`];
+      const window = `${LOADS[name]}, minutes ${index * 10} to ${index * 10 + 10}`, cells = [window];
       PROFILES.forEach((p, i) => {
         const real = load.measured_p95_ttft_seconds[p.name][index], twin = windowP95(runs[i], index, WIDTH);
         errors.push(Math.abs(twin / real - 1));
+        points.push({ real, twin, color: p.color, text: `${window}, ${p.label.toLowerCase()}: ${seconds(real)} measured, ${seconds(twin)} simulated` });
         cells.push(seconds(real), seconds(twin), `${twin >= real ? "+" : "−"}${(100 * Math.abs(twin / real - 1)).toFixed(1)}%`);
       });
       rows.push(line(cells, "td"));
     }
   }
   $("table").append(line(["Load", ...PROFILES.flatMap((p) => [`${p.label}, measured`, "Simulated", "Error"])], "th"), ...rows);
+  measured = points;
+  drawScatter(measured);
+  $("costs").append(line(["Setting", "Per step", "Per token read"], "th"), ...PROFILES.map((p) =>
+    line([p.label, `${1000 * p.step_seconds} ms`, `${(1000 * p.prefill_seconds_per_token).toFixed(1)} ms`], "td")));
   const sorted = errors.toSorted((a, b) => a - b);
   tiles($("error-tiles"), [
-    ["Windows compared", String(errors.length)],
     ["Median error", `${(100 * (sorted[7] + sorted[8]) / 2).toFixed(1)}%`],
-    ["Largest error", `${(100 * sorted.at(-1)).toFixed(1)}%`, `limit ${100 * data.tolerance}%`],
+    ["Largest error", `${(100 * sorted.at(-1)).toFixed(1)}%`, `of ${100 * data.tolerance}% allowed`],
   ]);
 }
 
-let playing = null;
-const stop = () => { cancelAnimationFrame(playing); playing = null; $("play").textContent = "Play"; };
+let frame = null;
+const stop = () => { cancelAnimationFrame(frame); frame = null; playing($("play"), false); };
 $("play").addEventListener("click", () => {
-  if (playing) return stop();
+  if (frame) return stop();
   if (time() >= WIDTH) time.set(0);
-  $("play").textContent = "Pause";
+  playing($("play"), true);
   let last = performance.now(), at = time();
   const tick = (stamp) => {
-    at = Math.min(WIDTH, at + (Math.max(0, stamp - last) / 1000) * Number($("rate").value));
+    at = Math.min(WIDTH, at + (Math.max(0, stamp - last) / 1000) * Number(rate()));
     last = stamp;
     time.set(at);
     draw();
     if (at >= WIDTH) return stop();
-    playing = requestAnimationFrame(tick);
+    frame = requestAnimationFrame(tick);
   };
-  playing = requestAnimationFrame(tick);
+  frame = requestAnimationFrame(tick);
 });
 $("time").addEventListener("input", stop);
-$("load").addEventListener("change", changed);
+$("time").addEventListener("keydown", (event) => {
+  const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  stop();
+  time.set(time() + step);
+  moved();
+});
 $("reset").addEventListener("click", () => {
   stop();
-  $("load").value = "high"; $("rate").value = "20";
+  load.set("high"); rate.set(20);
   factor.set(1); speed.set(1); time.set(196);
   changed();
 });
-$("costs").textContent = PROFILES.map((p) => `${p.label}: ${1000 * p.step_seconds} ms per step + ${(1000 * p.prefill_seconds_per_token).toFixed(1)} ms per token read`).join("\n");
-$("costs").style.whiteSpace = "pre-line";
 compute();
 draw();
 drawMeasured();
-onResize(() => { drawResults(); });
+onResize(() => { drawResults(); drawScatter(measured); });
