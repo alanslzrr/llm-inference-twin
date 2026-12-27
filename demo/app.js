@@ -1,4 +1,5 @@
 import { chart, onResize, slider, ticks } from "./chart.js";
+import { number, onLanguage, percent, t, translate } from "./language.js";
 import { domain, features, outside, scale, simulate, speedFor, windowP95 } from "./simulator.js";
 import { playing, segmented, tiles } from "./tiles.js";
 
@@ -12,7 +13,7 @@ const PROFILES = Object.entries(data.profiles).map(([name, profile]) => ({
 }));
 const LOADS = { low: "Low", medium: "Medium", high: "High", "high-low": "High 2" };
 const bounds = domain(Object.values(data.loads), WIDTH, data.domain_margin_fraction);
-const seconds = (v) => `${v.toFixed(1)} s`;
+const seconds = (v) => `${number(v, 1)} s`;
 const clock = (v) => `${Math.floor(v / 60)}:${String(Math.floor(v % 60)).padStart(2, "0")}`;
 const element = (tag, className, text) => Object.assign(document.createElement(tag), { className: className || "", textContent: text ?? "" });
 
@@ -27,8 +28,8 @@ const load = segmented("load", Object.keys(data.loads).map((name) => [name, LOAD
 const rate = segmented("rate", [[5, "5×"], [20, "20×"], [60, "60×"]], () => {});
 load.set("high");
 rate.set(20);
-const factor = slider("factor", changed, (v) => (v === 1 ? "as recorded" : `${v.toFixed(2)}×`));
-const speed = slider("speed", changed, (v) => (v === 1 ? "as measured" : `${v}×`));
+const factor = slider("factor", changed, (v) => (v === 1 ? t("as recorded") : `${number(v, 2)}×`));
+const speed = slider("speed", changed, (v) => (v === 1 ? t("as measured") : `${number(v)}×`));
 const time = slider("time", moved, clock);
 
 const views = PROFILES.map((profile) => {
@@ -51,8 +52,9 @@ const views = PROFILES.map((profile) => {
   $("engines").append(box);
   return { status, wait, waiting, count, rows };
 });
+translate($("engines"));
 
-let state, measured;
+let state;
 function compute() {
   const requests = scale(data.loads[load()].requests, factor(), WIDTH);
   const runs = PROFILES.map((profile) => {
@@ -67,14 +69,14 @@ function compute() {
 function progress(record, [, input, output], now) {
   if (now >= record.first) {
     const share = record.finish > record.first ? (now - record.first) / (record.finish - record.first) : 1;
-    return { share, text: `Writing, ${Math.max(1, Math.round(share * output))} of ${output} tokens` };
+    return { share, text: t("Writing, {done} of {total} tokens", { done: Math.max(1, Math.round(share * output)), total: output }) };
   }
   let read = 0, before = record.admitted;
   for (const [end, take] of record.read) {
     if (end > now) { read += take * Math.max(0, Math.min(1, (now - before) / (end - before))); break; }
     read += take; before = end;
   }
-  return { share: read / input, text: `Reading, ${Math.round(read).toLocaleString("en")} of ${input.toLocaleString("en")} tokens` };
+  return { share: read / input, text: t("Reading, {done} of {total} tokens", { done: number(Math.round(read)), total: number(input) }) };
 }
 
 function draw() {
@@ -90,8 +92,8 @@ function draw() {
       else active.push(k);
     });
     active.sort((a, b) => run[a].admitted - run[b].admitted);
-    view.status.textContent = `${answered} of ${run.length} answered`;
-    view.count.textContent = `${queue.length} waiting`;
+    view.status.textContent = t("{answered} of {total} answered", { answered, total: run.length });
+    view.count.textContent = t("{count} waiting", { count: queue.length });
     const blocks = queue.map((k) => {
       const block = element("i");
       block.style.height = `${8 + 80 * state.requests[k][1] / 2048}px`;
@@ -101,7 +103,7 @@ function draw() {
     view.rows.forEach(({ slot, fill, text }, i) => {
       const k = active[i];
       slot.classList.toggle("free", k === undefined);
-      const doing = k === undefined ? { share: 0, text: "Free" } : progress(run[k], state.requests[k], now);
+      const doing = k === undefined ? { share: 0, text: t("Free") } : progress(run[k], state.requests[k], now);
       fill.style.width = `${100 * doing.share}%`;
       text.textContent = doing.text;
     });
@@ -119,36 +121,40 @@ function drawResults() {
   views.forEach(({ wait }, i) => { wait.textContent = seconds(runs[i].p95); });
   const title = element("b"), text = element("span");
   if (speed() !== 1) {
-    title.textContent = "Hypothetical hardware";
-    text.textContent = "Both fitted costs are divided by the speed. No measurement supports this result.";
+    title.textContent = t("Hypothetical hardware");
+    text.textContent = t("Both fitted costs are divided by the speed. No measurement supports this result.");
   } else if (few || beyond.length) {
-    title.textContent = "No recommendation";
+    const quantities = beyond.map((k) => t({ requests: "requests", input: "tokens read", output: "tokens written" }[k]));
+    title.textContent = t("No recommendation");
     text.textContent = few
-      ? `This load has ${requests.length} requests and the twin needs at least ${data.minimum_window_samples}. The figures are only a simulation.`
-      : `This load is outside the measured range in ${beyond.map((k) => ({ requests: "requests", input: "tokens read", output: "tokens written" }[k])).join(", ").replace(/, ([^,]*)$/, " and $1")} per second. The figures are only a simulation.`;
+      ? t("This load has {count} requests and the twin needs at least {least}. The figures are only a simulation.", { count: requests.length, least: data.minimum_window_samples })
+      : t("This load is outside the measured range in {quantities} per second. The figures are only a simulation.", { quantities: quantities.join(", ").replace(/, ([^,]*)$/, ` ${t("and")} $1`) });
   } else if (serial <= TARGET) {
-    title.textContent = "Keep one at a time";
-    text.textContent = `It already meets the ${TARGET} s target.`;
+    title.textContent = t("Keep one at a time");
+    text.textContent = t("It already meets the {target} s target.", { target: number(TARGET) });
   } else if (best === 1 && gain > data.tolerance) {
-    title.textContent = "Switch to four at a time";
-    text.textContent = `P95 wait drops by ${(100 * gain).toFixed(0)}% compared with one at a time, more than the ${100 * data.tolerance}% error margin of the twin.`;
+    title.textContent = t("Switch to four at a time");
+    text.textContent = t("P95 wait drops by {gain} compared with one at a time, more than the {margin} error margin of the twin.", { gain: percent(100 * gain), margin: percent(100 * data.tolerance) });
   } else {
-    title.textContent = "Keep one at a time";
-    text.textContent = `The difference is within the ${100 * data.tolerance}% error margin of the twin.`;
+    title.textContent = t("Keep one at a time");
+    text.textContent = t("The difference is within the {margin} error margin of the twin.", { margin: percent(100 * data.tolerance) });
   }
   $("verdict").replaceChildren(title, text);
 
   const met = [serial, concurrent].filter((p95) => p95 <= TARGET).length;
-  $("target").textContent = `The service aims for a P95 wait of ${TARGET} s. ${["Neither setting meets", "One setting meets", "Both settings meet"][met]} it with this load.${
-    !met && needed ? ` The hardware would have to be ${needed.toFixed(1)} times as fast as the measured one.` : ""}`;
+  $("target").textContent = [
+    t("The service aims for a P95 wait of {target} s.", { target: number(TARGET) }),
+    t(["Neither setting meets it with this load.", "One setting meets it with this load.", "Both settings meet it with this load."][met]),
+    !met && needed ? t("The hardware would have to be {speed} times as fast as the measured one.", { speed: number(needed, 1) }) : "",
+  ].join(" ").trim();
 
   const x = Array.from({ length: WIDTH / 2 + 1 }, (_, i) => i * 2);
   const minutes = x.map((v) => v / 60);
-  const waiting = (run) => x.map((t) => run.filter((r) => r.arrival <= t && r.admitted > t).length);
+  const waiting = (run) => x.map((at) => run.filter((r) => r.arrival <= at && r.admitted > at).length);
   chart($("queue-chart"), {
-    title: "Requests waiting during the ten minutes", x: minutes, xLabel: "Minute", yLabel: "Requests", height: 250,
+    title: t("Requests waiting during the ten minutes"), x: minutes, xLabel: t("Minute"), yLabel: t("Requests"), height: 250,
     format: (v) => String(v), xFormat: (v) => clock(v * 60),
-    series: PROFILES.map((p, i) => ({ name: p.label, color: p.color, y: waiting(runs[i].run) })),
+    series: PROFILES.map((p, i) => ({ name: t(p.label), color: p.color, y: waiting(runs[i].run) })),
   });
   const slices = Array.from({ length: 20 }, (_, i) => i * 0.5 + 0.25);
   const mean = (run) => slices.map((m) => {
@@ -156,10 +162,10 @@ function drawResults() {
     return inside.length ? inside.reduce((a, b) => a + b, 0) / inside.length : null;
   });
   chart($("wait-chart"), {
-    title: "Mean seconds to the first token by moment of arrival", x: slices, xLabel: "Minute of arrival", yLabel: "Seconds, by half minute", height: 250,
-    xDomain: [0, 10], xFormat: (v) => `${clock((v - 0.25) * 60)} to ${clock((v + 0.25) * 60)}`,
-    refs: [{ y: TARGET, label: "Target" }],
-    series: PROFILES.map((p, i) => ({ name: p.label, color: p.color, y: mean(runs[i].run) })),
+    title: t("Mean seconds to the first token by moment of arrival"), x: slices, xLabel: t("Minute of arrival"), yLabel: t("Seconds, by half minute"), height: 250,
+    xDomain: [0, 10], xFormat: (v) => t("{from} to {to}", { from: clock((v - 0.25) * 60), to: clock((v + 0.25) * 60) }),
+    refs: [{ y: TARGET, label: t("Target") }],
+    series: PROFILES.map((p, i) => ({ name: t(p.label), color: p.color, y: mean(runs[i].run) })),
   });
 }
 
@@ -179,7 +185,7 @@ function drawScatter(points) {
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("class", "scatter");
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", "Simulated against measured P95 wait. Every point is inside the error margin. The values are in the data table.");
+  svg.setAttribute("aria-label", t("Simulated against measured P95 wait. Every point is inside the error margin. The values are in the data table."));
   for (const v of ticks(0, high, 5)) {
     add("line", { x1: left, x2: width - 14, y1: y(v), y2: y(v), stroke: "var(--grid)" });
     add("text", { x: left - 8, y: y(v) + 4, "text-anchor": "end" }, String(v));
@@ -188,21 +194,29 @@ function drawScatter(points) {
   const limit = data.tolerance, edge = high / (1 + limit);
   add("path", { d: `M${x(0)},${y(0)}L${x(edge)},${y(high)}H${x(high)}V${y(high * (1 - limit))}Z`, fill: "var(--ink)", opacity: 0.06 });
   add("line", { x1: x(0), y1: y(0), x2: x(high), y2: y(high), stroke: "var(--muted)", "stroke-width": 1.5 });
-  add("text", { x: x(0.58 * high), y: y(0.4 * high) }, `Error margin, ${100 * limit}%`);
+  add("text", { x: x(0.58 * high), y: y(0.4 * high) }, t("Error margin, {margin}", { margin: percent(100 * limit) }));
   for (const { real, twin, color, text } of points) {
     add("title", {}, text, add("circle", { cx: x(real), cy: y(twin), r: 5, fill: color, stroke: "var(--page)", "stroke-width": 1.5 }));
   }
-  add("text", { x: 0, y: 10 }, "Simulated, seconds");
-  add("text", { x: width - 14, y: height - 4, "text-anchor": "end" }, "Measured, seconds");
+  add("text", { x: 0, y: 10 }, t("Simulated, seconds"));
+  add("text", { x: width - 14, y: height - 4, "text-anchor": "end" }, t("Measured, seconds"));
   const legend = element("ul", "legend");
   for (const { label, color } of PROFILES) {
     const item = element("li"), key = element("i", "dot");
     key.style.background = color;
-    item.append(key, label);
+    item.append(key, t(label));
     legend.append(item);
   }
   $("scatter").replaceChildren(legend, svg);
 }
+
+const measured = Object.entries(data.loads).flatMap(([name, load]) => {
+  const runs = PROFILES.map((p) => simulate(load.requests, p, data.token_budget));
+  return [0, 1].map((index) => ({
+    name, index,
+    pairs: PROFILES.map((p, i) => ({ real: load.measured_p95_ttft_seconds[p.name][index], twin: windowP95(runs[i], index, WIDTH) })),
+  }));
+});
 
 function drawMeasured() {
   const line = (cells, tag) => {
@@ -211,28 +225,24 @@ function drawMeasured() {
     return row;
   };
   const errors = [], rows = [], points = [];
-  for (const [name, load] of Object.entries(data.loads)) {
-    const runs = PROFILES.map((p) => simulate(load.requests, p, data.token_budget));
-    for (const index of [0, 1]) {
-      const window = `${LOADS[name]}, minutes ${index * 10} to ${index * 10 + 10}`, cells = [window];
-      PROFILES.forEach((p, i) => {
-        const real = load.measured_p95_ttft_seconds[p.name][index], twin = windowP95(runs[i], index, WIDTH);
-        errors.push(Math.abs(twin / real - 1));
-        points.push({ real, twin, color: p.color, text: `${window}, ${p.label.toLowerCase()}: ${seconds(real)} measured, ${seconds(twin)} simulated` });
-        cells.push(seconds(real), seconds(twin), `${twin >= real ? "+" : "−"}${(100 * Math.abs(twin / real - 1)).toFixed(1)}%`);
-      });
-      rows.push(line(cells, "td"));
-    }
+  for (const { name, index, pairs } of measured) {
+    const window = t("{load}, minutes {from} to {to}", { load: t(LOADS[name]), from: index * 10, to: index * 10 + 10 }), cells = [window];
+    pairs.forEach(({ real, twin }, i) => {
+      const { label, color } = PROFILES[i], error = Math.abs(twin / real - 1);
+      errors.push(error);
+      points.push({ real, twin, color, text: t("{window}, {setting}: {real} measured, {twin} simulated", { window, setting: t(label).toLowerCase(), real: seconds(real), twin: seconds(twin) }) });
+      cells.push(seconds(real), seconds(twin), `${twin >= real ? "+" : "−"}${percent(100 * error, 1)}`);
+    });
+    rows.push(line(cells, "td"));
   }
-  $("table").append(line(["Load", ...PROFILES.flatMap((p) => [`${p.label}, measured`, "Simulated", "Error"])], "th"), ...rows);
-  measured = points;
-  drawScatter(measured);
-  $("costs").append(line(["Setting", "Per step", "Per token read"], "th"), ...PROFILES.map((p) =>
-    line([p.label, `${1000 * p.step_seconds} ms`, `${(1000 * p.prefill_seconds_per_token).toFixed(1)} ms`], "td")));
+  $("table").replaceChildren(line([t("Load"), ...PROFILES.flatMap((p) => [t("{setting}, measured", { setting: t(p.label) }), t("Simulated"), t("Error")])], "th"), ...rows);
+  drawScatter(points);
+  $("costs").replaceChildren(line(["Setting", "Per step", "Per token read"].map((name) => t(name)), "th"), ...PROFILES.map((p) =>
+    line([t(p.label), `${number(1000 * p.step_seconds)} ms`, `${number(1000 * p.prefill_seconds_per_token, 1)} ms`], "td")));
   const sorted = errors.toSorted((a, b) => a - b);
   tiles($("error-tiles"), [
-    ["Median error", `${(100 * (sorted[7] + sorted[8]) / 2).toFixed(1)}%`],
-    ["Largest error", `${(100 * sorted.at(-1)).toFixed(1)}%`, `of ${100 * data.tolerance}% allowed`],
+    [t("Median error"), percent(100 * (sorted[7] + sorted[8]) / 2, 1)],
+    [t("Largest error"), percent(100 * sorted.at(-1), 1), t("of {margin} allowed", { margin: percent(100 * data.tolerance) })],
   ]);
 }
 
@@ -271,4 +281,5 @@ $("reset").addEventListener("click", () => {
 compute();
 draw();
 drawMeasured();
-onResize(() => { drawResults(); drawScatter(measured); });
+onResize(() => { drawResults(); drawMeasured(); });
+onLanguage(() => { drawResults(); draw(); drawMeasured(); });

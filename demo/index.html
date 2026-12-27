@@ -8,43 +8,49 @@
 <meta property="og:title" content="LLM Inference Twin | Live simulator">
 <meta property="og:description" content="Change the load of an LLM server and compare the response time of two settings.">
 <meta property="og:image" content="https://alanslzrr.github.io/llm-inference-twin/preview.png">
+<script src="theme.js"></script>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="page.css">
+<script type="module" src="es.js" blocking="render"></script>
 </head>
 <body>
 <div class="wrap">
 <div class="top">
-  <a href="https://alansalazar.com">Alan Salazar</a>
-  <nav aria-label="Project">
-    <a href="https://github.com/alanslzrr/llm-inference-twin">Source code</a>
-    <a href="https://alansalazar.com/projects/llm-inference-twin/1">Case study</a>
+  <nav aria-label="Site">
+    <a href="https://alansalazar.com">Alan Salazar</a>
   </nav>
 </div>
 
 <header class="intro">
-  <h1>LLM Inference Twin</h1>
-  <p>This LLM server answers one or four requests at a time. Switching needs a restart that blocks new requests for about 51 seconds, so the twin first simulates both settings on the same traffic.</p>
+  <div>
+    <h1>LLM Inference Twin</h1>
+    <p>This LLM server answers one or four requests at a time. Switching needs a restart that blocks new requests for about 51 seconds, so the twin first simulates both settings on the same traffic.</p>
+  </div>
+  <nav class="links" aria-label="Project">
+    <a href="https://github.com/alanslzrr/llm-inference-twin">Source code</a>
+    <a href="https://alansalazar.com/projects/llm-inference-twin/1">Case study</a>
+  </nav>
 </header>
 
 <main>
 <section class="stage" aria-label="Queue simulator">
   <div class="view">
-    <div class="verdict" id="verdict" role="status"></div>
+    <div class="verdict pinned" id="verdict" role="status"></div>
     <div id="engines"></div>
     <div class="timeline">
       <button class="primary" id="play" type="button">Play</button>
       <label class="control"><span>Time <span data-value="time" aria-hidden="true"></span></span><input type="range" id="time" min="0" max="600" step="0.1" value="196"></label>
+      <fieldset><legend>Playback speed</legend><div class="segmented" id="rate"></div></fieldset>
     </div>
   </div>
   <form class="controls" onsubmit="return false">
     <fieldset><legend>Recorded load</legend><div class="segmented" id="load"></div></fieldset>
     <label class="control"><span>Arrival rate <span data-value="factor" aria-hidden="true"></span></span><input type="range" id="factor" min="0.5" max="2" step="0.05" value="1"></label>
     <label class="control"><span>Hardware speed <span data-value="speed" aria-hidden="true"></span></span><input type="range" id="speed" min="1" max="12" step="0.5" value="1"></label>
-    <fieldset><legend>Playback speed</legend><div class="segmented" id="rate"></div></fieldset>
     <button id="reset" type="button">Reset</button>
-    <p class="key">Each block is a waiting request. Its height is the length of the input. P95 wait is the time to the first token that 95% of requests do not exceed.</p>
   </form>
+  <p class="key">Each block is a waiting request. Its height is the length of the input. P95 wait is the time to the first token that 95% of requests do not exceed.</p>
 </section>
 
 <section class="block" aria-labelledby="results">
@@ -60,13 +66,15 @@
 <section class="block" aria-labelledby="measured">
   <h2 id="measured">Simulated against measured</h2>
   <p class="note">P95 wait in 16 ten-minute windows, measured with Qwen3-8B on a MacBook Pro M4 Pro and simulated again in this page. The load High 2 drops after minute 10.</p>
+  <div class="chart">
   <div id="scatter"></div>
   <details><summary>Data table</summary><div class="scroll full" tabindex="0" role="region" aria-label="Measured and simulated P95 wait"><table id="table"></table></div></details>
+  </div>
 </section>
 
 <section class="block" aria-labelledby="accuracy">
   <h2 id="accuracy">Accuracy and limits</h2>
-  <dl class="tiles lead" id="error-tiles"></dl>
+  <dl class="tiles" id="error-tiles"></dl>
   <div class="prose">
     <p>These windows were also used to calibrate the twin. On reserved days of the trace, the largest error was 8.3% with one request at a time and 10.2% with four.</p>
     <p>Forecasting live traffic did not work well enough: errors reached 88.7% and 105.4%. The tests support using the twin to compare settings under a known load.</p>
